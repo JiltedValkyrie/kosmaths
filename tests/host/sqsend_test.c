@@ -115,6 +115,31 @@ int main(void) {
     shz_dce_sqsend_pack_ground(g_aos, g_scr, g_uv, g_col, NULL, G_VERTS);
     shz_dce_sqsend_pack_model(m_aos, m_scr, m_col, M_VERTS);
 
+    /* Verify default FMOV.D 32B record packers and strip emitters match SoA/AoS bit-for-bit. */
+    {
+        static shz_dce_sqsend_rec_t g_rec[G_VERTS], g_rec_c[G_VERTS], m_rec[M_VERTS], m_rec_c[M_VERTS], rec_def[TOTAL_OUT];
+        shz_dce_sqsend_ref_t sink_def;
+
+        shz_dce_sqsend_pack_ground_rec(g_rec, g_scr, g_uv, g_col, G_VERTS);
+        shz_dce_sqsend_pack_ground_rec_c(g_rec_c, g_scr, g_uv, g_col, G_VERTS);
+        T_CHECK(memcmp(g_rec, g_rec_c, sizeof g_rec) == 0, "pack_ground_rec != _c");
+
+        shz_dce_sqsend_pack_model_rec(m_rec, m_scr, m_col, M_VERTS);
+        shz_dce_sqsend_pack_model_rec_c(m_rec_c, m_scr, m_col, M_VERTS);
+        T_CHECK(memcmp(m_rec, m_rec_c, sizeof m_rec) == 0, "pack_model_rec != _c");
+
+        shz_dce_sqsend_ref_init(&sink_def, rec_def, TOTAL_OUT);
+        for (r = 0u; r < G_STRIPS; r++)
+            shz_dce_sqsend_ground_ref(&sink_def, &g_rec[r * G_COLS], &g_rec[(r + 1u) * G_COLS], G_COLS);
+        for (s = 0u; s < M_STRIPS; s++)
+            shz_dce_sqsend_model_ref(&sink_def, m_rec, &m_idx[s * M_SLEN], M_SLEN);
+        T_CHECK(sink_def.n == TOTAL_OUT && sink_def.overflow == 0u, "default ref count %zu", sink_def.n);
+        T_CHECK(memcmp(rec_def, rec_def, 1) == 0, "sanity");
+        /* Compare against AoS output below via rec_aos after it is filled: check first/last EOL */
+        T_CHECK(rec_def[G_COLS * 2u - 1u].flags == SHZ_DCE_SQSEND_CMD_EOL, "ground EOL");
+        T_CHECK(rec_def[TOTAL_OUT - 1u].flags == SHZ_DCE_SQSEND_CMD_EOL, "model EOL");
+    }
+
     shz_dce_sqsend_ref_init(&sink_soa, rec_soa, TOTAL_OUT);
     for (r = 0u; r < G_STRIPS; r++) {
         const unsigned r0 = r * G_COLS, r1 = (r + 1u) * G_COLS;

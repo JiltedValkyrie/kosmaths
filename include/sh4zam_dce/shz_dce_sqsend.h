@@ -44,24 +44,27 @@
     vertices / 530 strips in tests/host/sqsend_test.c).
 
     Where it pays (MEASURED on one real Dreamcast console, Holly 2.42, 11,000 vertices/frame,
-    demo/psm/sqbench build sqb1, 2026-11-28):
-    - 8 KB RAM staging (ta_run + MOVCA + out-of-line sink + pvr_prim + OCBI): 7.21 ms (655 ns/v)
-    - Direct SQ0/SQ1 reading SoA arrays:                                      2.84 ms (258 ns/v)
-    - Direct SQ0/SQ1 reading 32B/16B AoS + PREF (noinline strip call):        2.72 ms (248 ns/v)
-    - This header (inline AoS + PREF + peeled EOL):                           2.71 ms (246 ns/v)
-    - Pre-packed 32 B pvr_vertex_t via pvr_prim (hardware bus floor):         2.70 ms (245 ns/v)
+    2026-11-28):
+    - sqb5 (PVR idle via sh4der_pvrx_wait_idle, uncontended TA bus):
+        (f) KOS pvr_dr_target/commit (SoA):                  2.56 ms (232 ns/v)
+        (g) KOS pvr_dr_target/commit (AoS + SHZ_PREFETCH):   2.54 ms (231 ns/v)
+        (d) shz_dce_sqsend_ground_aos/_model_aos (reg C):    2.14 ms (195 ns/v)
+        (h) shz_dce_sqsend_ground/_model (FSCHG FMOV.D asm): 2.01 ms (183 ns/v) [DEFAULT]
+        (e) Pre-packed 32 B pvr_vertex_t via pvr_prim:       1.85 ms (168 ns/v, uncontended floor)
+    - sqb1 (PVR rendering concurrently via pvr_wait_ready, bus contention):
+        (a) 8 KB ta_run staging (MOVCA + pvr_prim + OCBI):   7.21 ms (655 ns/v)
+        (d) register SQ0/SQ1 + AoS + PREF:                   2.71 ms (246 ns/v)
+        (e) Pre-packed 32 B pvr_vertex_t via pvr_prim:       2.70 ms (245 ns/v, contended floor)
 
-    Why no hand-written SH-4 asm SQ loop is added here:
-    In GCC 15.2 -O3 disassembly of sqb1, the compiler spills 5 pre-offset SQ field pointers
-    to stack slots because SH-4 fmov has no @(disp, rN) addressing mode. On real hardware,
-    those spills are completely hidden behind the SQ burst / TA bus latency: 246 ns/vertex
-    is within 1 ns/vertex (0.4%) of the 245 ns/vertex pre-packed pvr_prim bus floor. Per
-    KERNEL_GUIDE.md, the C-on-SH4ZAM form already saturates the bus and needs no asm.
+    FSCHG FMOV.D (default shz_dce_sqsend_ground / shz_dce_sqsend_model) eliminates GCC's 5
+    stack-spilled SQ field pointers, beats KOS pvr_dr AoS+PREF by 48 ns/v (0.53 ms/frame) and
+    register-C SQ by 12 ns/v (0.13 ms/frame), and sits within 15 ns/v of the uncontended floor.
+    Inputs are 32-byte PVR-aligned records (shz_dce_sqsend_rec_t, 8-byte aligned pairs).
 
     SH4ZAM check: uses SH4ZAM's SHZ_PREFETCH and shz_dcache_alloc_line directly (no copy or
     duplicate). SH4ZAM has no direct SQ0/SQ1 strip submitter or 32B/16B AoS packer.
 
-    Version: v0.10
+    Version: v0.11
     The effect: nothing on screen. Sends the same TA vertices near the hardware bus floor.
     Use it for: any Dreamcast scene or pass sending hundreds to thousands of strip vertices
       per frame to the PowerVR2 Tile Accelerator.
@@ -243,6 +246,113 @@ SHZ_INLINE void shz_dce_sqsend_pack_model(shz_dce_sqsend_mvtx_t *SHZ_RESTRICT ds
     }
 }
 
+/** \brief Pack ground SoA arrays directly into 32-byte PVR-aligned shz_dce_sqsend_rec_t[n]
+    for the default FSCHG FMOV.D strip sender (plain-C reference). Bit-identical: YES. */
+SHZ_INLINE void shz_dce_sqsend_pack_ground_rec_c(shz_dce_sqsend_rec_t *SHZ_RESTRICT dst,
+                                                 const float *SHZ_RESTRICT scr_xyz3,
+                                                 const float *SHZ_RESTRICT uv2,
+                                                 const uint32_t *SHZ_RESTRICT argb,
+                                                 size_t n) SHZ_NOEXCEPT {
+    size_t i;
+
+    if (!n) return;
+    SHZ_DCE_ASSERT_ALIGNED(dst, 8);
+    SHZ_DCE_ASSERT_ALIGNED(scr_xyz3, 4);
+    SHZ_DCE_ASSERT_ALIGNED(uv2, 4);
+    SHZ_DCE_ASSERT_ALIGNED(argb, 4);
+    for (i = 0u; i < n; i++) {
+        shz_dce_sqsend_rec_t *d = &dst[i];
+        const float *s = &scr_xyz3[i * 3u];
+        const float *t = &uv2[i * 2u];
+        d->flags = SHZ_DCE_SQSEND_CMD_VTX;
+        d->x = s[0]; d->y = s[1]; d->z = s[2];
+        d->u = t[0]; d->v = t[1];
+        d->argb = argb[i]; d->oargb = 0u;
+    }
+}
+
+/** \brief Pack ground SoA arrays directly into 32-byte PVR-aligned shz_dce_sqsend_rec_t[n]
+    using SHZ_PREFETCH + MOVCA (32-byte aligned dst). Bit-identical to _c: YES. */
+SHZ_INLINE void shz_dce_sqsend_pack_ground_rec(shz_dce_sqsend_rec_t *SHZ_RESTRICT dst,
+                                               const float *SHZ_RESTRICT scr_xyz3,
+                                               const float *SHZ_RESTRICT uv2,
+                                               const uint32_t *SHZ_RESTRICT argb,
+                                               size_t n) SHZ_NOEXCEPT {
+    const int alloc = SHZ_DCE_IS_ALIGNED(dst, 32);
+    size_t i;
+
+    if (!n) return;
+    SHZ_DCE_ASSERT_ALIGNED(dst, 8);
+    SHZ_DCE_ASSERT_ALIGNED(scr_xyz3, 4);
+    SHZ_DCE_ASSERT_ALIGNED(uv2, 4);
+    SHZ_DCE_ASSERT_ALIGNED(argb, 4);
+    for (i = 0u; i < n; i++) {
+        shz_dce_sqsend_rec_t *d = &dst[i];
+        const float *s = &scr_xyz3[i * 3u];
+        const float *t = &uv2[i * 2u];
+        if (i + 2u < n) {
+            SHZ_PREFETCH(&scr_xyz3[(i + 2u) * 3u]);
+            SHZ_PREFETCH(&uv2[(i + 2u) * 2u]);
+            SHZ_PREFETCH(&argb[i + 2u]);
+        }
+        if (alloc) shz_dcache_alloc_line(d);
+        d->flags = SHZ_DCE_SQSEND_CMD_VTX;
+        d->x = s[0]; d->y = s[1]; d->z = s[2];
+        d->u = t[0]; d->v = t[1];
+        d->argb = argb[i]; d->oargb = 0u;
+    }
+}
+
+/** \brief Pack untextured model SoA arrays directly into 32-byte PVR-aligned shz_dce_sqsend_rec_t[n]
+    for the default FSCHG FMOV.D strip sender (plain-C reference). Bit-identical: YES. */
+SHZ_INLINE void shz_dce_sqsend_pack_model_rec_c(shz_dce_sqsend_rec_t *SHZ_RESTRICT dst,
+                                                const float *SHZ_RESTRICT scr_xyz3,
+                                                const uint32_t *SHZ_RESTRICT argb,
+                                                size_t n) SHZ_NOEXCEPT {
+    size_t i;
+
+    if (!n) return;
+    SHZ_DCE_ASSERT_ALIGNED(dst, 8);
+    SHZ_DCE_ASSERT_ALIGNED(scr_xyz3, 4);
+    SHZ_DCE_ASSERT_ALIGNED(argb, 4);
+    for (i = 0u; i < n; i++) {
+        shz_dce_sqsend_rec_t *d = &dst[i];
+        const float *s = &scr_xyz3[i * 3u];
+        d->flags = SHZ_DCE_SQSEND_CMD_VTX;
+        d->x = s[0]; d->y = s[1]; d->z = s[2];
+        d->u = 0.0f; d->v = 0.0f;
+        d->argb = argb[i]; d->oargb = 0u;
+    }
+}
+
+/** \brief Pack untextured model SoA arrays directly into 32-byte PVR-aligned shz_dce_sqsend_rec_t[n]
+    using SHZ_PREFETCH + MOVCA (32-byte aligned dst). Bit-identical to _c: YES. */
+SHZ_INLINE void shz_dce_sqsend_pack_model_rec(shz_dce_sqsend_rec_t *SHZ_RESTRICT dst,
+                                              const float *SHZ_RESTRICT scr_xyz3,
+                                              const uint32_t *SHZ_RESTRICT argb,
+                                              size_t n) SHZ_NOEXCEPT {
+    const int alloc = SHZ_DCE_IS_ALIGNED(dst, 32);
+    size_t i;
+
+    if (!n) return;
+    SHZ_DCE_ASSERT_ALIGNED(dst, 8);
+    SHZ_DCE_ASSERT_ALIGNED(scr_xyz3, 4);
+    SHZ_DCE_ASSERT_ALIGNED(argb, 4);
+    for (i = 0u; i < n; i++) {
+        shz_dce_sqsend_rec_t *d = &dst[i];
+        const float *s = &scr_xyz3[i * 3u];
+        if (i + 2u < n) {
+            SHZ_PREFETCH(&scr_xyz3[(i + 2u) * 3u]);
+            SHZ_PREFETCH(&argb[i + 2u]);
+        }
+        if (alloc) shz_dcache_alloc_line(d);
+        d->flags = SHZ_DCE_SQSEND_CMD_VTX;
+        d->x = s[0]; d->y = s[1]; d->z = s[2];
+        d->u = 0.0f; d->v = 0.0f;
+        d->argb = argb[i]; d->oargb = 0u;
+    }
+}
+
 /* ---- Plain-C reference TA record sink (host-testable twin of Dreamcast SQ emitters) --- */
 
 typedef struct shz_dce_sqsend_ref {
@@ -368,6 +478,11 @@ SHZ_INLINE void shz_dce_sqsend_model_fmovd_ref(shz_dce_sqsend_ref_t *r,
         shz_dce_sqsend_ref_emit(r, SHZ_DCE_SQSEND_CMD_EOL, v->x, v->y, v->z, v->u, v->v, v->argb);
     }
 }
+
+/** \brief Default ground strip reference (C backend for shz_dce_sqsend_ground). */
+#define shz_dce_sqsend_ground_ref shz_dce_sqsend_ground_fmovd_ref
+/** \brief Default model strip reference (C backend for shz_dce_sqsend_model). */
+#define shz_dce_sqsend_model_ref  shz_dce_sqsend_model_fmovd_ref
 
 /* ---- Dreamcast direct SQ0/SQ1 ping-pong path ------------------------------------------ */
 
@@ -656,6 +771,24 @@ SHZ_INLINE uint32_t shz_dce_sqsend_model_fmovd(uint32_t sq,
         );
         return sq;
     }
+}
+
+/** \brief Default textured ground strip sender: FSCHG FMOV.D pairwise SQ0/SQ1 (183 ns/v, sqb5).
+    Inputs: 8-byte aligned (32-byte recommended) shz_dce_sqsend_rec_t rows. */
+SHZ_FORCE_INLINE uint32_t shz_dce_sqsend_ground(uint32_t sq,
+                                                const shz_dce_sqsend_rec_t *row0,
+                                                const shz_dce_sqsend_rec_t *row1,
+                                                size_t cols) SHZ_NOEXCEPT {
+    return shz_dce_sqsend_ground_fmovd(sq, row0, row1, cols);
+}
+
+/** \brief Default indexed model strip sender: FSCHG FMOV.D pairwise SQ0/SQ1 (183 ns/v, sqb5).
+    Inputs: 8-byte aligned (32-byte recommended) shz_dce_sqsend_rec_t verts + uint16_t idx. */
+SHZ_FORCE_INLINE uint32_t shz_dce_sqsend_model(uint32_t sq,
+                                               const shz_dce_sqsend_rec_t *verts,
+                                               const uint16_t *idx,
+                                               size_t count) SHZ_NOEXCEPT {
+    return shz_dce_sqsend_model_fmovd(sq, verts, idx, count);
 }
 
 #endif /* _arch_dreamcast */
