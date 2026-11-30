@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_override.h, the SH-4 compile check of the old switch
 
    override_kernels.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc in the four flag sets (the compile step). SHZ_DCE_OVERRIDE_APPROX 0, the switch this header had before
    it had one a group, must still turn the arcsine, arccosine and arctangent off; with nothing else set no name is renamed, and

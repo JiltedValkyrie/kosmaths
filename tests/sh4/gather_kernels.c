@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_gather.h, the SH-4 side
 
    gather_kernels.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single; -O2 and -O3; the strict flags and the fast-math flags) and run by gather_check.c through
    the interpreter (tests/sh4run). Each function takes one record of gather_jobs.h. This file is also the compile check of the header: it

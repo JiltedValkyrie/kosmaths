@@ -1,21 +1,19 @@
 /* SH4ZAM-DCE: square roots and lengths
 
    shz_dce_sqrt.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_sqrt.h
-    \brief   SH4ZAM's square roots and lengths (Falco Girgis) under shz_dce_ names: each routine
+    \brief   SH4ZAM's square roots and lengths under shz_dce_ names: each routine
              here IS SH4ZAM's routine of the same name, called underneath. One implementation,
              SH4ZAM's.
 
     History. Against SH4ZAM 0.10 this header held reordered bodies (SHZ_DCE_REWORK_ROOTS 1): the
     zero test of `x == 0 ? 0 : f(FSRRA(x))` taken in FSRRA's shadow, with a value barrier on the
-    zero. A console measured single calls (reported by Falco Girgis; doc/THESIS.md, section 7) and
+    zero. A console measured single calls (reported upstream; figures: wiki/methods/sh4zam-rule.md, section 5) and
     did not confirm the gain the pipeline model had promised. SH4ZAM master ff39547 (2026-11-22)
     then made every one of them a duplicate or a different job:
     - shz_inv_sqrtf, and with it shz_vecN_magnitude_inv, now computes FSRRA first and returns
@@ -25,8 +23,7 @@
     - shz_sqrtf on the SH-4 is FSQRT, which has no zero test to move (and gives sqrt(-0) = -0,
       sqrt(+inf) = +inf, the correctly rounded root), and shz_vecN_magnitude and
       shz_vecN_distance use it; shz_hypotf scales inputs above 2^62 so the squares do not
-      overflow. The FSRRA x x form of the rework was 29 cycles a call on that console against 28
-      for FSQRT (cached).
+      overflow. The FSRRA x x form of the rework was no faster than FSQRT on that console.
     So the bodies were removed (the last tree with them is 691aa21; building with
     SHZ_DCE_REWORK_ROOTS 1 now stops with an error in shz_dce_cdefs.h).
 

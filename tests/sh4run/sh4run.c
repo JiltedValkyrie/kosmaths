@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE test tool: sh4run
 
    sh4run.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    The interpreter behind sh4run.h. Three parts: the decoder (one table of bit patterns, the SH-4
    manual's own spelling), the executor (one case an instruction), and the timing model.
@@ -249,6 +249,12 @@ struct sh4 {
     struct { uint32_t addr, size; } xsec[MAX_XSECS];
     int nxsec;
     sh4_stats_t st;
+    /* store queues: two 32-byte latches, every PREF of one logged (no bus, no QACR, no timing) */
+    uint32_t sq[2][8];
+    uint32_t sq_fresh[2];       /* bit i: longword i written since that queue's last transfer */
+    int sq_volatile;            /* 1: a transferred queue's longwords become 0xbad0bad0 | i */
+    sh4_sqflush_t *sqlog;
+    size_t nsqlog, capsqlog;
 };
 
 static void fault(sh4_t *S, const char *fmt, ...) {
@@ -284,21 +290,62 @@ static uint8_t *mem(sh4_t *S, uint32_t a, uint32_t n, const char *what) {
     return S->ram + (a - SH4_RAM_BASE);
 }
 
-static uint32_t rd8(sh4_t *S, uint32_t a)  { const uint8_t *p = mem(S, a, 1, "read"); S->st.loads++; return p ? p[0] : 0u; }
-static uint32_t rd16(sh4_t *S, uint32_t a) { const uint8_t *p = mem(S, a, 2, "read"); uint16_t v = 0; S->st.loads++; if (p) memcpy(&v, p, 2); return v; }
-static uint32_t rd32(sh4_t *S, uint32_t a) { const uint8_t *p = mem(S, a, 4, "read"); uint32_t v = 0; S->st.loads++; if (p) memcpy(&v, p, 4); return v; }
-static void wr8(sh4_t *S, uint32_t a, uint32_t v)  { uint8_t *p = mem(S, a, 1, "write"); S->st.stores++; if (p) p[0] = (uint8_t)v; }
-static void wr16(sh4_t *S, uint32_t a, uint32_t v) { uint8_t *p = mem(S, a, 2, "write"); uint16_t w = (uint16_t)v; S->st.stores++; if (p) memcpy(p, &w, 2); }
-static void wr32(sh4_t *S, uint32_t a, uint32_t v) { uint8_t *p = mem(S, a, 4, "write"); S->st.stores++; if (p) memcpy(p, &v, 4); }
+/* Store queues (SH7750 hardware manual, "Store Queues"): a 32- or 64-bit store to H'E0000000-H'E3FFFFFF goes to SQ0 or SQ1 by
+   address bit 5, longword by bits 4-2; PREF of such an address transfers that queue's 32 bytes. The queues keep their contents
+   after a transfer unless sq_volatile asks otherwise. The SH7750 cannot read a queue, and 8- or 16-bit stores to one are refused
+   here (the manual names only longword and quadword writes). */
+#define IS_SQ(a) ((a) >= 0xe0000000u && (a) < 0xe4000000u)
+static void sq_write(sh4_t *S, uint32_t a, uint32_t v) {
+    const unsigned q = (a >> 5) & 1u, w = (a >> 2) & 7u;
+    S->sq[q][w] = v;
+    S->sq_fresh[q] |= 1u << w;
+}
+static void sq_transfer(sh4_t *S, uint32_t a) {
+    const unsigned q = (a >> 5) & 1u;
+    sh4_sqflush_t *f;
+    unsigned k;
+    if (S->nsqlog == S->capsqlog) {
+        const size_t cap = S->capsqlog ? S->capsqlog * 2u : 4096u;
+        sh4_sqflush_t *p = (sh4_sqflush_t *)realloc(S->sqlog, cap * sizeof *p);
+        if (!p) { fault(S, "out of host memory for the store-queue log"); return; }
+        S->sqlog = p; S->capsqlog = cap;
+    }
+    f = &S->sqlog[S->nsqlog++];
+    f->addr = a; f->pc = S->pc; f->fresh = S->sq_fresh[q]; f->sz = (S->fpscr >> 20) & 1u;
+    for (k = 0; k < 8u; k++) f->w[k] = S->sq[q][k];
+    S->sq_fresh[q] = 0u;
+    if (S->sq_volatile) for (k = 0; k < 8u; k++) S->sq[q][k] = 0xbad0bad0u | k;
+}
+
+static uint32_t rd8(sh4_t *S, uint32_t a)  { const uint8_t *p; if (IS_SQ(a)) { fault(S, "read of a store queue address %08x", (unsigned)a); return 0u; } p = mem(S, a, 1, "read"); S->st.loads++; return p ? p[0] : 0u; }
+static uint32_t rd16(sh4_t *S, uint32_t a) { const uint8_t *p; uint16_t v = 0; if (IS_SQ(a)) { fault(S, "read of a store queue address %08x", (unsigned)a); return 0u; } p = mem(S, a, 2, "read"); S->st.loads++; if (p) memcpy(&v, p, 2); return v; }
+static uint32_t rd32(sh4_t *S, uint32_t a) { const uint8_t *p; uint32_t v = 0; if (IS_SQ(a)) { fault(S, "read of a store queue address %08x", (unsigned)a); return 0u; } p = mem(S, a, 4, "read"); S->st.loads++; if (p) memcpy(&v, p, 4); return v; }
+static void wr8(sh4_t *S, uint32_t a, uint32_t v)  { uint8_t *p; if (IS_SQ(a)) { fault(S, "8-bit store to a store queue address %08x", (unsigned)a); return; } p = mem(S, a, 1, "write"); S->st.stores++; if (p) p[0] = (uint8_t)v; }
+static void wr16(sh4_t *S, uint32_t a, uint32_t v) { uint8_t *p; uint16_t w = (uint16_t)v; if (IS_SQ(a)) { fault(S, "16-bit store to a store queue address %08x", (unsigned)a); return; } p = mem(S, a, 2, "write"); S->st.stores++; if (p) memcpy(p, &w, 2); }
+static void wr32(sh4_t *S, uint32_t a, uint32_t v) {
+    uint8_t *p;
+    if (IS_SQ(a)) {
+        if (a & 3u) { fault(S, "ADDRESS ERROR: 4-byte store-queue write at %08x is not aligned to 4 (a console stops here)", (unsigned)a); return; }
+        S->st.stores++; sq_write(S, a, v); return;
+    }
+    p = mem(S, a, 4, "write"); S->st.stores++; if (p) memcpy(p, &v, 4);
+}
 /* a pair of singles, FPSCR.SZ = 1: one 8-byte access, the lower address is the even register's */
 static void rd64(sh4_t *S, uint32_t a, uint32_t *lo, uint32_t *hi) {
-    const uint8_t *p = mem(S, a, 8, "read");
-    S->st.loads++;
+    const uint8_t *p;
     *lo = 0; *hi = 0;
+    if (IS_SQ(a)) { fault(S, "read of a store queue address %08x", (unsigned)a); return; }
+    p = mem(S, a, 8, "read");
+    S->st.loads++;
     if (p) { memcpy(lo, p, 4); memcpy(hi, p + 4, 4); }
 }
 static void wr64(sh4_t *S, uint32_t a, uint32_t lo, uint32_t hi) {
-    uint8_t *p = mem(S, a, 8, "write");
+    uint8_t *p;
+    if (IS_SQ(a)) {
+        if (a & 7u) { fault(S, "ADDRESS ERROR: 8-byte store-queue write at %08x is not aligned to 8 (a console stops here)", (unsigned)a); return; }
+        S->st.stores++; sq_write(S, a, lo); sq_write(S, a + 4u, hi); return;
+    }
+    p = mem(S, a, 8, "write");
     S->st.stores++;
     if (p) { memcpy(p, &lo, 4); memcpy(p + 4, &hi, 4); }
 }
@@ -468,7 +515,7 @@ static int exec(sh4_t *S, uint16_t op, uint32_t *target, int *branch_lat) {
     case OP_XTRCT:  WG(S, n, (RG(S, m) << 16) | (RG(S, n) >> 16), 1); break;
     case OP_PREF:
         a = RG(S, n); S->st.pref++;
-        if (a >= 0xe0000000u && a < 0xe4000000u) fault(S, "pref on a store queue address %08x: store queues are not modelled", (unsigned)a);
+        if (IS_SQ(a)) sq_transfer(S, a);
         break;
     case OP_OCB:    (void)RG(S, n); break;
     case OP_MOVCAL: {
@@ -807,7 +854,7 @@ sh4_t *sh4_new(void) {
 
 void sh4_free(sh4_t *S) {
     if (!S) return;
-    free(S->ram); free(S->syms); free(S);
+    free(S->ram); free(S->syms); free(S->sqlog); free(S);
 }
 
 static uint32_t le32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
@@ -948,6 +995,15 @@ const sh4_stats_t *sh4_stats(const sh4_t *S) { return &S->st; }
 void sh4_seed(sh4_t *S, uint32_t seed) { S->seed = seed ? seed : 1u; }
 void sh4_trace(sh4_t *S, int on) { S->trace = on; }
 void sh4_movca_poison(sh4_t *S, int on) { S->poison = on; }
+uint32_t sh4_fpscr(const sh4_t *S) { return S->fpscr; }
+
+const sh4_sqflush_t *sh4_sq_log(const sh4_t *S, size_t *n) { *n = S->nsqlog; return S->sqlog; }
+void sh4_sq_log_reset(sh4_t *S) { S->nsqlog = 0; }
+void sh4_sq_volatile(sh4_t *S, int on) { S->sq_volatile = on; }
+void sh4_sq_reset(sh4_t *S, uint32_t fill) {
+    unsigned q, k;
+    for (q = 0; q < 2u; q++) { for (k = 0; k < 8u; k++) S->sq[q][k] = fill; S->sq_fresh[q] = 0u; }
+}
 
 void sh4_xmtrx_get(const sh4_t *S, float out[16]) {
     int k;

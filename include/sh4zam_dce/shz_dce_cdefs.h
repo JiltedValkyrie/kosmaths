@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: shared definitions
 
    shz_dce_cdefs.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_cdefs.h
@@ -78,7 +76,7 @@
 #define SHZ_DCE_SH4 0
 #endif
 
-/** \brief A value barrier: SH4ZAM's shz_opaquef() (Falco Girgis), called underneath. On the SH-4
+/** \brief A value barrier: SH4ZAM's shz_opaquef(), called underneath. On the SH-4
     the value passes through an asm statement with an empty template (no instruction is emitted),
     on any other target it is the value itself. This layer had the same barrier under this name
     before SH4ZAM had one; the name stays so that code written against it keeps compiling.

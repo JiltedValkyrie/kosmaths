@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_tri_row.h on the host (SH4ZAM's software back end)
 
    tri_row_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked (the header's claims, on random triangles: slivers, triangles far outside the map that the bounding box clips, both
    windings, flat and perspective maps, maps of 64, 128 and 256 texels):

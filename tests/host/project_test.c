@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_project.h on the host (SH4ZAM's software back end)
 
    project_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked:
    - the bit values of the clip code, the layout of the view (the order the SH-4 loop reads it in), one point per bit by hand, the

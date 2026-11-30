@@ -1,16 +1,15 @@
-/* SH4ZAM-DCE tests: doc/upstream/shz_asin_acos.h, the SH-4 side
+/* SH4ZAM-DCE tests: SH4ZAM's shz_asinf and shz_acosf, the SH-4 side
 
    upstream_kernels.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single; -O2 and -O3; the strict flags and the -ffast-math flags) and run by upstream_check.c through
-   the interpreter (tests/sh4run). The file under doc/upstream is offered to SH4ZAM as it is, so it is compiled as it is: this file
-   includes it and SH4ZAM, nothing of SH4ZAM-DCE.
+   the interpreter (tests/sh4run). This file includes SH4ZAM, nothing of SH4ZAM-DCE: it runs SH4ZAM's own routines.
 */
 
-#include "../../doc/upstream/shz_asin_acos.h"
+#include <sh4zam/shz_sh4zam.h>
 
 #include "upstream_jobs.h"
 
@@ -18,14 +17,10 @@
 
 void t_upstream(job_upstream_t *j) {
     const float *in = P(const float *, j->in);
-    float *as = P(float *, j->asin_new), *ac = P(float *, j->acos_new), *os = P(float *, j->asin_shz), *oc = P(float *, j->acos_shz);
+    float *as = P(float *, j->asin_out), *ac = P(float *, j->acos_out);
     for (uint32_t i = 0; i < j->count; i++) {
-        as[i] = shz_asinf_quartic(in[i]);
-        ac[i] = shz_acosf_quartic(in[i]);
-    }
-    for (uint32_t i = 0; i < j->count; i++) {
-        os[i] = shz_asinf(in[i]);
-        oc[i] = shz_acosf(in[i]);
+        as[i] = shz_asinf(in[i]);
+        ac[i] = shz_acosf(in[i]);
     }
 #ifdef __FAST_MATH__
     j->fast = 1u;

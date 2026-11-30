@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_atan2.h, the SH-4 side
 
    atan2_kernels.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single; -O2 and -O3; the strict flags and the -ffast-math flags) and run by atan2_check.c through
    the interpreter (tests/sh4run). The job runs shz_dce_atan2f and SH4ZAM's shz_atan2f on the same input into separate outputs,

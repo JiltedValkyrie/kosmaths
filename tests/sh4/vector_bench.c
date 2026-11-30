@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: the loops the vector cycle ESTIMATES are made from
 
    vector_bench.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc with the -ffast-math flags and run by tests/sh4run/sh4bench: every bench_ function is a loop over the elements of its
    arrays (random floats in [-1, 1)). An element is one item of the batch: a 3-vector, a 4-vector, or for dot4 a quad of four pairs.

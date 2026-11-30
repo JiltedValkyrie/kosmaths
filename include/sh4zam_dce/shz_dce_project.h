@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: transform, clip code and screen point of a vertex stream
 
    shz_dce_project.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_project.h
@@ -65,19 +63,16 @@
     exactly 0 runs FSRRA on 0 with or without the clip tests (flag Z, quiet with the exception
     enables off, as KallistiOS has them); the plain loop does so only without them.
 
-    Where the cycles go (E: estimates from the pipeline model, cache hits). A vertex with the
-    clip tests is 27 loads, stores and register moves (one a cycle), 17 instructions of the
-    FPU's execute stage (one a cycle, FTRV and FSRRA holding it 4 and 3) and 63 instructions
-    in all, two a cycle at best; the four side compares share the one T bit, two cycles each,
-    and a cycle that reads T beside the next compare has no room for a load or store. That
-    makes 27 + 5 + the loop branch = 33 cycles, which the loop reaches. The compiled plain
-    loop takes 80: it waits where the in-order pipeline makes it, for the transform, for each
-    compare in turn, for the reciprocal root. The loop here loads the position before it knows
+    Where the cycles go (E: estimates from the pipeline model, cache hits; figures: wiki/methods/sh4zam-rule.md, section 5). The
+    loop's cycle count is set by its load, store and register-move slots (one a cycle) and the
+    four side compares, which share the one T bit, two cycles each; a cycle that reads T beside
+    the next compare has no room for a load or store. The compiled plain loop waits where the
+    in-order pipeline makes it, for the transform, for each compare in turn, for the
+    reciprocal root. The loop here loads the position before it knows
     whether the vertex is marked, fills the transform's latency with the carried words and
     the first slopes, issues the reciprocal root ahead of the compares, and multiplies x' and
     y' by the focal length in place once their compares are behind. One vertex at a time:
     with every load and store slot taken, two vertices in flight would gain nothing.
-    Without the clip tests: 45 -> 26. Behind the near plane: 38 -> 24. A marked vertex: 11 -> 7.
     The input is prefetched 96 bytes ahead of each processed record, also past the end of the
     input (PREF raises no exception and reads nothing into the program).
 
@@ -171,8 +166,7 @@ SHZ_INLINE size_t shz_dce_project_vertices_c(float *SHZ_RESTRICT out, uint8_t *S
 
 #if SHZ_DCE_SH4
 /* One vertex at a time, ordered for the in-order pipeline: two instructions a cycle, of which one may be a load, store or
-   register move (marked LS) and one an FPU instruction (FE). Written so that nothing waits: 33 cycles a vertex with the clip
-   tests, 26 without, in the model.
+   register move (marked LS) and one an FPU instruction (FE). Written so that nothing waits.
    Registers. s: the source, three floats into the slot's record once its position is loaded; q: the slot's record + 12 (the
    carried word that MOVCA.L writes), the walk of the position's stores, then the next slot's record + 12; c: one past the slot's
    code byte; wp: the slot's word; k: the walk through the view's first floats, rewound when a vertex starts; dn: the vertices
@@ -369,8 +363,7 @@ SHZ_INLINE size_t shz_dce_project_vertices_inside_sh4(float *SHZ_RESTRICT out, u
     of `stride` bytes (24 or more, a multiple of 4) on a multiple of 4. view: on a multiple of 4. clip: not 0 the clip tests, 0
     none (codes 0). lazy: not 0 leaves a vertex whose code is SHZ_DCE_PROJECT_SKIP on entry untouched. in, out, codes and words
     must not overlap. XMTRX is read, not changed. Returns the number of vertices processed. Bit-identical to the plain loop: YES.
-    Cycles E a vertex, the plain loop -> this: with the clip tests 80 -> 33 (86 at -O3), without 45 -> 26, behind the near
-    plane 38 -> 24, a marked vertex 11 -> 7. The plain C form of this header (out off a multiple of 32) is no faster than the
+    Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. The plain C form of this header (out off a multiple of 32) is no faster than the
     plain loop. */
 SHZ_INLINE size_t shz_dce_project_vertices(float *SHZ_RESTRICT out, uint8_t *SHZ_RESTRICT codes, uint32_t *SHZ_RESTRICT words, const void *SHZ_RESTRICT in,
                                            size_t stride, size_t count, const shz_dce_view4_t *view, int clip, int lazy) SHZ_NOEXCEPT {

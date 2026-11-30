@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_xmtrx.h as the SH-4 runs it
 
    xmtrx_check.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    xmtrx_check <xmtrx_kernels.elf>
    For each of the four routines:

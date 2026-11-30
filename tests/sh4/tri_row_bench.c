@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_tri_row.h, the loops its cycle ESTIMATES are made from
 
    tri_row_bench.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc with the fast-math flags and run by tests/sh4run/sh4bench: every bench_ function is
    `void f(out, in0, in1, count)` and runs one row of `count` texels. The triangle's constants are fixed per function and pass through

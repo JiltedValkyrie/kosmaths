@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_gather.h as the SH-4 runs it
 
    gather_check.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    gather_check <gather_kernels.elf>
    The ELF is gather_kernels.c built by sh-elf-gcc; tests/sh4run executes it instruction by instruction. For each routine:

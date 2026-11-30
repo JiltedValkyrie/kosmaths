@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_tri_row.h as the SH-4 runs it
 
    tri_row_check.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    tri_row_check <tri_row_kernels.elf>
    The ELF is tri_row_kernels.c built by sh-elf-gcc; tests/sh4run executes it instruction by instruction, with the bit-exact FPU models

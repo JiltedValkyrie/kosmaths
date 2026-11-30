@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: arrays of vectors through XMTRX
 
    shz_dce_xmtrx.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_xmtrx.h
@@ -61,32 +59,24 @@
     (0xe0000000 and up) makes PREF send a store queue. Neither array may be there.
     SHZ_DCE_XMTRX_PREFETCH (1 or 0, default 1, set before the include) takes the PREFs out: for
     arrays known to be in the cache, and to measure what they are worth.
-    MEASURED on a console (ray bench h3, 2026-11-25, one console), the projecting routine in
-    cycles a vector: with the prefetch 14.15 in the cache and 45.99 out of it; without 14.14 and
-    48.14. The prefetch saves 4.5 % out of the cache and nothing in it; the default stays 1. Do
+    MEASURED on a console (one console), the projecting routine with and without the prefetch: it
+    saves time out of the cache and none in it; the default stays 1 (figures: wiki/methods/sh4zam-rule.md, section 5). Do
     not overwrite or replace in a SH4ZAM sync pass without re-measuring on a console.
 
-    Where the cycles go (E: estimates from the pipeline model, cache hits; not a console's).
-    One FPU instruction can start a cycle, and FTRV keeps the FPU for 4, FSRRA for 3 (the 3 is
-    the model's assumption). The projecting routine is FTRV, a square, FSRRA and two products a
-    vector: 10 cycles of the FPU at the least, against a chain of 18 from the first load to the
-    last result. So it keeps three vectors in flight (in fv0, fv4 and fv8 in turn): a step
+    Where the cycles go (E: estimates from the pipeline model, cache hits; not a console's;
+    figures: wiki/methods/sh4zam-rule.md, section 5). One FPU instruction can start a cycle, and FTRV keeps the FPU for 4, FSRRA for 3
+    (the 3 is the model's assumption). The projecting routine is FTRV, a square, FSRRA and two
+    products a vector, against a longer chain from the first load to the last result. So it keeps three vectors in flight (in fv0, fv4 and fv8 in turn): a step
     starts one vector, squares W and takes the reciprocal root for the one before, and
     multiplies and stores the one before that. The plain transforms have no chain after FTRV
     and keep two in flight; their pace is their loads, stores and prefetches, one a cycle.
 
-        cycles E a vector            the loop of SH4ZAM's call   here   here, no prefetch
-        project_point3_batch         26.0 (30.0 with a divide)   11.0   11.0
-        transform_point3 / _vec3     13.0                         9.5    7.5
-        transform_vec4               15.0                        10.5    9.0
-    (build/sh4zam-dce/cycles_xmtrx.txt and cycles_xmtrxnp.txt; the same at -O2 and -O3.)
-    The model's 11.0 for the projection is contradicted by the console (below); the other
-    three rows are model only.
+    The model's figure for the projection is contradicted by the console (below); the figures of
+    the other three routines are model only.
 
-    MEASURED on a console (ray bench h3, 2026-11-25, one console), cycles a vector, in the cache
-    / out of it: shz_dce_xmtrx_project_point3_batch 14.15 / 45.99; KallistiOS's mat_transform
-    13.38 / 42.86; the loop of SH4ZAM's calls 28.60 / 57.12. The batch is 2.0 times the loop's
-    speed in the cache, but 5.8 % and 7.3 % slower than mat_transform. Demoted: for a hot path
+    MEASURED on a console (one console), in the cache and out of it: the projecting batch is about
+    twice the loop of SH4ZAM's calls in the cache, but slower than KallistiOS's mat_transform
+    (figures: wiki/methods/sh4zam-rule.md, section 5). Demoted: for a hot path
     use mat_transform (its x, y, 1 / W are within 2 ulp of SH4ZAM's); keep this batch only
     where the bytes must equal SH4ZAM's own calls. transform_vec4 / _point3 / _vec3_batch:
     untimed on a console, not for hot paths. Do not overwrite or replace in a SH4ZAM sync pass
@@ -234,8 +224,8 @@ SHZ_INLINE void shz_dce_xmtrx_project_point3_batch_c(void *out, size_t out_strid
     "fmov.s  " px ", @-%[qa]\n\t"
 
 /* A step: start this vector (c) and store the one before (p), whose results have been ready since its own step. Without
-   the prefetches a step of three numbers is 7 cycles in the model, one load or store a cycle; of four numbers 8 (the
-   vector of four has its source step after its fourth load, one cycle later). The compare sets T for the branch that
+   the prefetches a step of three numbers is one load or store a cycle; a step of four numbers is one cycle longer (the
+   vector of four has its source step after its fourth load). The compare sets T for the branch that
    follows the step. */
 #define SHZ_DCE_XM_STEP2_(cx, cy, cz, fourth, cfv, px, py, pz, top) \
     "fmov.s  @%[s]+, " cx "\n\t"                 /* LS */ \
@@ -321,7 +311,7 @@ SHZ_INLINE void shz_dce_xmtrx_transform_vec3_batch_sh4(void *out, size_t out_str
     "fmov.s  " qy ", @-%[qa]\n\t" \
     "fmov.s  " qx ", @-%[qa]\n\t"
 
-/* A step, 11 cycles in the model. This vector (c): three loads, the constant 1, the transform. The vector before (p): W W at
+/* A step. This vector (c): three loads, the constant 1, the transform. The vector before (p): W W at
    the step's start (its W has just arrived), the reciprocal root as soon as this vector's transform lets the FPU go. The
    vector two before (q): its reciprocal root arrives in the step's third cycle; the two products, then the three stores as
    each number arrives. Every FPU cycle of the step is taken: W W, the two products, 4 of FTRV, 3 of FSRRA, and the next
@@ -413,7 +403,7 @@ SHZ_INLINE void shz_dce_xmtrx_project_point3_batch_sh4(void *out, size_t out_str
     in: count records of 4 floats (x, y, z, w) at in_stride bytes. out: count records of 4 floats (X, Y, Z, W) at out_stride
     bytes. Pointers and strides on multiples of 4, strides at least 16. out may be in with the same stride; no other overlap.
     XMTRX is read, not changed. Bit-identical to shz_xmtrx_transform_vec4() a vector: YES on the SH-4.
-    Cycles E a vector: see the file comment's table. */
+    Cycles E a vector: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE void shz_dce_xmtrx_transform_vec4_batch(void *out, size_t out_stride, const void *in, size_t in_stride, size_t count) SHZ_NOEXCEPT {
     if (!count)
         return;
@@ -460,8 +450,7 @@ SHZ_INLINE void shz_dce_xmtrx_transform_vec3_batch(void *out, size_t out_stride,
     strides on multiples of 4, strides at least 12. out may be in with the same stride; no other overlap. XMTRX is read, not
     changed. Every point must have W > 0. Bit-identical to the plain loop (shz_xmtrx_transform_vec4, shz_invf_fsrra, one
     product each): YES on the SH-4.
-    Demoted (MEASURED, ray bench h3, 2026-11-25, one console): 14.15 / 45.99 cycles a point in / out of the cache against
-    mat_transform's 13.38 / 42.86. Use mat_transform on a hot path; this is the bytes-equal-to-SH4ZAM form. Do not
+    Demoted (MEASURED, one console; figures: wiki/methods/sh4zam-rule.md, section 5): slower than mat_transform in and out of the cache. Use mat_transform on a hot path; this is the bytes-equal-to-SH4ZAM form. Do not
     overwrite or replace in a SH4ZAM sync pass without re-measuring on a console. */
 SHZ_INLINE void shz_dce_xmtrx_project_point3_batch(void *out, size_t out_stride, const void *in, size_t in_stride, size_t count) SHZ_NOEXCEPT {
     if (!count)

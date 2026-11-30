@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_trig.h on the host (SH4ZAM's software back end)
 
    trig_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Pinned to SH4ZAM master ff39547 (2026-11-22): every "SH4ZAM ff39547 claim" below is a promise of that commit, so a later SH4ZAM
    change that breaks one fails here by name. What is checked:

@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: batched vertex colour shading (SWAR saturated add, compact L1 palette, PREF + MOVCA)
 
    shz_dce_colour.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_colour.h
@@ -36,8 +34,10 @@
     - shz_dce_colour_models(): within +/- 1 LSB per channel of float albedo*(amb*a + sun*d)*255.
     Bit-identical to _c reference: YES for both routines.
 
-    Status: NOT RUN on a real console yet (console spike: demo/psm/sqbench/sqcol_spike.c).
-    Version: v0.10
+    Status: MEASURED on a console for shz_dce_colour_ground (kept); shz_dce_colour_models showed no
+    gain and is dropped for the shadow demo, retained only for compatibility with sh4der_colour.h and host
+    tests. Figures: wiki/effects/colour.md.
+    Version: v0.11
     The effect: nothing on screen (identical or +/-1 LSB vertex ARGB8888). Fewer SH-4 cache misses.
     Use it for: shading thousands of ground or model vertices per frame on the Dreamcast.
 */

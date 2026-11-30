@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE test tool: sh4run's own test, the SH-4 side
 
    selftest_sh4.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single -ffp-contract=off, no -ffast-math), linked at 0x8c010000 and run by selftest.c through sh4run.
 */

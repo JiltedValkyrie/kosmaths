@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE test tool: cycle ESTIMATES of batch routines
 
    sh4bench.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    sh4bench <elf> [n1 n2] <symbol> [<symbol> ...]
    Every symbol is a function `void f(void *out, const void *in0, const void *in1, size_t count)` of the SH-4 ELF (plus one float

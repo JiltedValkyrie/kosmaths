@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: a stream of vertices through XMTRX
 
    shz_dce_xform.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_xform.h
@@ -39,9 +37,7 @@
     (Two things FTRV itself does, here as in the plain loop: a denormal coordinate is read as 0,
     and a result that is exactly zero is +0.)
 
-    Cycles E a vertex (see shz_dce_cdefs.h), the plain loop -> this: positions only 19 -> 14;
-    with the four side bits 36 -> 22; with all seven bits 58 -> 33. A plain loop that also
-    tests its prefetch and stores a code per vertex costs more (24, 45, 59). Where the cycles
+    Cycles E a vertex (see shz_dce_cdefs.h; figures: wiki/methods/sh4zam-rule.md, section 5). Where the cycles
     go: 13 loads and stores a vertex, one a cycle, is the floor of the positions; the side bits
     add four compares, two cycles each as there is one T bit, and they ride beside the loads and
     stores; the full code adds four more compares, four products and three shifts.
@@ -462,7 +458,7 @@ SHZ_INLINE unsigned shz_dce_xform_vertex32_full_sh4(float *SHZ_RESTRICT out, uin
     the plain loop's speed); in: 32-byte records on a multiple of 4; codes: count bytes; clip: read for SHZ_DCE_XFORM_SIDES and
     SHZ_DCE_XFORM_FULL, may be NULL for SHZ_DCE_XFORM_NONE. in and out must not overlap. XMTRX is read, not changed.
     Bytes 20..31 of every output record are not written and are undefined afterwards.
-    Bit-identical to the plain loop: yes. Cycles E a vertex: 14 (NONE), 22 (SIDES), 33 (FULL); the plain loop: 19, 36, 58. */
+    Bit-identical to the plain loop: yes. Cycles E a vertex: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE unsigned shz_dce_xform_vertex32(float *SHZ_RESTRICT out, uint8_t *SHZ_RESTRICT codes, const float *SHZ_RESTRICT in, size_t count, int mode,
                                            const shz_dce_clip_t *clip) SHZ_NOEXCEPT {
     SHZ_DCE_ASSERT_ALIGNED(out, 4);

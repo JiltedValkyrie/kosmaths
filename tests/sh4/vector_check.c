@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_vector.h as the SH-4 runs it
 
    vector_check.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    vector_check <vector_kernels.elf>
    The ELF is vector_kernels.c built by sh-elf-gcc; tests/sh4run executes it instruction by instruction. For each routine:

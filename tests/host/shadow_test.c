@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_shadow.h on the host (SH4ZAM's software back end)
 
    shadow_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked:
    - every output byte against an exact reference written here in double: the same algorithm, its own code, no float in it. A byte may
@@ -473,6 +473,86 @@ int main(void) {
         memset(out_batch, 0x77, sizeof out_batch);
         shz_dce_shadow_compare_batch(out_batch, 1, pts, 12, 0, &mb, gb1, gb2);
         T_CHECK(out_batch[0] == 0x77 && out_batch[sizeof out_batch - 1] == 0x77, "count 0 wrote something");
+    }
+
+    /* -- uniform-map batch compare: shz_dce_shadow_compare_uniform vs double reference & batch -- */
+    {
+        static float Mu[16], gu1[4], gu2[4], tu1[3], tu2[3];
+        static float upts[200 * 3];
+        static uint8_t u_uni[200], u_bat[200];
+        shz_dce_shadow_map_t mu;
+        float ku;
+        int trial, uni_near = 0, uni_agree = 0, uni_total = 0;
+
+        /* Perspective matrix must be refused (return 0) and leave out untouched */
+        random_map(&mu, &ku);
+        random_matrix(Mu, ku);
+        Mu[3] = 0.25f;
+        memset(u_uni, 0x6b, sizeof u_uni);
+        T_CHECK(shz_dce_shadow_is_uniform(Mu, mu.w_eps) == 0, "perspective reported uniform");
+        T_CHECK(shz_dce_shadow_compare_uniform(u_uni, 1, upts, 12, 10, &mu, Mu, tu1, tu2) == 0, "perspective not refused");
+        T_CHECK(u_uni[0] == 0x6b && u_uni[9] == 0x6b, "refused uniform touched out");
+
+        for (trial = 0; trial < 40; trial++) {
+            int p;
+            random_map(&mu, &ku);
+            mu.pcf = trial & 1;
+            mu.bias_b = (trial % 3 == 0) ? 0.0f : ((trial % 3 == 1) ? 0.5f : 1.5f);
+            random_matrix(Mu, ku);
+            Mu[3] = 0.0f; Mu[7] = 0.0f; Mu[11] = 0.0f;
+            Mu[15] = (trial & 2) ? 1.0f : ((trial & 4) ? -1.7f : 2.3f);
+            random_axis(tu1); random_axis(tu2);
+            for (p = 0; p < 200 * 3; p++) upts[p] = t_frand(-2.5f, 2.5f);
+
+            shz_xmtrx_load_unaligned_4x4(Mu);
+            transform_axes(tu1, tu2, gu1, gu2);
+            shz_dce_shadow_compare_batch(u_bat, 1, upts, 12, 200, &mu, gu1, gu2);
+
+            T_CHECK(shz_dce_shadow_is_uniform(Mu, mu.w_eps) == 1, "uniform rejected trial %d", trial);
+            T_CHECK(shz_dce_shadow_compare_uniform(u_uni, 1, upts, 12, 200, &mu, Mu, tu1, tu2) == 1, "uniform failed trial %d", trial);
+
+            for (p = 0; p < 200; p++) {
+                int near = 0;
+                const double dv = reference(&mu, Mu, &upts[p * 3], tu1, tu2, &near);
+                const uint8_t want = (uint8_t)(int)(dv * 255.0 + 0.5);
+                uni_total++;
+                if (u_uni[p] == u_bat[p]) uni_agree++;
+                if (near) {
+                    uni_near++;
+                } else {
+                    T_CHECK(u_uni[p] == want, "uniform trial %d p %d pcf %d bb %.1f: got %u want %u batch %u",
+                            trial, p, mu.pcf, (double)mu.bias_b, u_uni[p], want, u_bat[p]);
+                }
+            }
+        }
+        /* Non-planar (NULL axes), NaN/Inf, odd counts, out_stride=3, guard bytes */
+        {
+            static uint8_t u_guard[128];
+            static float qnan[5 * 3] = {
+                0.0f, 0.0f, 0.0f,
+                50.0f, 50.0f, 0.0f,
+                0.0f, 0.0f, 0.0f,
+                -0.1f, 0.2f, 0.3f,
+                0.2f, -0.1f, 0.1f
+            };
+            size_t j;
+            qnan[0] = t_float(0x7fc00000u);
+            qnan[6] = t_float(0x7f800000u);
+            mu.pcf = 0; mu.bias_b = 0.0f;
+            memset(u_guard, 0x3a, sizeof u_guard);
+            T_CHECK(shz_dce_shadow_compare_uniform(u_guard + 4, 3, qnan, 12, 5, &mu, Mu, NULL, NULL) == 1, "non-planar uniform");
+            T_CHECK(u_guard[4] == 255 && u_guard[7] == 255 && u_guard[10] == 255, "uniform NaN/OOB/Inf lit: %u %u %u",
+                    u_guard[4], u_guard[7], u_guard[10]);
+            for (j = 0; j < sizeof u_guard; j++) {
+                if (j != 4 && j != 7 && j != 10 && j != 13 && j != 16)
+                    T_CHECK(u_guard[j] == 0x3a, "uniform guard clobbered at %zu", j);
+            }
+            memset(u_guard, 0x77, sizeof u_guard);
+            T_CHECK(shz_dce_shadow_compare_uniform(u_guard, 1, qnan, 12, 0, &mu, Mu, tu1, tu2) == 1, "uniform count 0");
+            T_CHECK(u_guard[0] == 0x77 && u_guard[127] == 0x77, "uniform count 0 wrote");
+        }
+        printf("shadow_test uniform: %d/%d exact match with batch (%d near boundary, 0 non-near diffs vs double)\n",
+               uni_agree, uni_total, uni_near);
     }
 
     return t_done("shadow_test");

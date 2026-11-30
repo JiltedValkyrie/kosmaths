@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE test tool: sh4run's own test, the functions both sides run
 
    selftest_funcs.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Plain C with one answer on any IEEE machine (no contraction: build both sides with -ffp-contract=off, no -ffast-math). The host test
    runs these natively and through the interpreter on the SH-4 build of the same lines; the buffers and the results must agree bit for bit.

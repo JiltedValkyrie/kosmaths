@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: unpacking packed vertices
 
    shz_dce_vertex.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_vertex.h
@@ -64,14 +62,14 @@
     flush the C expression gets on that machine), while the host does not flush. The tests keep every
     value in the normal range.
 
-    Where it pays, and where it does not (cycles E per vertex, read from cycles_vertex.txt; -O2 and -O3
-    agree within one cycle; see tests/sh4/vertex_bench.c): the scalar loop that reads the 16-bit fields one
-    by one and stores each float costs 67; the plain C form (shz_dce_vertex20_unpack_c) 51; the SH-4 loop on
-    output on a multiple of 32 costs 29, and on a multiple of 8 but not 32, 27. On output on a multiple of 4
-    only, the SH-4 form runs the plain form (50 at -O2, 49 at -O3). The SH-4 loop does two records an
+    Where it pays, and where it does not (cycles E per vertex; figures in wiki/methods/sh4zam-rule.md, section 5; see
+    tests/sh4/vertex_bench.c): the scalar loop that reads the 16-bit fields one by one and stores
+    each float is the slowest; the SH-4 loop is fastest on output on a multiple of 32, then on a
+    multiple of 8 but not 32. On output on a multiple of 4 only, the SH-4 form runs the plain
+    form (shz_dce_vertex20_unpack_c). The SH-4 loop does two records an
     iteration, prefetches the input about one pair ahead, and leaves the last record (or two) to the plain
     form, so neither the cache-line allocation nor the prefetch reaches past the batch.
-    The MOVCA loop is 2 E per vertex slower than the plain pair loop in this model, which charges no line
+    The MOVCA loop is slower than the plain pair loop in this model, which charges no line
     fill (every access is a cache hit). MOVCA is used on output on a multiple of 32 because that is where
     it avoids the fill of a cold line. The gain on a console is not measured here.
 
@@ -211,7 +209,7 @@ SHZ_FORCE_INLINE void shz_dce_vertex20_one_c(shz_dce_vertex32_t *o, const shz_dc
 /** \brief shz_dce_vertex20_unpack() in plain C: the software back end, and the reference the SH-4 loops are tested against.
     out: 4-byte aligned; when out is on a multiple of 32, each record's line is allocated first (shz_dcache_alloc_line).
     in: 4-byte aligned. grid: 4-byte aligned. Overwrites out[0 .. count-1]. Same bits as the file comment's formula.
-    Error bound: none. Cycles E: 51 (-O2 and -O3); the scalar loop, 67. */
+    Error bound: none. Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE void shz_dce_vertex20_unpack_c(shz_dce_vertex32_t *SHZ_RESTRICT out, const shz_dce_vertex20_t *SHZ_RESTRICT in, size_t count, const shz_dce_vertex20_grid_t *grid) SHZ_NOEXCEPT {
     const shz_dce_vertex20_grid_t k = *grid;
     size_t i;
@@ -237,7 +235,7 @@ SHZ_INLINE void shz_dce_vertex20_unpack_c(shz_dce_vertex32_t *SHZ_RESTRICT out, 
     ahead, the first before the loop, and each record is written by four 8-byte pair stores (FPSCR.SZ = 1) and one 4-byte store.
     pairs >= 1; out on a multiple of 32, in on a multiple of 4, grid on a multiple of 4 with shift 0 to 15. Writes out[0 .. 2*pairs-1]
     and allocates (does not write) the line of out[2*pairs], which must lie inside the batch. pairs = 0 returns at once.
-    Error bound: none. Cycles E: 29 per vertex (-O2 and -O3), see the file comment. */
+    Error bound: none. Cycles E: see the file comment. */
 SHZ_FORCE_INLINE void shz_dce_vertex20_pairs_movca_sh4(shz_dce_vertex32_t *out, const shz_dce_vertex20_t *in, size_t pairs, const shz_dce_vertex20_grid_t *grid) SHZ_NOEXCEPT {
     if (!pairs)
         return;
@@ -378,7 +376,7 @@ SHZ_FORCE_INLINE void shz_dce_vertex20_pairs_movca_sh4(shz_dce_vertex32_t *out, 
 
 /** \brief Pairs of records on the SH-4, output on a multiple of 8 (not 32): the same loop without the cache-line allocation.
     pairs >= 1; out on a multiple of 8, in on a multiple of 4, grid on a multiple of 4 with shift 0 to 15. Writes out[0 .. 2*pairs-1].
-    pairs = 0 returns at once. Error bound: none. Cycles E: 27 per vertex (-O2 and -O3). */
+    pairs = 0 returns at once. Error bound: none. Cycles E: see the file comment. */
 SHZ_FORCE_INLINE void shz_dce_vertex20_pairs_plain_sh4(shz_dce_vertex32_t *out, const shz_dce_vertex20_t *in, size_t pairs, const shz_dce_vertex20_grid_t *grid) SHZ_NOEXCEPT {
     if (!pairs)
         return;
@@ -538,8 +536,7 @@ SHZ_INLINE void shz_dce_vertex20_unpack_sh4(shz_dce_vertex32_t *SHZ_RESTRICT out
 /** \brief Unpack a batch of packed vertices into float vertices (the formula in the file comment).
     out: 4-byte aligned, count 32-byte records; in: 4-byte aligned, count 20-byte records; grid: 4-byte aligned, its shift 0 to 15.
     Overwrites out[0 .. count-1] and nothing else. Bit-identical to the scalar expression for x, y, z, nu, nv; the fused form for
-    u and v (see the file comment). count 0 touches nothing. Error bound: none. Cycles E per vertex: 29 (output on a multiple of 32),
-    27 (on a multiple of 8, not 32), 50 at -O2 and 49 at -O3 (on a multiple of 4 only); the scalar loop, 67. */
+    u and v (see the file comment). count 0 touches nothing. Error bound: none. Cycles E per vertex: see the file comment. */
 SHZ_INLINE void shz_dce_vertex20_unpack(shz_dce_vertex32_t *SHZ_RESTRICT out, const shz_dce_vertex20_t *SHZ_RESTRICT in, size_t count, const shz_dce_vertex20_grid_t *grid) SHZ_NOEXCEPT {
     if (!count)
         return;

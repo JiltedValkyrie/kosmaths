@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: the angle of a vector
 
    shz_dce_atan2.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_atan2.h
@@ -15,11 +13,11 @@
     History. This header held a rework: SH4ZAM 0.10's quotient with a longer polynomial,
     atan(r) = r P(r^2), P the minimax fit with P(1) held at pi/4, of 2, 5, 6 or 7 terms
     (SHZ_DCE_ATAN2_TERMS). With 5 terms an interpolated rotation that jittered with SH4ZAM 0.10's
-    cubic was steady on a console (reported by Falco Girgis; doc/THESIS.md, 2.5). SH4ZAM took it
+    cubic was steady on a console (reported upstream; doc/THESIS.md, 2.5). SH4ZAM took it
     in commit cff97e8 (#92, 2026-11-18) with the same coefficients and the same evaluation:
     SHZ_ATAN2F_TERMS (2, 5, 6 or 7, default 5) and SHZ_ATAN2F_ERROR_MAX in shz_trig.h. Checked on
     the host before the bodies here were removed: the 5-term rework and SH4ZAM master ff39547 gave
-    the same bits for 4,000,000 points (a third of them on the x axis with a zero y of either
+    the same bits for every point tested (figures: wiki/methods/sh4zam-rule.md, section 5; a third of them on the x axis with a zero y of either
     sign), strict and -ffast-math builds alike. The SH-4 side is tests/sh4/atan2_check.c. The last
     tree with the bodies is 691aa21.
 
@@ -58,7 +56,7 @@
 extern "C" {
 #endif
 
-/** \brief SH4ZAM's shz_atan2f (Falco Girgis), called underneath: the angle of (x, y) in radians,
+/** \brief SH4ZAM's shz_atan2f, called underneath: the angle of (x, y) in radians,
     [-pi, pi]. */
 SHZ_INLINE float shz_dce_atan2f(float y, float x) SHZ_NOEXCEPT {
     return shz_atan2f(y, x);

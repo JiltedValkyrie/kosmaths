@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_project.h, the SH-4 side
 
    project_kernels.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single; -O2 and -O3; the strict flags and the -ffast-math flags) and run by project_check.c through
    the interpreter (tests/sh4run). The routine, its plain C form and, in the builds that contract a product and a sum into one fused

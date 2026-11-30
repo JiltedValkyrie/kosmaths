@@ -1,6 +1,6 @@
 # SH4ZAM-DCE handover (2026-11-18, v0.10)
 
-Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam). One page: what is done, what is in use, what is left, how to run the checks. The mathematics, the method and the findings about SH4ZAM are in `doc/THESIS.md`; how a routine is written and tested is in `KERNEL_GUIDE.md`; the table of routines with their cycle estimates is in `README.md`.
+Part of SH4DER-PVR, under its root `LICENSE`: a stop-gap for SH4ZAM routines; SH4ZAM is a separate project (https://github.com/gyrovorbis/sh4zam). One page: what is done, what is in use, what is left, how to run the checks. The mathematics, the method and the findings about SH4ZAM are in `doc/THESIS.md`; how a routine is written and tested is in `KERNEL_GUIDE.md`; the table of routines with their cycle estimates is in `README.md`.
 
 ## Done (all in this folder, all passing)
 
@@ -17,9 +17,8 @@ Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam). One page
 | `shz_dce_trig.h` | SH4ZAM's asinf, acosf under shz_dce_ names (wrappers: SH4ZAM took the rework as cff97e8, #92) | YES (they are SH4ZAM's) |
 | `shz_dce_atan2.h` | SH4ZAM's atan2f under a shz_dce_ name (wrapper: SH4ZAM took the rework as cff97e8, #92; the number of terms is SH4ZAM's `SHZ_ATAN2F_TERMS`) | YES (it is SH4ZAM's) |
 | `shz_dce_override.h` | macros: SH4ZAM's names on the shz_dce_ wrappers, one switch a group (`SHZ_DCE_USE_...`); every group now gives SH4ZAM's own routine | YES |
-| `doc/upstream/shz_asin_acos.h` | the arcsine and arccosine as one file on SH4ZAM alone, for upstream; LANDED as SH4ZAM cff97e8 (#92); its tests now check SH4ZAM master gives its bits | NO |
 
-A console (single calls, reported by Falco Girgis; THESIS.md, section 7): asinf / acosf win; the reordered roots, lengths and normalisations lose a cycle or two, so they are off by default. The batch routines have not been on a console.
+A console (single calls, reported upstream; THESIS.md, section 7): asinf / acosf win; the reordered roots, lengths and normalisations lose a cycle or two, so they are off by default. The batch routines have not been on a console.
 
 Tests: `tests/host` (exact references), `tests/sh4` (kernels run in the interpreter, four flag sets), `tests/sh4run` (the interpreter, its self-test, `sh4bench`, `sh4run_cli`), `tests/third_party/sh4_fpu_approx` (bit-exact FIPR / FTRV / FSRRA / FSCA models, MIT, its own notice, tests only).
 
@@ -39,7 +38,7 @@ Tests: `tests/host` (exact references), `tests/sh4` (kernels run in the interpre
 
 ## Rules that must survive
 
-Never copy SH4ZAM code; call its API. The banner of every file is SH4ZAM's credit and copyright, nothing else. A routine says YES for bit identity only when a test compares bytes. No test takes the host C library's `fmaf` for a fused reference (the one here is a float off in a quarter of all cases; THESIS.md, section 3). A record type that a caller may view through its own type carries may_alias on its DEFINITION. A rework gets a line in `shz_dce_override.h` and in `tests/host/override_test.c`. Only passing states are published.
+Never copy SH4ZAM code; call its API. The banner of every file is the library's copyright, its licence pointer and `Needs: SH4ZAM` where it calls SH4ZAM, nothing else. A routine says YES for bit identity only when a test compares bytes. No test takes the host C library's `fmaf` for a fused reference (the one here is a float off in a quarter of all cases; THESIS.md, section 3). A record type that a caller may view through its own type carries may_alias on its DEFINITION. A rework gets a line in `shz_dce_override.h` and in `tests/host/override_test.c`. Only passing states are published.
 
 ## Running the checks
 

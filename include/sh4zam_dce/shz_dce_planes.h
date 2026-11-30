@@ -1,18 +1,16 @@
 /* SH4ZAM-DCE: points and spheres against planes
 
    shz_dce_planes.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_planes.h
     \brief   Four planes against a point in one FTRV, and a sphere against six planes in one
              FTRV and two FIPRs.
 
-    The idea is Falco Girgis's: the SH-4 multiplies a vector by the 4 x 4 matrix it keeps in its
+    The idea is SH4ZAM's: the SH-4 multiplies a vector by the 4 x 4 matrix it keeps in its
     second register bank (XMTRX) in one instruction, FTRV, and each of the four results is the
     inner product of one matrix ROW with the vector. Put four plane equations in the four rows
     and transform the point (x, y, z, 1): the four results are the point's signed distances to
@@ -44,14 +42,12 @@
     form rounds four to seven times, so points within the bound above of a plane can get the
     other outcode bit. Never put this in code that must reproduce a result bit for bit.
 
-    Where it pays, and where it does not (cycles E a point or sphere, see shz_dce_cdefs.h): four
+    Where it pays, and where it does not (cycles E: see shz_dce_cdefs.h; figures: wiki/methods/sh4zam-rule.md, section 5): four
     ARBITRARY planes cost four inner products of three multiplies and three adds each in scalar
-    code: 57 E a point with its outcode, 50 E with SH4ZAM's shz_vec4_dot per plane; here one
-    FTRV: 18 E (25 E for the plain C form). Six planes against a sphere: 89 E scalar, 28 E here
-    (50 E for the plain C form). Planes of a special shape do not gain: a view-space frustum's
-    side planes are x +- k z and y +- k z, two multiplies for all four (26 E as a loop of its
-    own, less inside a loop that already holds the point), and the compare chain is the same
-    length either way: four compares, two cycles each, as there is one T bit.
+    code; here one FTRV. A sphere against six planes gains the same way. Planes of a special
+    shape do not gain: a view-space frustum's side planes are x +- k z and y +- k z, two
+    multiplies for all four, and the compare chain is the same length either way: four
+    compares, two cycles each, as there is one T bit.
 
     Version: v0.10
     The effect: nothing on screen. Fewer SH-4 cycles for culling and clip classification against
@@ -100,7 +96,7 @@ SHZ_INLINE void shz_dce_planes4_set(shz_dce_planes4_t *planes, shz_vec4_t p0, sh
     planes->rows.col[3] = shz_vec4_init(p0.w, p1.w, p2.w, p3.w);
 }
 
-/** \brief Put the four planes in XMTRX (its old contents are gone). planes: on a multiple of 8. About 10 cycles E. */
+/** \brief Put the four planes in XMTRX (its old contents are gone). planes: on a multiple of 8. */
 SHZ_FORCE_INLINE void shz_dce_planes4_load(const shz_dce_planes4_t *planes) SHZ_NOEXCEPT {
     SHZ_DCE_ASSERT_ALIGNED(planes, 8);
     shz_xmtrx_load_4x4(&planes->rows);

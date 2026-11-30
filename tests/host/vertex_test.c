@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_vertex.h on the host (SH4ZAM's software back end)
 
    vertex_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked:
    - every record's seven floats and its colour against the scalar formula of the header, written out here from the record's BYTES

@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_trig.h as the SH-4 runs it
 
    trig_check.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    trig_check <trig_kernels.elf>
    The ELF is trig_kernels.c built by sh-elf-gcc; tests/sh4run executes it instruction by instruction (FSRRA with the console's own

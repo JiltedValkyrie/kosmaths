@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: the shz_dce_ names that are SH4ZAM's own routines, on the host
 
    wrap_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    SH4ZAM has a routine for each of these twenty-one jobs (master ff39547, 2026-11-22), so the shz_dce_ name calls SH4ZAM's routine
    underneath and nothing is replaced: the roots and lengths, the FIPR names, shz_dce_asinf / _acosf (SH4ZAM took them as cff97e8,

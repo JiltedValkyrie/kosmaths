@@ -1,10 +1,8 @@
 /* SH4ZAM-DCE: vectors in batches, and the vec3 routines on the SH-4's inner product unit
    shz_dce_vector.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_vector.h
@@ -44,7 +42,7 @@
     (P + |R|) x 2^-21. That holds for products in the normal float range: a product below 2^-126 is outside it (with
     FPSCR.DN = 1, as on the console, such a product reads as zero), and an overflow gives an infinity. FSRRA is an
     approximation as well (see shz_dce_cdefs.h). The tests measure every routine against the exact value (the dot and
-    normalising batches at three scales: normal, tiny and huge); the worst relative error is printed there (about 2e-7 for the normalisations).
+    normalising batches at three scales: normal, tiny and huge); the worst relative error is printed there (figures: wiki/methods/sh4zam-rule.md, section 5).
 
     Special values: a NaN or an infinity in one element gives a NaN or an infinite result for that element only, as
     the single-element form does (tested on the SH-4 with a value planted in an element of a batch). A zero vector
@@ -53,20 +51,18 @@
 
     Bit-identical to the SH4ZAM routine each one replaces: NO for every routine that uses FIPR (the sum is rounded
     once, in a different order). The tests print the largest distance in units in the last place for the length and
-    the normalisations (2 and 3 ulp for the one-call length and vec4 normalise on the SH-4; the normalising batch
-    differs in many components); the FIPR dot batch is compared with the single-element FIPR form (zero differences),
-    not with shz_vec3_dot(). YES for shz_dce_vec3_cross_batch(), which keeps shz_vec3_cross()'s expressions (measured:
-    zero differences on the SH-4 and the host). shz_dce_vec3_dot4() keeps shz_vec3_dot()'s expressions: the same bits
+    the normalisations (figures: wiki/methods/sh4zam-rule.md, section 5; the normalising batch
+    differs in many components); the FIPR dot batch is compared with the single-element FIPR form,
+    not with shz_vec3_dot(). YES for shz_dce_vec3_cross_batch(), which calls shz_vec3_cross() (and for the plain
+    dot batch, which calls shz_vec3_dot()). shz_dce_vec3_dot4() keeps shz_vec3_dot()'s expressions: the same bits
     on the host, and on the SH-4 the same bits except the sign of an exactly zero result (see its comment).
 
-    Measured and NOT shipped (cycles E per element, -O3, the interpreter's model; the SH4ZAM row in brackets): the
-    one-call normalise 22 [24], the one-call safe normalise 25 [27], the one-call inverse length 18 [21] (a gain of
-    14%, under the bar), the one-call distance 27 [31] (13%). The cross product in plain C: 20 [20]. The pointer form
-    of the batch dot product in plain C: 14 [14]: the gain of the batch dot product is the FIPR pair loop, not the
-    removed struct copies. The cross product does not pay: each component is a difference of two products, and the
+    Tried and NOT shipped (cycles E per element, the interpreter's model; figures in wiki/methods/sh4zam-rule.md, section 5): the
+    one-call normalise, the one-call safe normalise, the one-call inverse length and the one-call distance, each
+    under the 15% bar. The cross product does not pay: each component is a difference of two products, and the
     FPU's two-operand instructions are destructive and fmac takes its first factor from fr0, so the compiled loop
-    spends 16 load, store, move and negate slots an element (6 loads, 3 stores, 4 register moves, 3 negations; the
-    SH-4 assembly of the bench loop) against 20 E: the slots, not the arithmetic, set the pace.
+    spends its cycles on load, store, move and negate slots (6 loads, 3 stores, 4 register moves, 3 negations an element; the
+    SH-4 assembly of the bench loop): the slots, not the arithmetic, set the pace.
 
     Version: v0.10
     The effect: nothing on screen. Fewer SH-4 cycles for the array work of culling, lighting and particles, and for
@@ -84,16 +80,14 @@
 extern "C" {
 #endif
 
-/** \brief Dot products of two arrays of 3-vectors, plain C: out[i] = a[i] . b[i]. Reads the floats through the pointers (no struct copies).
+/** \brief Dot products of two arrays of 3-vectors, one SH4ZAM shz_vec3_dot() call an element: out[i] = a[i] . b[i].
     Inputs: a and b, count elements each (any alignment of 4). out: count floats (a multiple of 4); out may not overlap a or b.
-    Error bound: (P + |R|) x 2^-21, P the largest product. Bit-identical to shz_vec3_dot(): YES under strict IEEE flags on the host (the host test
-    counts 0 differences); under -ffast-math the compiler may reassociate the same sum differently at each call site, so NO is the safe answer
-    there. Cycles E: 14, the same as the SH4ZAM loop (bench row dot_c): the struct copies are not what costs the SH4ZAM loop. */
+    Bit-identical to shz_vec3_dot(): YES, it is that call. The reference of the FIPR batch and the host path of shz_dce_vec3_dot_batch(). */
 SHZ_INLINE void shz_dce_vec3_dot_batch_c(float *out, const shz_vec3_t *a, const shz_vec3_t *b, size_t count) SHZ_NOEXCEPT {
     size_t i;
 
     for (i = 0; i < count; i++)
-        out[i] = a[i].x * b[i].x + a[i].y * b[i].y + a[i].z * b[i].z;
+        out[i] = shz_vec3_dot(a[i], b[i]);
 }
 
 #if SHZ_DCE_SH4
@@ -194,7 +188,7 @@ SHZ_INLINE void shz_dce_vec3_dot_batch_sh4(float *out, const shz_vec3_t *a, cons
 /** \brief Dot products of two arrays of 3-vectors: out[i] = a[i] . b[i]. The SH-4 path uses FIPR (see the file comment); elsewhere the plain C
     form. a, b: on a multiple of 8 (the SH-4 pair loads need it; a debug build asserts it). out: on a multiple of 4. count 0: nothing. Overwrites
     out[0 .. count-1] only. Error bound: (P + |R|) x 2^-21, P the largest product. Bit-identical to shz_vec3_dot(): NO. A NaN or an infinity in one
-    element does not change the other elements (tested). Cycles E: 7 (bench row dot_batch) against 14 for the SH4ZAM loop: a gain of 50%. */
+    element does not change the other elements (tested). Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5 (bench row dot_batch). */
 SHZ_INLINE void shz_dce_vec3_dot_batch(float *SHZ_RESTRICT out, const shz_vec3_t *SHZ_RESTRICT a, const shz_vec3_t *SHZ_RESTRICT b, size_t count) SHZ_NOEXCEPT {
     if (!count)
         return;
@@ -210,10 +204,10 @@ SHZ_INLINE void shz_dce_vec3_dot_batch(float *SHZ_RESTRICT out, const shz_vec3_t
 
 /** \brief Four inner products of four pairs of 3-vectors, plain C: the result's x is a[0] . b[0], y is a[1] . b[1], z is a[2] . b[2], w is a[3] . b[3].
     Inputs: a and b, four elements each (any alignment of 4). Error bound: (P + |R|) x 2^-21 for each lane, P the largest product of that lane.
-    Bit-identical to four shz_vec3_dot() calls: YES on the host (0 of 800 lanes differ in the tests, signed zeros included). On the SH-4 the bits
+    Bit-identical to four shz_vec3_dot() calls: YES on the host (no lane differs in the tests, signed zeros included). On the SH-4 the bits
     are the same except the sign of an exactly zero result: SH4ZAM's dot product on the SH-4 adds a zero term (its w.w lane), which turns -0 into
-    +0; this routine does not. Every differing lane is such a zero (tested), and 0 of 1200 random lanes differ. Cycles E per quad: 50 (bench row
-    dot4_dce) against 61 for four SH4ZAM calls: a gain of 18%. */
+    +0; this routine does not. Every differing lane is such a zero (tested), and no random lane differs. Cycles E per quad: figures in wiki/methods/sh4zam-rule.md, section 5 (bench row
+    dot4_dce). */
 SHZ_INLINE shz_vec4_t shz_dce_vec3_dot4(const shz_vec3_t a[4], const shz_vec3_t b[4]) SHZ_NOEXCEPT {
     return shz_vec4_init(a[0].x * b[0].x + a[0].y * b[0].y + a[0].z * b[0].z,
                          a[1].x * b[1].x + a[1].y * b[1].y + a[1].z * b[1].z,
@@ -221,22 +215,14 @@ SHZ_INLINE shz_vec4_t shz_dce_vec3_dot4(const shz_vec3_t a[4], const shz_vec3_t 
                          a[3].x * b[3].x + a[3].y * b[3].y + a[3].z * b[3].z);
 }
 
-/** \brief Cross products of two arrays of 3-vectors: out[i] = a[i] x b[i], the same expression as shz_vec3_cross() (same bits under the same flags:
-    YES, measured 0 differences on the SH-4 and the host). Plain C through the pointers. out may be a or b (element by element: each element is read
-    before it is written), otherwise out and the inputs must not overlap. Alignment: any multiple of 4. Error bound: as shz_vec3_cross(), one rounding
-    per product and per difference. DOES NOT PAY: cycles E 20, against 20 for the SH4ZAM loop (see the file comment). Kept as the simplest correct
-    form. */
+/** \brief Cross products of two arrays of 3-vectors: out[i] = a[i] x b[i], one SH4ZAM shz_vec3_cross() call an element (bit-identical: YES, it is
+    that call). out may be a or b (element by element), otherwise out and the inputs must not overlap. Alignment: any multiple of 4. A forward:
+    it adds nothing to the SH4ZAM loop (see the file comment). */
 SHZ_INLINE void shz_dce_vec3_cross_batch(shz_vec3_t *out, const shz_vec3_t *a, const shz_vec3_t *b, size_t count) SHZ_NOEXCEPT {
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        const float ax = a[i].x, ay = a[i].y, az = a[i].z;
-        const float bx = b[i].x, by = b[i].y, bz = b[i].z;
-
-        out[i].x = ay * bz - az * by;
-        out[i].y = az * bx - ax * bz;
-        out[i].z = ax * by - ay * bx;
-    }
+    for (i = 0; i < count; i++)
+        out[i] = shz_vec3_cross(a[i], b[i]);
 }
 
 #if SHZ_DCE_SH4
@@ -377,43 +363,37 @@ SHZ_INLINE void shz_dce_vec3_normalize_batch_sh4(shz_vec3_t *out, const shz_vec3
 }
 #endif
 
-/** \brief Normalisation of an array of 3-vectors: out[i] = in[i] / |in[i]|, by FIPR and FSRRA on the SH-4 (see the file comment); the plain
-    expression elsewhere. A rework of SH4ZAM's shz_vec3_normalize (Falco Girgis), in batch form, with the same special cases: no zero check, a zero
+/** \brief Normalisation of an array of 3-vectors: out[i] = in[i] / |in[i]|, by FIPR and FSRRA on the SH-4 (see the file comment); SH4ZAM's
+    shz_vec3_normalize() an element elsewhere. The FIPR batch has the same special cases as SH4ZAM's call: no zero check, a zero
     vector gives NaN, an infinite or NaN component gives NaN in that component (zeros in the others), and a squared length that overflows gives
-    zeros (all tested against the original). out may be in (element by element). Alignment: any multiple of 4. FPSCR.SZ and FR must be 0 on entry.
+    zeros (all tested against SH4ZAM's routine). out may be in (element by element). Alignment: any multiple of 4. FPSCR.SZ and FR must be 0 on entry.
     Bit-identical to shz_vec3_normalize(): NO. Error bound: the FIPR bound for the squared length, the FSRRA approximation for the reciprocal: the
-    tests measure the worst relative error (about 2e-7). Cycles E: 12.75 against 24 for the SH4ZAM loop (bench rows normalize_batch and
-    normalize_shz, at -O3 and at -O2): a gain of 47%. */
+    tests measure the worst relative error (figures: wiki/methods/sh4zam-rule.md, section 5). Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5 (bench rows normalize_batch and
+    normalize_shz). */
 SHZ_INLINE void shz_dce_vec3_normalize_batch(shz_vec3_t *out, const shz_vec3_t *in, size_t count) SHZ_NOEXCEPT {
 #if SHZ_DCE_SH4
     shz_dce_vec3_normalize_batch_sh4(out, in, count);
 #else
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        const float x = in[i].x, y = in[i].y, z = in[i].z;
-        const float inv = shz_inv_sqrtf_fsrra(x * x + y * y + z * z);
-
-        out[i].x = x * inv;
-        out[i].y = y * inv;
-        out[i].z = z * inv;
-    }
+    for (i = 0; i < count; i++)
+        out[i] = shz_vec3_normalize(in[i]);
 #endif
 }
 
 /* The FIPR lengths. Against SH4ZAM 0.10 these two had FIPR bodies (SHZ_DCE_REWORK_FIPR 1): the squared length by one FIPR, the root by
    FSRRA. SH4ZAM already has that squared length behind its own switch SHZ_SH4_DOT_FIPR (shz_mag_sqr3f / shz_mag_sqr4f, present in 0.10.0
    and in master ff39547), and master's root is FSQRT: with the FSRRA root the FIPR body gave NaN for an infinite component where master
-   gives +inf. So the bodies were removed (the last tree with them is 691aa21); the gain the pipeline model gave them (25 -> 20 E) was
-   never measured on a console. A build that wants the FIPR squared length defines SHZ_SH4_DOT_FIPR for SH4ZAM. */
+   gives +inf. So the bodies were removed (the last tree with them is 691aa21); the gain the pipeline model gave them was
+   never measured on a console (model figures: wiki/methods/sh4zam-rule.md, section 5). A build that wants the FIPR squared length defines SHZ_SH4_DOT_FIPR for SH4ZAM. */
 
-/** \brief SH4ZAM's shz_vec3_magnitude (Falco Girgis), called underneath. The name is kept for code written against it.
+/** \brief SH4ZAM's shz_vec3_magnitude, called underneath. The name is kept for code written against it.
     Bit-identical to shz_vec3_magnitude: YES (tests/host/wrap_test.c, tests/sh4/vector_check.c). */
 SHZ_FORCE_INLINE float shz_dce_vec3_magnitude_fipr(shz_vec3_t vec) SHZ_NOEXCEPT {
     return shz_vec3_magnitude(vec);
 }
 
-/** \brief SH4ZAM's shz_vec4_normalize (Falco Girgis), called underneath. The name is kept for code written against it.
+/** \brief SH4ZAM's shz_vec4_normalize, called underneath. The name is kept for code written against it.
     Bit-identical to shz_vec4_normalize: YES (tests/host/wrap_test.c, tests/sh4/vector_check.c). */
 SHZ_FORCE_INLINE shz_vec4_t shz_dce_vec4_normalize(shz_vec4_t vec) SHZ_NOEXCEPT {
     return shz_vec4_normalize(vec);

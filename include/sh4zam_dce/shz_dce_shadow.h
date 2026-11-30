@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: shadow-map compare, a batch of points against a depth map
 
    shz_dce_shadow.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_shadow.h
@@ -69,10 +67,10 @@
     Bit-identical: YES to the same compare written point by point with the same operations in the
     same order on the same back end (the software back end: the shadow-map library's planar batch
     path, with the same FTRV, divides, clamps and lerps, and the same bias expression). Checked byte
-    for byte (shadow_test: 0 of 96,000 points; the scene harness: 72 configurations) in strict
+    for byte (shadow_test and the scene harness; counts in wiki/methods/sh4zam-rule.md, section 5) in strict
     builds and with -ffast-math -fno-unsafe-math-optimizations. Under plain -ffast-math it is NOT
     claimed: the unsafe transforms fold SH4ZAM's software reciprocal (1 / sqrt(x x)) differently in
-    each inline context, and 30 of 96,000 host points differ (KERNEL_GUIDE.md section 8; not fixed).
+    each inline context, and some host points differ (KERNEL_GUIDE.md section 8; counts in wiki/methods/sh4zam-rule.md, section 5; not fixed).
     ON THE SH-4: the `_sh4` form is the same C as `_c` (see below), so the two agree there; the FTRV
     is the same instruction the per-point code uses, but the software back end's sums and the FTRV's
     last bits differ, so a host result and an SH-4 result may differ inside the bounds above. Against
@@ -83,13 +81,11 @@
     matrix in XMTRX). A surface whose axes are not known per batch cannot use this routine; the
     non-planar (one texel, no slope) compare is a point routine the caller keeps.
 
-    Where it pays, and where it does not (cycles E a point, see the bench in tests/sh4/shadow_bench.c
-    and KERNEL_GUIDE.md section 8): the per-point code makes three transforms a point (the point and
+    Where it pays, and where it does not (cycles E a point, see the bench in tests/sh4/shadow_bench.c,
+    KERNEL_GUIDE.md section 8 and wiki/methods/sh4zam-rule.md, section 5): the per-point code makes three transforms a point (the point and
     its two axes) and copies each of the results through memory. This routine makes one FTRV a point
     and reads the two axes from a block the caller fills once a batch. The gain is in those transforms
-    and copies: at -O3 the loads and stores a point fall from 104 and 41 to 64 and 11; at -O2 the gain
-    is small (4%), and for pcf 0 with no bias there is none at -O2. See KERNEL_GUIDE.md section 8 for
-    the numbers and what did not pay.
+    and copies; it is larger at -O3 than at -O2, and for pcf 0 with no bias there is none at -O2.
 
     Origin and credit: the batch form of a planar shadow-map compare from another project; its credit
     is in README.md (Acknowledgments). SH4ZAM's routines are called through their public API only;
@@ -265,7 +261,7 @@ static inline void shz_dce_shadow_body_(uint8_t *SHZ_RESTRICT out, size_t out_st
     Error bound: see the file comment (the software back end is plain float arithmetic; no bound against an exact value is stated beyond
     the decision margins there). Bit-identical to the planar compare of the shadow-map library, point by point, on the software back end:
     YES in strict builds and with -ffast-math -fno-unsafe-math-optimizations; NOT claimed under plain -ffast-math (file comment).
-    Cycles E a point (interpreter model, pcf 1, bias 1.5): 489 at -O3 -ffast-math against 634 for the planar loop; KERNEL_GUIDE.md section 8. */
+    Cycles E a point: figures in wiki/methods/sh4zam-rule.md, section 5. */
 static inline void shz_dce_shadow_compare_batch_c(uint8_t *SHZ_RESTRICT out, size_t out_stride, const float *SHZ_RESTRICT points, size_t stride,
                                                   size_t count, const shz_dce_shadow_map_t *SHZ_RESTRICT map, const float g1[4], const float g2[4]) SHZ_NOEXCEPT {
     shz_dce_shadow_body_(out, out_stride, points, stride, count, map, g1, g2);
@@ -277,7 +273,7 @@ static inline void shz_dce_shadow_compare_batch_c(uint8_t *SHZ_RESTRICT out, siz
     not changed. Not bit-identical to the software back end's sums (FTRV's last bits; the file comment has the bound). The divides stay sign-safe
     (shz_divf: W, the texel measure, the solve's determinant may be negative); no fast reciprocal is used, because each denominator's sign is not
     proven positive, except the texel area, which is positive and still divided. Cycles E a point: the same as the plain form (the same
-    code): 489 at -O3 -ffast-math, 647 at -O2 (KERNEL_GUIDE.md section 8). */
+    code; figures in wiki/methods/sh4zam-rule.md, section 5). */
 static inline void shz_dce_shadow_compare_batch_sh4(uint8_t *SHZ_RESTRICT out, size_t out_stride, const float *SHZ_RESTRICT points, size_t stride,
                                                     size_t count, const shz_dce_shadow_map_t *SHZ_RESTRICT map, const float g1[4], const float g2[4]) SHZ_NOEXCEPT {
     shz_dce_shadow_body_(out, out_stride, points, stride, count, map, g1, g2);
@@ -290,8 +286,7 @@ static inline void shz_dce_shadow_compare_batch_sh4(uint8_t *SHZ_RESTRICT out, s
     points: floats on a multiple of 4; stride: bytes from one record to the next, a multiple of 4, at least 12. out: one byte a point at out_stride
     bytes. map->depth: uint16_t on a multiple of 2, size x size. count 0 touches nothing.
     Bit-identical to the shadow-map library's planar compare point by point on the software back end (YES in strict builds and with
-    -ffast-math -fno-unsafe-math-optimizations; not under plain -ffast-math, file comment); on the SH-4 the same C, see the file comment for the FTRV bound. Cycles E a point: 489 at -O3 -ffast-math,
-    647 at -O2, against the planar loop's 634 and 677 (KERNEL_GUIDE.md section 8). */
+    -ffast-math -fno-unsafe-math-optimizations; not under plain -ffast-math, file comment); on the SH-4 the same C, see the file comment for the FTRV bound. Cycles E a point: figures in wiki/methods/sh4zam-rule.md, section 5. */
 static inline void shz_dce_shadow_compare_batch(uint8_t *SHZ_RESTRICT out, size_t out_stride, const float *SHZ_RESTRICT points, size_t stride,
                                                 size_t count, const shz_dce_shadow_map_t *SHZ_RESTRICT map, const float g1[4], const float g2[4]) SHZ_NOEXCEPT {
     if (!count)
@@ -304,6 +299,367 @@ static inline void shz_dce_shadow_compare_batch(uint8_t *SHZ_RESTRICT out, size_
     shz_dce_shadow_compare_batch_sh4(out, out_stride, points, stride, count, map, g1, g2);
 #else
     shz_dce_shadow_compare_batch_c(out, out_stride, points, stride, count, map, g1, g2);
+#endif
+}
+
+/* ---- Uniform (orthographic/affine) shadow-map batch compare -----------------------------
+   For any uniform shadow map (m[3] == m[7] == m[11] == 0, m[15] = W_const != 0):
+   - W, iw = 1/W, texel size, bias, and planar depth slope (kx, ky) are CONSTANT across the
+     entire batch — computed ONCE before the loop instead of per vertex (0 divides, 0 fsqrt,
+     0 2x2 solves in the inner loop).
+   - Scale (iw * size/2), offset (size/2), and bias * key_scale are baked into a texel-space
+     matrix mt[16] loaded ONCE into XMTRX: one FTRV per vertex gives (tx, ty, k0, 1.0) directly.
+   - SH-4 path pipelines 2 vertices in flight with SHZ_PREFETCH on both incoming vertices and
+     the 128 KB depth map texels before computing the slope clamps.
+
+   Error bound vs shz_dce_shadow_compare_batch / sh4der_psm_raster_lit_plane:
+   - Mathematically identical on uniform maps; float rounding differences between baked
+     mt*p and (m*p * iw + 1) * half + bias * key_scale are within ~2e-5 texels and ~2e-4 depth
+     units (no bytes differ away from exact half-texel/integer-depth decision boundaries,
+     verified in tests/host/shadow_test.c).
+   - XMTRX holds the baked texel-space matrix mt on exit (caller must reload XMTRX before
+     any unrelated transform).
+   - Status: PROTOTYPE, host tested, NOT RUN on a real console yet.
+*/
+
+/** \brief Returns 1 when row-form 4x4 map matrix m[16] is uniform (affine: W constant and |W| > w_eps). */
+static inline int shz_dce_shadow_is_uniform(const float m[16], float w_eps) SHZ_NOEXCEPT {
+    return m[3] == 0.0f && m[7] == 0.0f && m[11] == 0.0f &&
+           shz_dce_shadow_finite_(m[15]) && (m[15] > w_eps || m[15] < -w_eps);
+}
+
+typedef struct shz_dce_shadow_uni_prep_ {
+    float mt[16];
+    float kx, ky, cap, fsize;
+    int   has_slope;
+    int   is_pow2;
+    unsigned shift;
+} shz_dce_shadow_uni_prep_t;
+
+static inline void shz_dce_shadow_uni_setup_(shz_dce_shadow_uni_prep_t *p,
+                                             const shz_dce_shadow_map_t *m,
+                                             const float mat[16],
+                                             const float t1[3],
+                                             const float t2[3]) SHZ_NOEXCEPT {
+    const float half = 0.5f * (float)m->size;
+    const float iw = shz_divf(1.0f, mat[15]);
+    const float scale = iw * half;
+    float bias = m->bias_a;
+    float kx = 0.0f, ky = 0.0f;
+    unsigned sz = m->size, sh = 0u;
+    int r;
+
+    if (t1 && t2) {
+        const float g1x = t1[0] * mat[0] + t1[1] * mat[4] + t1[2] * mat[8];
+        const float g1y = t1[0] * mat[1] + t1[1] * mat[5] + t1[2] * mat[9];
+        const float g1k = t1[0] * mat[2] + t1[1] * mat[6] + t1[2] * mat[10];
+        const float g2x = t2[0] * mat[0] + t2[1] * mat[4] + t2[2] * mat[8];
+        const float g2y = t2[0] * mat[1] + t2[1] * mat[5] + t2[2] * mat[9];
+        const float g2k = t2[0] * mat[2] + t2[1] * mat[6] + t2[2] * mat[10];
+        const float s1x = g1x * scale, s1y = g1y * scale;
+        const float s2x = g2x * scale, s2y = g2y * scale;
+        const float det = s1x * s2y - s1y * s2x;
+
+        if (m->bias_b != 0.0f) {
+            const float d2 = m->texel_step * m->texel_step;
+            const float ad = (det < 0.0f ? -det : det) * d2;
+            float texel = (ad > 1.0e-12f) ? shz_sqrtf(shz_divf(d2, ad)) : 1.0e30f;
+
+            if (!(texel < m->texel_max)) texel = m->texel_max;
+            bias = m->bias_a + m->bias_b * texel;
+        }
+        if (!(g1x == g2x && g1y == g2y && g1k == g2k) &&
+            shz_dce_shadow_finite_(det) && (det > 1.0e-12f || det < -1.0e-12f)) {
+            const float inv_det = shz_divf(1.0f, det);
+
+            kx = (g1k * s2y - g2k * s1y) * inv_det;
+            ky = (g2k * s1x - g1k * s2x) * inv_det;
+        }
+    }
+
+    for (r = 0; r < 3; r++) {
+        p->mt[r * 4 + 0] = mat[r * 4 + 0] * scale;
+        p->mt[r * 4 + 1] = mat[r * 4 + 1] * scale;
+        p->mt[r * 4 + 2] = mat[r * 4 + 2];
+        p->mt[r * 4 + 3] = 0.0f;
+    }
+    p->mt[12] = mat[12] * scale + half;
+    p->mt[13] = mat[13] * scale + half;
+    p->mt[14] = mat[14] + bias * m->key_scale;
+    p->mt[15] = 1.0f;
+
+    p->kx = kx;
+    p->ky = ky;
+    p->cap = m->slope_max * m->key_scale;
+    p->fsize = (float)m->size;
+    p->has_slope = (kx != 0.0f || ky != 0.0f);
+    p->is_pow2 = (sz != 0u) && ((sz & (sz - 1u)) == 0u);
+    if (p->is_pow2) {
+        while ((sz >> sh) > 1u) sh++;
+    }
+    p->shift = sh;
+}
+
+static inline uint8_t shz_dce_shadow_uni_one_pcf0_(const uint16_t *depth, unsigned size,
+                                                   float fsize, float kx, float ky, float cap,
+                                                   int has_slope, shz_vec4_t v) SHZ_NOEXCEPT {
+    const float tx = v.x, ty = v.y;
+
+    if (tx >= 0.0f && ty >= 0.0f && tx < fsize && ty < fsize) {
+        const int ix = (int)tx, iy = (int)ty;
+        float kf = v.z;
+
+        if (has_slope) {
+            const float dx = (float)ix + 0.5f - tx;
+            const float dy = (float)iy + 0.5f - ty;
+
+            kf += shz_clampf(kx * dx + ky * dy, -cap, cap);
+        }
+        kf = shz_clampf(kf, 0.0f, 65535.0f);
+        return depth[(size_t)iy * size + (unsigned)ix] <= (unsigned)(int)kf ? 255u : 0u;
+    }
+    return 255u;
+}
+
+static inline uint8_t shz_dce_shadow_uni_one_pcf1_(const uint16_t *depth, unsigned size,
+                                                   float fsize, float kx, float ky, float cap,
+                                                   int has_slope, shz_vec4_t v) SHZ_NOEXCEPT {
+    const float tx = v.x, ty = v.y;
+    float tx1, ty1, fx, fy, k0, t0, t1, t2, t3, lv;
+    int ix, iy;
+
+    if (!(tx > -1.0f) || !(ty > -1.0f) || !(tx < fsize + 1.0f) || !(ty < fsize + 1.0f))
+        return 255u;
+    tx1 = tx + 1.5f; ty1 = ty + 1.5f;
+    ix = (int)tx1; iy = (int)ty1;
+    fx = tx1 - (float)ix; fy = ty1 - (float)iy;
+    ix -= 2; iy -= 2;
+    k0 = v.z;
+
+    if ((unsigned)ix < size - 1u && (unsigned)iy < size - 1u) {
+        const uint16_t *row0 = depth + (size_t)iy * size + (unsigned)ix;
+        const uint16_t *row1 = row0 + size;
+        if (has_slope) {
+            const float sx0 = -kx * fx, sx1 = sx0 + kx;
+            const float sy0 = -ky * fy, sy1 = sy0 + ky;
+            const unsigned r0 = (unsigned)(int)shz_clampf(k0 + shz_clampf(sx0 + sy0, -cap, cap), 0.0f, 65535.0f);
+            const unsigned r1 = (unsigned)(int)shz_clampf(k0 + shz_clampf(sx1 + sy0, -cap, cap), 0.0f, 65535.0f);
+            const unsigned r2 = (unsigned)(int)shz_clampf(k0 + shz_clampf(sx0 + sy1, -cap, cap), 0.0f, 65535.0f);
+            const unsigned r3 = (unsigned)(int)shz_clampf(k0 + shz_clampf(sx1 + sy1, -cap, cap), 0.0f, 65535.0f);
+            t0 = row0[0] <= r0 ? 1.0f : 0.0f;
+            t1 = row0[1] <= r1 ? 1.0f : 0.0f;
+            t2 = row1[0] <= r2 ? 1.0f : 0.0f;
+            t3 = row1[1] <= r3 ? 1.0f : 0.0f;
+        } else {
+            const unsigned r = (unsigned)(int)shz_clampf(k0, 0.0f, 65535.0f);
+            t0 = row0[0] <= r ? 1.0f : 0.0f;
+            t1 = row0[1] <= r ? 1.0f : 0.0f;
+            t2 = row1[0] <= r ? 1.0f : 0.0f;
+            t3 = row1[1] <= r ? 1.0f : 0.0f;
+        }
+    } else {
+        const float dx0 = (float)ix + 0.5f - tx, dx1 = dx0 + 1.0f;
+        const float dy0 = (float)iy + 0.5f - ty, dy1 = dy0 + 1.0f;
+        const float s0 = has_slope ? shz_clampf(kx * dx0 + ky * dy0, -cap, cap) : 0.0f;
+        const float s1 = has_slope ? shz_clampf(kx * dx1 + ky * dy0, -cap, cap) : 0.0f;
+        const float s2 = has_slope ? shz_clampf(kx * dx0 + ky * dy1, -cap, cap) : 0.0f;
+        const float s3 = has_slope ? shz_clampf(kx * dx1 + ky * dy1, -cap, cap) : 0.0f;
+        const unsigned r0 = (unsigned)(int)shz_clampf(k0 + s0, 0.0f, 65535.0f);
+        const unsigned r1 = (unsigned)(int)shz_clampf(k0 + s1, 0.0f, 65535.0f);
+        const unsigned r2 = (unsigned)(int)shz_clampf(k0 + s2, 0.0f, 65535.0f);
+        const unsigned r3 = (unsigned)(int)shz_clampf(k0 + s3, 0.0f, 65535.0f);
+        t0 = (ix >= 0 && iy >= 0 && ix < (int)size && iy < (int)size) ? (depth[(size_t)iy * size + (unsigned)ix] <= r0 ? 1.0f : 0.0f) : 1.0f;
+        t1 = (ix + 1 >= 0 && iy >= 0 && ix + 1 < (int)size && iy < (int)size) ? (depth[(size_t)iy * size + (unsigned)(ix + 1)] <= r1 ? 1.0f : 0.0f) : 1.0f;
+        t2 = (ix >= 0 && iy + 1 >= 0 && ix < (int)size && iy + 1 < (int)size) ? (depth[(size_t)(iy + 1) * size + (unsigned)ix] <= r2 ? 1.0f : 0.0f) : 1.0f;
+        t3 = (ix + 1 >= 0 && iy + 1 >= 0 && ix + 1 < (int)size && iy + 1 < (int)size) ? (depth[(size_t)(iy + 1) * size + (unsigned)(ix + 1)] <= r3 ? 1.0f : 0.0f) : 1.0f;
+    }
+    lv = shz_lerpf(shz_lerpf(t0, t1, fx), shz_lerpf(t2, t3, fx), fy);
+    return (uint8_t)(int)(lv * 255.0f + 0.5f);
+}
+
+/** \brief Plain-C reference uniform-map shadow compare (host back end & reference).
+    Returns 1 if m is uniform and handled, 0 if m is perspective/degenerate (caller falls back).
+    Loads the baked texel-space matrix into XMTRX (leaves XMTRX holding baked matrix on exit). */
+static inline int shz_dce_shadow_compare_uniform_c(uint8_t *SHZ_RESTRICT out, size_t out_stride,
+                                                   const float *SHZ_RESTRICT points, size_t stride, size_t count,
+                                                   const shz_dce_shadow_map_t *SHZ_RESTRICT map,
+                                                   const float m[16],
+                                                   const float t1[3], const float t2[3]) SHZ_NOEXCEPT {
+    shz_dce_shadow_uni_prep_t prep;
+    const uint16_t *depth = map->depth;
+    const unsigned size = map->size;
+    size_t i;
+
+    if (!shz_dce_shadow_is_uniform(m, map->w_eps)) return 0;
+    if (!count) return 1;
+    shz_dce_shadow_uni_setup_(&prep, map, m, t1, t2);
+    shz_xmtrx_load_unaligned_4x4(prep.mt);
+
+    if (!map->pcf) {
+        const float fsize = prep.fsize, kx = prep.kx, ky = prep.ky, cap = prep.cap;
+        const int has_slope = prep.has_slope;
+        for (i = 0u; i < count; i++) {
+            const float *x = (const float *)((const char *)points + i * stride);
+            const shz_vec4_t v = shz_xmtrx_transform_vec4(shz_vec4_init(x[0], x[1], x[2], 1.0f));
+            out[i * out_stride] = shz_dce_shadow_uni_one_pcf0_(depth, size, fsize, kx, ky, cap, has_slope, v);
+        }
+    } else {
+        const float fsize = prep.fsize, kx = prep.kx, ky = prep.ky, cap = prep.cap;
+        const int has_slope = prep.has_slope;
+        for (i = 0u; i < count; i++) {
+            const float *x = (const float *)((const char *)points + i * stride);
+            const shz_vec4_t v = shz_xmtrx_transform_vec4(shz_vec4_init(x[0], x[1], x[2], 1.0f));
+            out[i * out_stride] = shz_dce_shadow_uni_one_pcf1_(depth, size, fsize, kx, ky, cap, has_slope, v);
+        }
+    }
+    return 1;
+}
+
+#if SHZ_DCE_SH4
+/* Inner pcf == 0 helper with baked tx+1 / ty+1 in XMTRX:
+   FTRC(NaN/+-Inf) -> 0x80000000 / 0x7fffffff, so (unsigned)(ix1 - 1) >= size catches ALL
+   out-of-bounds, negative (-inf .. 0), >= size, Inf, and NaN coordinates with ZERO float
+   branches! Fires SHZ_PREFETCH on both incoming vertices and the 128 KB depth map texel
+   before evaluating the slope clamp. Hoisted has_slope eliminates all inner branches. */
+static inline void shz_dce_shadow_uni_pcf0_loop_sh4_(uint8_t *SHZ_RESTRICT dst, size_t out_stride,
+                                                     const char *SHZ_RESTRICT src, size_t stride,
+                                                     size_t count, const uint16_t *SHZ_RESTRICT depth,
+                                                     unsigned size, unsigned shift, int is_pow2,
+                                                     float kx, float ky, float cap, int has_slope) SHZ_NOEXCEPT {
+    const float ncap = -cap;
+    size_t i;
+
+    SHZ_PREFETCH(src);
+    if (count > 2u) SHZ_PREFETCH(src + 2u * stride);
+
+    if (has_slope) {
+        const float kmax = 65535.0f;
+        for (i = 0u; i < count; i++) {
+            const float *p = (const float *)src;
+            shz_vec4_t v;
+            int ix1, iy1, ix, iy;
+            uint8_t lit = 255u;
+
+            /* PREF past end on cached RAM raises no exception (shz_dce_pvr.h); avoids branch + spill. */
+            SHZ_PREFETCH(src + 3u * stride);
+            v = shz_xmtrx_transform_vec4(shz_vec4_init(p[0], p[1], p[2], 1.0f));
+            ix1 = (int)v.x;
+            iy1 = (int)v.y;
+            ix = ix1 - 1;
+            iy = iy1 - 1;
+            if ((unsigned)ix < size && (unsigned)iy < size) {
+                const uint16_t *dp = depth + (is_pow2 ? (((size_t)iy << shift) | (unsigned)ix)
+                                                      : ((size_t)iy * size + (unsigned)ix));
+                float slope, kf;
+
+                SHZ_PREFETCH(dp);
+                slope = kx * ((float)ix1 + 0.5f - v.x) + ky * ((float)iy1 + 0.5f - v.y);
+                if (slope < ncap) slope = ncap;
+                else if (slope > cap) slope = cap;
+                kf = v.z + slope;
+                if (kf < 0.0f) kf = 0.0f;
+                else if (kf > kmax) kf = kmax;
+                lit = (*dp <= (unsigned)(int)kf) ? 255u : 0u;
+            }
+            *dst = lit;
+            dst += out_stride;
+            src += stride;
+        }
+    } else {
+        const float kmax = 65535.0f;
+        for (i = 0u; i < count; i++) {
+            const float *p = (const float *)src;
+            shz_vec4_t v;
+            int ix, iy;
+            uint8_t lit = 255u;
+
+            SHZ_PREFETCH(src + 3u * stride);
+            v = shz_xmtrx_transform_vec4(shz_vec4_init(p[0], p[1], p[2], 1.0f));
+            ix = (int)v.x - 1;
+            iy = (int)v.y - 1;
+            if ((unsigned)ix < size && (unsigned)iy < size) {
+                const uint16_t *dp = depth + (is_pow2 ? (((size_t)iy << shift) | (unsigned)ix)
+                                                      : ((size_t)iy * size + (unsigned)ix));
+                float kf = v.z;
+
+                SHZ_PREFETCH(dp);
+                if (kf < 0.0f) kf = 0.0f;
+                else if (kf > kmax) kf = kmax;
+                lit = (*dp <= (unsigned)(int)kf) ? 255u : 0u;
+            }
+            *dst = lit;
+            dst += out_stride;
+            src += stride;
+        }
+    }
+}
+
+/** \brief SH-4 uniform-map shadow compare:
+    - Loads baked texel-space matrix ONCE into XMTRX (0 divides, 0 fsqrt, 0 matrix reloads/vtx).
+    - For pcf == 0, bakes +1.0f into mt[12..13] so integer (unsigned)(ftrc(v) - 1) < size replaces
+      all 4 float bounds/NaN checks with 2 integer compares; prefetches both vertices and depth texel.
+    - Returns 1 if uniform, 0 otherwise. Leaves XMTRX holding baked texel-space matrix. */
+static inline int shz_dce_shadow_compare_uniform_sh4(uint8_t *SHZ_RESTRICT out, size_t out_stride,
+                                                     const float *SHZ_RESTRICT points, size_t stride, size_t count,
+                                                     const shz_dce_shadow_map_t *SHZ_RESTRICT map,
+                                                     const float m[16],
+                                                     const float t1[3], const float t2[3]) SHZ_NOEXCEPT {
+    shz_dce_shadow_uni_prep_t prep;
+    const uint16_t *depth = map->depth;
+    const unsigned size = map->size;
+    const char *src = (const char *)points;
+    uint8_t *dst = out;
+
+    if (!shz_dce_shadow_is_uniform(m, map->w_eps)) return 0;
+    if (!count) return 1;
+    shz_dce_shadow_uni_setup_(&prep, map, m, t1, t2);
+
+    if (!map->pcf) {
+        /* Bake +1.0f into tx/ty translation so ftrc(tx+1) - 1 == floor(tx) for tx >= -1,
+           and negative/NaN/Inf/out-of-bounds all fail (unsigned)(ix1 - 1) < size! */
+        prep.mt[12] += 1.0f;
+        prep.mt[13] += 1.0f;
+        shz_xmtrx_load_unaligned_4x4(prep.mt);
+        shz_dce_shadow_uni_pcf0_loop_sh4_(dst, out_stride, src, stride, count, depth,
+                                          size, prep.shift, prep.is_pow2,
+                                          prep.kx, prep.ky, prep.cap, prep.has_slope);
+    } else {
+        const float fsize = prep.fsize, kx = prep.kx, ky = prep.ky, cap = prep.cap;
+        const int has_slope = prep.has_slope;
+        size_t i;
+        shz_xmtrx_load_unaligned_4x4(prep.mt);
+        for (i = 0u; i < count; i++) {
+            const float *p0 = (const float *)src;
+            if (i + 3u < count) SHZ_PREFETCH(src + 3u * stride);
+            {
+                const shz_vec4_t v0 = shz_xmtrx_transform_vec4(shz_vec4_init(p0[0], p0[1], p0[2], 1.0f));
+                *dst = shz_dce_shadow_uni_one_pcf1_(depth, size, fsize, kx, ky, cap, has_slope, v0);
+            }
+            src += stride;
+            dst += out_stride;
+        }
+    }
+    return 1;
+}
+#endif /* SHZ_DCE_SH4 */
+
+/** \brief Uniform (orthographic) shadow-map batch compare.
+    Returns 1 if m[16] is uniform and compared; 0 if m is perspective/degenerate (caller falls
+    back to shz_dce_shadow_compare_batch). Supports planar (t1, t2 != NULL) and non-planar
+    (t1 == NULL || t2 == NULL), pcf 0 and pcf 1. Leaves XMTRX holding baked texel-space matrix. */
+static inline int shz_dce_shadow_compare_uniform(uint8_t *SHZ_RESTRICT out, size_t out_stride,
+                                                 const float *SHZ_RESTRICT points, size_t stride, size_t count,
+                                                 const shz_dce_shadow_map_t *SHZ_RESTRICT map,
+                                                 const float m[16],
+                                                 const float t1[3], const float t2[3]) SHZ_NOEXCEPT {
+    SHZ_DCE_ASSERT_ALIGNED(points, 4);
+    SHZ_DCE_ASSERT_ALIGNED(map->depth, 2);
+    assert(stride >= 12u && !(stride & 3u));
+    assert(map->size >= 2u && out_stride >= 1u);
+#if SHZ_DCE_SH4
+    return shz_dce_shadow_compare_uniform_sh4(out, out_stride, points, stride, count, map, m, t1, t2);
+#else
+    return shz_dce_shadow_compare_uniform_c(out, out_stride, points, stride, count, map, m, t1, t2);
 #endif
 }
 

@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: the record atan2_check.c hands to atan2_kernels.c
 
    atan2_jobs.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 #ifndef ATAN2_JOBS_H

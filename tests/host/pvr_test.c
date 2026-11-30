@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_pvr.h on the host (SH4ZAM's software back end)
 
    pvr_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked:
    - the screen point is, bit for bit, the plain loop's (shz_xmtrx_transform_vec4, shz_invf_fsrra, one product each), and within the

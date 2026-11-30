@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: what every <topic>_check.c shares
 
    sh4_check.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    A <topic>_check.c is a host program: it loads the SH-4 ELF made from <topic>_kernels.c, fills records and buffers in the interpreter's
    RAM, calls the SH-4 functions and compares what they left. These are its few shared lines.

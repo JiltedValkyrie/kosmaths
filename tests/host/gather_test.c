@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_gather.h on the host (SH4ZAM's software back end)
 
    gather_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked:
    - unpack3, for every (bx, by, bz) with each width 1..16 and bx + by + bz <= 32, against a byte-by-byte reader of the same stream

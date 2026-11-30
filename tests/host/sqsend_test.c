@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE host test: shz_dce_sqsend.h
 
    tests/host/sqsend_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Verifies:
    1. Struct sizes (32 B gvtx, 16 B mvtx, 32 B rec).
@@ -134,10 +134,37 @@ int main(void) {
         for (s = 0u; s < M_STRIPS; s++)
             shz_dce_sqsend_model_ref(&sink_def, m_rec, &m_idx[s * M_SLEN], M_SLEN);
         T_CHECK(sink_def.n == TOTAL_OUT && sink_def.overflow == 0u, "default ref count %zu", sink_def.n);
-        T_CHECK(memcmp(rec_def, rec_def, 1) == 0, "sanity");
-        /* Compare against AoS output below via rec_aos after it is filled: check first/last EOL */
         T_CHECK(rec_def[G_COLS * 2u - 1u].flags == SHZ_DCE_SQSEND_CMD_EOL, "ground EOL");
         T_CHECK(rec_def[TOTAL_OUT - 1u].flags == SHZ_DCE_SQSEND_CMD_EOL, "model EOL");
+
+        /* Verify model_batch_fmovd_ref & model_batch_16b_ref match per-strip model_ref bit-for-bit */
+        {
+            static shz_dce_sqsend_rec_t rec_batch[M_OUT], rec_b16[M_OUT];
+            shz_dce_sqsend_ref_t sink_batch, sink_b16;
+            shz_dce_sqsend_ref_init(&sink_batch, rec_batch, M_OUT);
+            shz_dce_sqsend_model_batch_fmovd_ref(&sink_batch, m_rec, m_idx, M_STRIPS, M_SLEN);
+            T_CHECK(sink_batch.n == M_OUT && sink_batch.overflow == 0u, "batch ref count %zu", sink_batch.n);
+            T_CHECK(memcmp(rec_batch, &rec_def[G_OUT], sizeof rec_batch) == 0, "batch ref != per-strip ref");
+
+            shz_dce_sqsend_ref_init(&sink_b16, rec_b16, M_OUT);
+            shz_dce_sqsend_model_batch_16b_ref(&sink_b16, m_aos, m_idx, M_STRIPS, M_SLEN);
+            T_CHECK(sink_b16.n == M_OUT && sink_b16.overflow == 0u, "batch 16b ref count %zu", sink_b16.n);
+            T_CHECK(memcmp(rec_b16, &rec_def[G_OUT], sizeof rec_b16) == 0, "batch 16b ref != per-strip ref");
+        }
+
+        /* Verify ground_16b_ref matches ground_ref bit-for-bit on regular grid UVs (du=0.25, dv=0.25) */
+        {
+            static shz_dce_sqsend_mvtx_t g_16[G_VERTS];
+            static shz_dce_sqsend_rec_t rec_g16[G_OUT];
+            shz_dce_sqsend_ref_t sink_g16;
+            shz_dce_sqsend_pack_model(g_16, g_scr, g_col, G_VERTS);
+            shz_dce_sqsend_ref_init(&sink_g16, rec_g16, G_OUT);
+            for (r = 0u; r < G_STRIPS; r++)
+                shz_dce_sqsend_ground_16b_ref(&sink_g16, &g_16[r * G_COLS], &g_16[(r + 1u) * G_COLS],
+                                              G_COLS, 0.0f, 0.25f, (float)r * 0.25f, (float)(r + 1u) * 0.25f);
+            T_CHECK(sink_g16.n == G_OUT && sink_g16.overflow == 0u, "ground 16b ref count %zu", sink_g16.n);
+            T_CHECK(memcmp(rec_g16, rec_def, sizeof rec_g16) == 0, "ground 16b ref != ground_ref");
+        }
     }
 
     shz_dce_sqsend_ref_init(&sink_soa, rec_soa, TOTAL_OUT);

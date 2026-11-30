@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_quat.h on the host (SH4ZAM's software back end)
 
    quat_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked:
    - the normalised lerp, the Hamilton product and the normalise against the exact result computed in double, inside the bound

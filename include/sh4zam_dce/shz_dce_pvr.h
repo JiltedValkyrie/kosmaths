@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: PVR vertices through XMTRX with the perspective divide
 
    shz_dce_pvr.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_pvr.h
@@ -44,9 +42,9 @@
     16 KB and direct mapped, so two addresses a multiple of 16 KB apart share one cache entry;
     record i of the source and record i of the output then put each other out of the cache at
     every step, and so do the source lines asked for ahead. Two static arrays of 256 KB one
-    after the other are exactly that. One console measured this loop at 132 cycles a vertex on
-    such a placing, against 21 with both arrays in the cache and 58 with neither in it on a
-    placing that shares no entry (half a cache apart at equal offsets). The same holds for any
+    after the other are exactly that. One console measured this loop on such a placing, and on a placing that
+    shares no entry (half a cache apart at equal offsets), with both arrays in the cache and
+    with neither in it (figures: wiki/methods/sh4zam-rule.md, section 5). The same holds for any
     loop that reads one array and writes another.
 
     Bit-identical to the plain loop (the C form of this header): YES on the SH-4 (the same FTRV,
@@ -56,20 +54,17 @@
     FPSCR: a vertex at W = 0 runs FSRRA on 0 (flag Z, quiet with the exception enables off, as
     KallistiOS has them).
 
-    Where the cycles go (E: estimates from the pipeline model, cache hits). A vertex is 18 loads,
-    stores and register moves, one a cycle: 8 words in, 8 words out, the constant 1 and the
-    prefetch. Its latency chain is longer than that (the transform 7, the square 3, the
-    reciprocal root 5, the product 3), so the loop keeps two vertices in flight: the next
+    Where the cycles go (E: estimates from the pipeline model, cache hits; figures: wiki/methods/sh4zam-rule.md, section 5). A vertex is
+    18 loads, stores and register moves, one a cycle: 8 words in, 8 words out, the constant 1 and
+    the prefetch. Its latency chain is longer than that (the transform, the square, the
+    reciprocal root, the product), so the loop keeps two vertices in flight: the next
     vertex's loads, transform and carried words fill the wait for this one's reciprocal, with the
     two vertices in fv4 and fv8 in turn so that neither waits for a register.
     The input is prefetched 96 bytes ahead, also past its end (PREF raises no exception and reads
     nothing into the program; the address must not be in the store-queue area).
 
-    MEASURED on a console (one console, cycles a vertex, this routine against its plain C form,
-    bytes the same each time): bench h2, 2026-11-25: 21.15 against 43.19 in the cache, 58.09
-    against 74.07 out of it. Spike c4b, 2026-11-25 (1,288 to 2,464 vertices, a clean placing):
-    60.5 to 61.7 against 76.7 to 79.2. Ray bench h3, 2026-11-25: 58.91 / 59.04 for 28,699
-    vertices out of the cache. KallistiOS has no routine that writes the PVR's vertices, so the
+    MEASURED on a console, this routine against its plain C form, bytes the same each time
+    (figures: wiki/methods/sh4zam-rule.md, section 5). KallistiOS has no routine that writes the PVR's vertices, so the
     plain form is what it replaces: kept. Do not overwrite or replace in a SH4ZAM sync pass
     without re-measuring on a console.
 
@@ -118,7 +113,7 @@ SHZ_INLINE void shz_dce_pvr_project_c(void *SHZ_RESTRICT out, const void *SHZ_RE
    before q's); r1..r3 the other three carried words. A vertex lives in fv4, the next in fv8, and so on in turn; W is squared
    and turned into its reciprocal in place.
    A step: finish the vertex before (W W, the reciprocal root, the two products, three stores) and begin this one (eight loads,
-   the transform, the line and five stores), ordered so that nothing waits: 18 loads, stores and moves, 18 cycles in the model. */
+   the transform, the line and five stores), ordered so that nothing waits: 18 loads, stores and moves. */
 #define SHZ_DCE_PV_FRONT_(cx, cy, cz, cw, cfv) \
     "mov.l   @%[s]+, r0\n\t"                     /* LS  the command word */ \
     "fmov.s  @%[s]+, " cx "\n\t"                 /* LS */ \

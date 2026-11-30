@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: a few scattered entries of a bit-packed vertex table
 
    shz_dce_gather.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_gather.h
@@ -38,10 +36,9 @@
     4. the copies, three words a vertex.
     Pass 3 costs more than its prefetches: in the 32-bit path the compiler reloads 14 of the block's
     24 table addresses from the stack to prefetch them, and each of those prefetches waits for its
-    load (traced: 3 issue cycles against 1 for a prefetch from a register, about 3.5 E a vertex).
+    load (traced: 3 issue cycles against 1 for a prefetch from a register).
     Prefetching each entry in pass 2, while its address is in a register, was tried: batches of 64
-    to 192 gained 2.4 E a vertex (36.50 to 34.12 E), calls of 8 did not (34.00 to 34.12 E; 34.62 to
-    35.38 E for 12, 10, 10), so the four-pass order is kept.
+    to 192 gained, calls of 8 did not (figures: wiki/methods/sh4zam-rule.md, section 5), so the four-pass order is kept.
     A full block has constant length, so its passes are unrolled; the tail of a call (fewer than 8
     vertices) runs the same passes in loops. The routines are always inlined: a call per block would
     add a prologue and an epilogue to every eight vertices. Both back ends compile this one C form:
@@ -54,14 +51,14 @@
     (the field work of pass 2 and the copies of pass 4). The larger gain is the caller prefetching
     the NEXT batch with shz_dce_prefetch_gather while it unpacks the current one. The interpreter's
     cycle model assumes every access is a cache hit, so it cannot show any of this: every cycle
-    figure below is the cache-hit case, an ESTIMATE. In that case a prefetch is one load slot that
+    figure (in wiki/methods/sh4zam-rule.md, section 5) is the cache-hit case, an ESTIMATE. In that case a prefetch is one load slot that
     buys nothing, so the prefetch passes show up as extra cycles. The cache-miss case needs a
     measurement on a console, and no number for it is given here.
 
     Prefetch of the last word: it is issued whether or not it is in another line than the first.
     When it is the same line, the prefetch repeats one just issued. Issuing it only when it is in
-    another line would need a branch per index; in the cache-hit model a taken branch costs two
-    cycles E and the repeat costs one load slot, so the repeat is issued.
+    another line would need a branch per index; in the cache-hit model a taken branch costs more
+    than the repeat's one load slot, so the repeat is issued.
 
     Call order: the tables are plain arrays; nothing is loaded into the FPU or into XMTRX.
     shz_dce_prefetch_gather (or shz_dce_prefetch_copy3_gather) may run one batch ahead of the unpack.
@@ -79,8 +76,7 @@
     Bit-identical to the byte-by-byte reader of the same stream: YES. The test builds that reader and
     compares every width combination against it.
 
-    Where it pays, and where it does not: the cycle figures are in the notes at the end of this file
-    (cycles_gather.txt, cache-hit model, ESTIMATES).
+    Where it pays, and where it does not: the cycle figures are in wiki/methods/sh4zam-rule.md, section 5 (cache-hit model, ESTIMATES).
 
     The effect: nothing on screen. Fewer SH-4 cycles to read packed vertex tables.
     Version: v0.10
@@ -247,8 +243,7 @@ SHZ_FORCE_INLINE void shz_dce_gather_unpack3_core(float (*SHZ_RESTRICT out)[3], 
     bx, by, bz: 1..16 each, bx + by + bz <= 32. ax, ay, az: the axis tables, 4-byte aligned, at least 2^bx, 2^by, 2^bz entries.
     idx: 4-byte aligned, every entry below SHZ_DCE_GATHER_INDEX_LIMIT. count may be 0 (nothing happens) or any size.
     Bit-identical to the byte-by-byte reader: YES. Error bound: none (exact).
-    Cycles E per vertex, -O3, cache hits, (11, 11, 10): 36.50 with its prefetch passes, 34.00 in calls of 8, 24.12 without the prefetch
-    passes, 44.00 for the byte-by-byte reader (the notes at the end give the other width sets). */
+    Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_FORCE_INLINE void shz_dce_unpack3_gather(float (*SHZ_RESTRICT out)[3], const uint32_t *SHZ_RESTRICT bits, unsigned bx, unsigned by, unsigned bz,
                                              const float *SHZ_RESTRICT ax, const float *SHZ_RESTRICT ay, const float *SHZ_RESTRICT az,
                                              const uint32_t *SHZ_RESTRICT idx, size_t count) SHZ_NOEXCEPT {
@@ -280,8 +275,7 @@ SHZ_FORCE_INLINE void shz_dce_gather_copy3_block_(float (*SHZ_RESTRICT out)[3], 
 /** \brief Copy the vertices idx[0..count-1] of an unpacked table: out[k] gets the three floats table[3 * idx[k] .. 3 * idx[k] + 2].
     out: 12-byte vertices, 4-byte aligned; it overwrites out[0..count-1] and nothing else. table: 4-byte aligned, 3 floats an entry.
     idx: 4-byte aligned, every entry below SHZ_DCE_GATHER_INDEX_LIMIT and inside the table. Bit-identical to the scalar copy: YES
-    (the words are copied as integers). Error bound: none. Cycles E per entry, -O3, cache hits: 12.62 in a batch, 13.00 in calls of 8,
-    16.00 for the plain scalar copy. */
+    (the words are copied as integers). Error bound: none. Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_FORCE_INLINE void shz_dce_copy3_gather(float (*SHZ_RESTRICT out)[3], const float *SHZ_RESTRICT table, const uint32_t *SHZ_RESTRICT idx,
                                            size_t count) SHZ_NOEXCEPT {
     size_t base = 0;
@@ -298,7 +292,7 @@ SHZ_FORCE_INLINE void shz_dce_copy3_gather(float (*SHZ_RESTRICT out)[3], const f
     bit_width_total bits wide (bx + by + bz, 3..32): the line of each vertex's first word and the line of its last word (for a 32-bit
     width they are the same word). Reads idx (the indices) and no stream data; changes nothing. Ahead of the next batch, this is
     where the gain is (see the file comment: prefetches do not overlap each other). idx: 4-byte aligned.
-    Cycles E: 12.00 per index in the cache-hit model (a cost there, not a gain). */
+    Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5 (a cost in the cache-hit model, not a gain). */
 SHZ_FORCE_INLINE void shz_dce_prefetch_gather(const uint32_t *SHZ_RESTRICT bits, unsigned bit_width_total, const uint32_t *SHZ_RESTRICT idx,
                                               size_t count) SHZ_NOEXCEPT {
     const unsigned w = bit_width_total;
@@ -316,7 +310,7 @@ SHZ_FORCE_INLINE void shz_dce_prefetch_gather(const uint32_t *SHZ_RESTRICT bits,
 
 /** \brief Prefetch the cache lines shz_dce_copy3_gather() will read for the vertices idx[0..count-1] of an unpacked table: the line of
     each entry's first float and of its last float (the same line for most entries). Reads idx and no table data; changes nothing.
-    Cycles E: 12.00 per entry in the cache-hit model (a cost there, not a gain). */
+    Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5 (a cost in the cache-hit model, not a gain). */
 SHZ_FORCE_INLINE void shz_dce_prefetch_copy3_gather(const float *SHZ_RESTRICT table, const uint32_t *SHZ_RESTRICT idx, size_t count) SHZ_NOEXCEPT {
     size_t k;
     SHZ_DCE_ASSERT_ALIGNED(table, 4);
@@ -330,24 +324,13 @@ SHZ_FORCE_INLINE void shz_dce_prefetch_copy3_gather(const float *SHZ_RESTRICT ta
     }
 }
 
-/* Notes. The figures are ESTIMATES (E) from the interpreter's cache-hit model, read from cycles_gather.txt, per vertex or per index
-   (-O2 and -O3 give the same figures for this code). A batch figure is the slope between batches of 64 and 192 elements (sh4bench).
-   The figures are built without NDEBUG, so the assert of the index limit is in them: its compare waits for the index load, about
-   1 cycle E an index (traced: 17 waits in 16 vertices). A build without asserts is not measured here.
-   The 32-bit path issues 4 prefetches a vertex (one stream line, three table entries); the general path 5 (two stream lines, three
-   table entries). The tests count them.
-   - unpack3, 32-bit vertices, (bx, by, bz) = (11, 11, 10): 36.50 E in a batch of 64 to 192; 34.00 E in calls of 8. The same code without
-     its prefetch passes: 24.12 E. The byte-by-byte reader written as a plain loop: 44.00 E.
-   - unpack3, 32-bit vertices, (12, 10, 10): 36.75 E in a batch; 34.62 E in calls of 8. Without the prefetch passes: 25.12 E. The
-     byte-by-byte reader: 43.00 E.
-   - unpack3, a 30-bit vertex, (11, 10, 9) (most vertices span two words, so the second word is read): 63.38 E. The byte-by-byte reader: 65.00 E.
-   - prefetch_gather: 12.00 E per index. prefetch_copy3_gather: 12.00 E per entry. A caller that prefetches the next batch pays this on top.
-   - copy3: 12.62 E per entry in a batch; 13.00 E in calls of 8. The plain scalar copy of the same entries: 16.00 E.
-   In the cache-hit model the prefetch passes cost cycles and buy nothing: the unpack with them is 36.50 E against 24.12 E without them.
-   Their gain exists only where the console misses in the cache. That case is not measured here, and no figure for it is given.
-   Where the cycles go (traced, 16 vertices of the 32-bit path, with the prefetch passes): pass 3 as above, about 3.5 E a vertex;
-   pass 4, the copies, about 100 issue cycles per block of 8 (about 12.5 E a vertex), with a load-use wait on nearly every word:
-   a pointer load, a dependent word load and a store, per word. The copies are in the no-prefetch core too (24.12 E in all). Not
+/* Notes. The cycle figures are ESTIMATES (E) from the interpreter's cache-hit model, in wiki/methods/sh4zam-rule.md, section 5. A build without asserts
+   is not measured. The 32-bit path issues 4 prefetches a vertex (one stream line, three table entries); the general path 5 (two
+   stream lines, three table entries). The tests count them.
+   In the cache-hit model the prefetch passes cost cycles and buy nothing. Their gain exists only where the console misses in the
+   cache. That case is not measured here, and no figure for it is given.
+   Where the cycles go (traced, 16 vertices of the 32-bit path, with the prefetch passes): pass 4, the copies, has a load-use wait
+   on nearly every word: a pointer load, a dependent word load and a store, per word. The copies are in the no-prefetch core too. Not
    changed: a shorter copy needs the register allocation controlled, which C does not give; a hand-scheduled block is not tried. */
 
 #ifdef __cplusplus

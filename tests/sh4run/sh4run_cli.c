@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE test tool: sh4run from the command line
 
    sh4run_cli.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    sh4run_cli --mn <elf>                      the mnemonic of every 16-bit word of the executable sections (for the decoder check against objdump)
    sh4run_cli --call <elf> <symbol> [a0..a3]  call a function with integer arguments (decimal or 0x hex), print r0, fr0 and the counters

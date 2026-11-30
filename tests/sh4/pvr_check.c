@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_pvr.h as the SH-4 runs it
 
    pvr_check.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    pvr_check <pvr_kernels.elf>
    - the SH-4 loop against the plain C form, both on the SH-4, for every count from 0 up: all 32 bytes of every record must be the

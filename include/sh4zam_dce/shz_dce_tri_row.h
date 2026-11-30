@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: a triangle's texels in one row, into a 16-bit depth row
 
    shz_dce_tri_row.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_tri_row.h
@@ -45,18 +43,17 @@
     tolerance), so the sums have no cancellation: a relative error of about 2^-22 on the depth.
 
     Bit-identical: shz_dce_tri_row_step_c is bit-identical to the running-add row it replaces under strict IEEE flags (the same
-    expressions in the same order; the host test checks every texel of 20000 random triangles). Under -ffast-math the compiler may
-    contract or reorder the same expressions differently in another inline context: measured on the same triangles, 50128 texels
-    differ (none in coverage; the largest by 748 units, on slivers). shz_dce_tri_row_step_sh4 is NOT bit-identical: a dot product
+    expressions in the same order; the host test checks every texel of its random triangles). Under -ffast-math the compiler may
+    contract or reorder the same expressions differently in another inline context: the host test counts the texels that differ
+    (figures: wiki/methods/sh4zam-rule.md, section 5; none in coverage, the largest on slivers). shz_dce_tri_row_step_sh4 is NOT bit-identical: a dot product
     and a running sum round differently, so the depth differs in its last bits, and the truncation to 16 bits turns that into a
     one-unit step on a share of covered texels. The coverage is the same on the texels the test judges clearly (the edges are the
     same running sums in both). A NaN edge: _c counts it as not covered (its comparison is
     `e >= tolerance`); _sh4 counts it as covered. A non-finite edge needs non-finite vertices, which the caller rejects first.
 
     Where it pays (cycles E a texel, the interpreter's pipeline model, not a console; -O2 and -O3 of the same source; the running-add
-    row is the BEFORE): a rejected texel 12 -> 10 at both levels; a covered perspective texel 50 -> 44 at -O2 and 43 -> 44 at -O3; a
-    covered flat texel 32 -> 30 at -O2 and 27 -> 30 at -O3. The gain is on the rejected texels, which are most of a shadow map. On
-    covered texels it is neutral or worse: the flat covered path at -O3 is about 11% slower. The row start (two dot products a row)
+    row is the BEFORE; figures: wiki/methods/sh4zam-rule.md, section 5). The gain is on the rejected texels, which are most of a shadow map. On
+    covered texels it is neutral or worse. The row start (two dot products a row)
     is not in these per-texel figures; the SH-4 loop does not compute it. See KERNEL_GUIDE.md for the counts and what was not measured.
 
     Version: v0.10
@@ -91,8 +88,7 @@ typedef struct shz_dce_tri_row {
     and only where the new depth is larger. Alignment: row on a multiple of 2, edge and tri on a multiple of 4 (the dispatch asserts
     them). Error bound: the running sums of the file comment (edges within count x 2^-24 x M; depths not tightly bounded). Bit-identical
     to the running-add row it replaces: YES under strict IEEE flags; not promised under -ffast-math (the file comment measures it).
-    Cycles E at -O3 (-O2 in brackets): persp covered 43 (43), persp rejected 12 (12), flat covered 27 (27), flat rejected 11 (11).
-    The running-add row it replaces: 43 (50), 12 (12), 27 (32), 11 (12). */
+    Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE void shz_dce_tri_row_step_c(uint16_t *SHZ_RESTRICT row, unsigned count, const float edge[3],
                                        const shz_dce_tri_row_t *SHZ_RESTRICT tri, int perspective) SHZ_NOEXCEPT {
     const float lo = tri->step[3];
@@ -123,7 +119,7 @@ SHZ_INLINE void shz_dce_tri_row_step_c(uint16_t *SHZ_RESTRICT row, unsigned coun
     Error bound: the FIPR bound of the file comment, about 2^-22 relative on the depth; the coverage is the running sums' own.
     Bit-identical to shz_dce_tri_row_step_c(): NO (a dot product against running sums; the same covered texels). A NaN edge counts as
     covered here and as not covered in _c.
-    Cycles E at -O3 and -O2 (the same): persp covered 44, persp rejected 10, flat covered 30, flat rejected 10.
+    Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5.
     The register map is fixed for the loop: fv0 = (e0, e1, e2, fr3 = 0): the running edges and the zero that multiplies the junk in
     the planes' fourth elements; fv4 = (k0, k1, k2, fr7): the depth FIPR's result goes to fr7; fv8 = (a0, a1, a2, fr11): the 1 / w
     FIPR's result goes to fr11; fr12..fr14 the edge steps; fr15 minus the tolerance, which the perspective guard borrows for one

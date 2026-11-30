@@ -4,7 +4,7 @@ Read this whole file before you write a line. The worked example of everything b
 
 ## 1. What this library is
 
-SH4ZAM-DCE is a sister include of SH4ZAM (Falco Girgis's Dreamcast math library, used as its own library: `third_party/sh4zam` in the repository this folder sits in). Header only, C, `shz_dce_` prefix, one topic a header: `include/sh4zam_dce/shz_dce_<topic>.h`. It is written as a library for anyone: no names of a game, of its files or functions, no local paths, no user names. Plain English in comments (the style of the planes header).
+SH4ZAM-DCE is a sister include of SH4ZAM (SH4ZAM's Dreamcast math library, used as its own library: `third_party/sh4zam` in the repository this folder sits in). Header only, C, `shz_dce_` prefix, one topic a header: `include/sh4zam_dce/shz_dce_<topic>.h`. It is written as a library for anyone: no names of a game, of its files or functions, no local paths, no user names. Plain English in comments (the style of the planes header).
 
 Two kinds of routine:
 - New batch routines SH4ZAM does not have.
@@ -43,7 +43,9 @@ Each line: the cycle the instruction issued in, its address, opcode, mnemonic. A
 - `movca.l` (a cache line allocated without a read) poisons the other 28 bytes of its 32-byte line: a kernel that allocates a line it does not fill completely, or that a neighbour lives in, fails its compare.
 - r8-r14, r15, fr12-fr15, GBR and the FPSCR mode bits (FR, SZ, PR) must come back as they were; every scratch register starts as garbage, NaNs on every other call: run each job twice and compare (a result that changes read a register it never wrote).
 - FIPR / FTRV / FSRRA / FSCA give the console's own bits when the third party's bit-exact models are present (`tests/third_party/sh4_fpu_approx`), plain sums and 1 / sqrt otherwise. Either way a test of an approximate routine compares against the exact value within the stated bound, never bit for bit against the host's software back end.
-- an instruction it does not model stops the run and names it. Do not use `mac.l`, `tas.b`, GBR-relative byte logic, store queues (0xe0000000) or double precision in kernels.
+- the two store queues (0xe0000000 to 0xe3ffffff) are modelled (v0.11 of the interpreter): a 32- or 64-bit store goes to SQ0 or SQ1 by address bit 5, a `pref` of that area transfers the queue, and every transfer is logged with its eight longwords and which of them were written since the queue's last transfer (`sh4_sq_log`). A read of the area, an 8- or 16-bit store to it, or a misaligned store stops the run. The queues keep their contents after a transfer, as the SH7750's do; `sh4_sq_volatile(S, 1)` poisons them instead, to find a kernel that leans on that. There is no bus, no QACR and no timing for them: a store-queue test checks words, not speed.
+- `fschg` with FPSCR.PR = 1 (undefined on the SH-4) stops the run.
+- an instruction it does not model stops the run and names it. Do not use `mac.l`, `tas.b`, GBR-relative byte logic or double precision in kernels.
 
 The cycle count is an ESTIMATE from a model of the SH7750 pipeline (section 4), every memory access a cache hit. Every figure in a comment or a report is "E" (estimate), never "measured".
 
@@ -88,11 +90,11 @@ Inline asm (GCC, SH):
 ## 5. Shape of a header
 
 Follow `shz_dce_planes.h`:
-- banner, exactly the planes header's: `SH4ZAM-DCE: <topic>`, the file name, `Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).`, `Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.`, `MIT License: see ../../LICENSE.` No other copyright line and no author line anywhere. Then a `\file` comment in plain words: what the routines do and the idea behind them, call order, alignment, error bound, bit-identical yes / no and why, where it pays and where it does not (with cycles E), `Version: v0.10`, "The effect / Use it for".
+- banner, exactly the planes header's: `SH4ZAM-DCE: <topic>`, the file name, `Copyright (c) 2026 Jilted Valkyrie`, `See` the path to the repository's `LICENSE`, and `Needs: SH4ZAM` where the file calls SH4ZAM. No other copyright line and no author line anywhere. Then a `\file` comment in plain words: what the routines do and the idea behind them, call order, alignment, error bound, bit-identical yes / no and why, where it pays and where it does not (with cycles E), `Version: v0.10`, "The effect / Use it for".
 - `#include "shz_dce_cdefs.h"`, `extern "C"` guards, types, then per routine a `\brief` comment that states: inputs, what it overwrites, alignment of every pointer, error bound, bit-identical yes / no, cycles E.
 - Per batch routine three functions: `shz_dce_<name>_c` (plain C on SH4ZAM's public API: the software back end and the reference), `shz_dce_<name>_sh4` (inside `#if SHZ_DCE_SH4`, asm), and `shz_dce_<name>` (asserts the alignment with `SHZ_DCE_ASSERT_ALIGNED`, dispatches). A routine whose C form already compiles to good SH-4 code needs no asm: say so with the numbers.
 - `SHZ_INLINE` (static inline) for batch routines, `SHZ_FORCE_INLINE` for tiny ones, `SHZ_NOEXCEPT`, `SHZ_RESTRICT` on batch pointers.
-- A drop-in rework of an SH4ZAM routine keeps its exact signature and semantics (same special cases) and says in its comment: that it is a rework of SH4ZAM's `shz_<name>` (Falco Girgis), what the original does, what this changes, cycles E before / after, error bound against the original, bit-identical to the original yes / no. It gets a line in `shz_dce_override.h` (the macro that puts SH4ZAM's name on it): in the first group when it returns SH4ZAM's bits, in the `SHZ_DCE_OVERRIDE_APPROX` group otherwise, and a line in `tests/host/override_test.c`.
+- A drop-in rework of an SH4ZAM routine keeps its exact signature and semantics (same special cases) and says in its comment: that it is a rework of SH4ZAM's `shz_<name>`, what the original does, what this changes, cycles E before / after, error bound against the original, bit-identical to the original yes / no. It gets a line in `shz_dce_override.h` (the macro that puts SH4ZAM's name on it): in the first group when it returns SH4ZAM's bits, in the `SHZ_DCE_OVERRIDE_APPROX` group otherwise, and a line in `tests/host/override_test.c`.
 
 ## 6. Shape of the tests
 

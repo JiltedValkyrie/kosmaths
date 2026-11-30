@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_trig.h, the loops its cycle ESTIMATES are made from
 
    trig_bench.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    Built by sh-elf-gcc with the fast-math flags and run by tests/sh4run/sh4bench: every bench_ function is
    `void f(void *out, const void *in0, const void *in1, size_t count)` on buffers of random floats in [-1, 1).
@@ -42,16 +42,3 @@ SHZ_FORCE_INLINE float try_tanf(float radians) {
 }
 F1(bench_try_tanf, try_tanf(x))
 
-/* atan2 with one quotient q = (|x| - |y|) / (|x| + |y|) and the reflection folded into its sign: the same operations as SH4ZAM's in
-   another order; the compiler orders both alike */
-SHZ_FORCE_INLINE float try_atan2f(float y, float x) {
-    const float ax = shz_fabsf(x), ay = shz_fabsf(y), s = ax + ay;
-    float d = ax - ay, a = SHZ_F_PI_4;
-    if (x <= 0.0f) { d = -d; a = 3.0f * SHZ_F_PI_4; }
-    const float q = d * shz_inv_sqrtf_fsrra(s * s);
-    a = shz_fmaf(q * q, 0.1963f * q, shz_fmaf(q, -0.9817f, a));
-    if (SHZ_UNLIKELY(s == 0.0f)) return 0.0f;
-    a = shz_fabsf(a);
-    return (y < 0.0f) ? -a : a;
-}
-F2(bench_try_atan2f, try_atan2f(x, y))

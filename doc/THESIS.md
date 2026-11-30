@@ -1,10 +1,10 @@
 # SH4ZAM-DCE: a sister include of SH4ZAM, for review
 
-Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam). MIT, copyright line SH4ZAM's own ("Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors"). SH4ZAM is used as its own library, version 0.10.0, unmodified; none of its code is copied.
+Part of SH4DER-PVR, under its root `LICENSE`: a stop-gap for SH4ZAM routines. SH4ZAM is a separate project (https://github.com/gyrovorbis/sh4zam). SH4ZAM is used as its own library, version 0.10.0, unmodified; none of its code is copied.
 
 Revision 2 (2026-11-18): adds the aliasing note of 1.4 (the output record type is may_alias), finding 4.11 with suggestion 8, and the run-time-width figures of 1.5.
 Revision 3 (2026-11-18): adds `shz_dce_project_vertices` (the table's row, bound (B5), section 1.8, its test counts and the note on the host's `fmaf` in section 3).
-Revision 4 (2026-11-18): a console's results (section 7, reported by Falco Girgis) and what they change: the reordered roots lose there, so 2.1, 2.4, 4.3, 4.5 and suggestion 1 are rewritten and the override header has a switch a group; the arcsine and arccosine stand, without the value barrier (2.2), and as one file for upstream (`doc/upstream/shz_asin_acos.h`). Appendix B says exactly what the value barrier does. The interpreter now gives the SH-4's one quiet NaN (section 3).
+Revision 4 (2026-11-18): a console's results (section 7, reported upstream) and what they change: the reordered roots lose there, so 2.1, 2.4, 4.3, 4.5 and suggestion 1 are rewritten and the override header has a switch a group; the arcsine and arccosine stand, without the value barrier (2.2), and landed upstream in SH4ZAM (cff97e8). Appendix B says exactly what the value barrier does. The interpreter now gives the SH-4's one quiet NaN (section 3).
 Revision 5 (2026-11-18): `shz_atan2f`, on your question (faster and / or more accurate): where its error comes from, a rework that is closer by a factor of 5000 for 9 cycles more in the model, and why nothing faster came of it in C (the table's row, section 2.5, finding 4.12, suggestion 9, Q7, the test counts).
 Revision 6 (2026-11-18): your answer to Q7 from the console: 5 terms is the default, and the override header renames `shz_atan2f` by default (2.4, 2.5, suggestion 9, Q7). The arcsine, arccosine and this arctangent are drafted as one change to SH4ZAM itself.
 Revision 7 (2026-11-25): SH4ZAM master ff39547 (2026-11-22) took the arcsine, arccosine and arctangent of this layer (cff97e8, #92), gave `shz_inv_sqrtf` and the safe normalisations the reordered form, made `shz_sqrtf` FSQRT and added `shz_opaquef`. The layer's `shz_dce_` names for all of them are now wrappers over SH4ZAM's routines and the reworked bodies were removed (the last tree with them is 691aa21): on the host the old asin / acos / 5-term atan2 bodies gave master's bits for 35,204,650 / 35,204,650 / 4,000,000 arguments, strict and -ffast-math. The sections below describe the reworks as they were reviewed, against SH4ZAM 0.10.0; read them as history.
@@ -59,7 +59,7 @@ Cycles E: SH4ZAM or plain scalar loop -> this library, `-O3 -ffast-math` unless 
 | `shz_dce_quat_normalize_batch` | `shz_quat_normalize` over arrays | NO | 2^-19 | 31 -> 10.7 | 4 |
 | `shz_dce_vec3_dot_batch` | `shz_vec3_dot` over arrays, by FIPR with pair loads | NO | beta | 14 -> 7 | inputs on 8 (FPSCR.SZ = 1 loads), out on 4 |
 | `shz_dce_vec3_normalize_batch` | `shz_vec3_normalize` over arrays | NO | 2e-7 relative (measured) | 24 -> 12.75 | 4 |
-| `shz_dce_vec3_dot4`, `shz_dce_vec3_cross_batch` | four dots / array cross product, plain C through pointers | YES (dot4 on the SH-4: but the sign of an exactly zero result) | as the scalar form | 61 -> 50 a quad; cross 20 -> 20 (no gain, kept as the reference) | 4 |
+| `shz_dce_vec3_dot4`, `shz_dce_vec3_cross_batch` | dot4: four dots in plain C through pointers; cross_batch: a loop of `shz_vec3_cross`, no gain | YES (dot4 on the SH-4: but the sign of an exactly zero result) | as the scalar form | 61 -> 50 a quad (dot4) | 4 |
 | `shz_dce_vec3_magnitude_fipr`, `shz_dce_vec4_normalize` (reworks) | FIPR forms of two single routines | NO: within 2 and 3 ulp of SH4ZAM's | FIPR + FSRRA | 25 -> 20 / 18 (-O2 / -O3); 31 -> 24 | registers |
 | `shz_dce_sqrtf`, `_inv_sqrtf`, `_hypotf`, `_vec2/3/4_magnitude`, `_magnitude_inv`, `_distance`, `_normalize_safe` (reworks of SH4ZAM 0.10) | the zero test moved into FSRRA's shadow | YES off the zero path; on it see 2.1 | SH4ZAM's own | model: sqrtf 16 -> 14, inv_sqrtf 12 -> 11 / 9, vec3 magnitude 25 -> 23, distance 31 -> 29, normalize_safe 28 -> 25. A console: no gain, a cycle or two lost on single calls (section 7) | registers |
 | `shz_dce_asinf`, `shz_dce_acosf` (reworks) | accuracy; no NaN past +-1 | NO | 8e-6 rad absolute (SH4ZAM: 4.95e-3 measured) | a console: equal in range, 57 -> 46 and 65 -> 54 over [-pi, pi] (section 7). Model: 31.7 -> 34.5 and 31.8 -> 31.5 | registers |
@@ -190,7 +190,7 @@ Rework. acos(1 - e) = sqrt(2 e) (1 + e/12 + 3 e^2/160 + 5 e^3/896 + ...), so g(t
     b = ( -0.214366547 , 0.0860212715 , -0.0382241586 , 0.0100441489 )         fitted by a Remez exchange with weight sqrt(1 - t)
     acosf(x) = x >= 0 ? acos(|x|) : pi - acos(|x|) ;   asinf(x) = sign(x) | pi/2 - acos(|x|) | ;   |x| >= 1 gives the end values
 
-(Abramowitz and Stegun 4.4.45 is the cubic of this form with a free constant: 6.75e-5, and a jump of 1.35e-4 in asin at 0.) Written as FSRRA(1 - t) x ((1 - t) x polynomial): one FSRRA, multiplied in last. Measured against the true angle over 2 x 10^6 arguments: 5.8e-6 on the SH-4 model, 5.9e-6 in plain C; the header promises 8e-6, for every grouping of the three factors (with `-ffast-math` the compiler regroups them by call site: appendix B). Near zero the error is absolute, not relative (the original is 0.972 x there). Same signature. Cost: a console says equal in range and faster over [-pi, pi], where the range test now comes first (section 7); the model says 31.7 -> 34.5 (asin) and 31.8 -> 31.5 (acos) in range and 21 past +-1. The earlier revisions kept the product behind the value barrier, for which the model gives 28.5; the console showed no gain from it in range and a loss past +-1 (46 -> 65 cycles), so it is now a switch, off (`SHZ_DCE_OPAQUE_ASIN_ACOS`). The same two routines on SH4ZAM alone, for upstream: `doc/upstream/shz_asin_acos.h`. A consequence inside SH4ZAM: `shz_quat_slerp` takes its angle from `shz_acosf`; with the original's error the result's length is off by up to 1.9e-3 and its angle along the arc by 3.4e-4 rad (computed from the formula); with this arccosine, by about 2e-6 and 4e-7.
+(Abramowitz and Stegun 4.4.45 is the cubic of this form with a free constant: 6.75e-5, and a jump of 1.35e-4 in asin at 0.) Written as FSRRA(1 - t) x ((1 - t) x polynomial): one FSRRA, multiplied in last. Measured against the true angle over 2 x 10^6 arguments: 5.8e-6 on the SH-4 model, 5.9e-6 in plain C; the header promises 8e-6, for every grouping of the three factors (with `-ffast-math` the compiler regroups them by call site: appendix B). Near zero the error is absolute, not relative (the original is 0.972 x there). Same signature. Cost: a console says equal in range and faster over [-pi, pi], where the range test now comes first (section 7); the model says 31.7 -> 34.5 (asin) and 31.8 -> 31.5 (acos) in range and 21 past +-1. The earlier revisions kept the product behind the value barrier, for which the model gives 28.5; the console showed no gain from it in range and a loss past +-1 (46 -> 65 cycles), so it is now a switch, off (`SHZ_DCE_OPAQUE_ASIN_ACOS`). The same two routines are in SH4ZAM now (cff97e8). A consequence inside SH4ZAM: `shz_quat_slerp` takes its angle from `shz_acosf`; with the original's error the result's length is off by up to 1.9e-3 and its angle along the arc by 3.4e-4 rad (computed from the formula); with this arccosine, by about 2e-6 and 4e-7.
 
 ### 2.3 FIPR forms of two single routines: `shz_dce_vector.h` (within 2 and 3 ulp)
 
@@ -302,7 +302,7 @@ Both are wrong when p == m, which is the case the macro exists for. The same two
 Worth taking, in the order I would take them:
 
 1. (Withdrawn after section 7.) The guarded-root reorder (2.1) does not pay on a console, and current SH4ZAM's `shz_sqrtf` no longer has the test. What remains of it is a question, not a suggestion: what the zero path should return under fast-math (4.4). A zero behind the value barrier gives +0 in every build; on the console it helped `inv_sqrtf` and hurt four roots in a row.
-2. The arccosine of 2.2 (and asin on it): 850 times closer to the true angle for the same cycles or fewer on a console, no NaN at 1 + ulp, and `shz_quat_slerp` improves with it. Ready to copy: `doc/upstream/shz_asin_acos.h`, on SH4ZAM alone, without the barrier.
+2. The arccosine of 2.2 (and asin on it): 850 times closer to the true angle for the same cycles or fewer on a console, no NaN at 1 + ulp, and `shz_quat_slerp` improves with it. Landed upstream as SH4ZAM cff97e8 (#92), without the barrier.
 3. A statement per routine in the documentation: exact chain, or FIPR / FTRV / FSRRA with its bound. The measured constants of section 0 (FSRRA 2^-22.37 relative, FSCA 2^-23.09 absolute, FIPR 0.42 of the manual's bound) could stand next to `SHZ_FSCA_ERROR_MAX`.
 4. Batch API where the pipeline pays by a factor of two or more. From this library: the vertex stream through XMTRX with optional clip codes (1.3; a version with strides instead of fixed 32-byte records is a small change), plane sets (1.2), quaternion nlerp / normalise / product over arrays (1.6), vec3 dot and normalise over arrays (1.7), the dequantising unpack (1.4, with the grid struct as the only format assumption). All of it is in the sister include with its tests; take the idea or the code.
 5. The interpreter as a check for SH4ZAM itself: alignment and ABI by execution, the movca poison, and a cycle estimate for every routine on every change. It needs only a host compiler and sh-elf-gcc.
@@ -330,7 +330,7 @@ Q6. Where the model is wrong (after section 7). For `r = FSRRA(x) * x; if (x == 
 
 Q7. `shz_atan2f` (2.5). Which do you want: the same cycles and 0.6 of the error (two constants), or 2.5e-6 for what the model says is 9 cycles? The four forms are one macro apart (`SHZ_DCE_ATAN2_TERMS` 2, 5, 6, 7; `shz_dce_atan2f` beside `shz_atan2f`), so one run of your harness gives the console's price for each. If the console's price for the long forms is well under the model's 9 (the multiply-adds overlap, and your single-call figures have been kinder to straight-line code than the model), the default switch should go on. Answered (revision 6): 5 terms, as the default; see 2.5.
 
-## 7. A console's results (reported by Falco Girgis, 2026-11-18)
+## 7. A console's results (reported upstream, 2026-11-18)
 
 Single calls on a Dreamcast, cycles cached / uncached. "SH4ZAM": the library as it is today (its `shz_sqrtf` is FSQRT, where 0.10 had the zero test and FSRRA). "Rework": the routine of 2.1 / 2.2 without the value barrier. "+ barrier": the same with the barrier back (appendix B). The build flags were not reported. Bold is the best of a row.
 
@@ -380,7 +380,7 @@ Ranges are two ways of writing the same loop (operands copied to locals, or pass
 
 ## Appendix B. The value barrier `shz_dce_opaquef()`
 
-Asked for by Falco Girgis after section 7's measurements ("explain exactly what it does"). "Your table" below is section 7's.
+Asked for upstream after section 7's measurements ("explain exactly what it does"). "Your table" below is section 7's.
 
 SH4ZAM-DCE, 2026-11-18. Everything quoted below is the compiler's own output: sh-elf-gcc 15.2.0, `-ml -m4-single -O2 -ffast-math -ffp-contract=fast -fno-math-errno -mfsrra -mfsca` ("fast"). `-O3` gives the same in every case shown. "Strict" is `-fno-fast-math -ffp-contract=off`. Cycle figures marked E are estimates from my pipeline model, not a console; where your table has the row, your table is the truth.
 
@@ -512,5 +512,5 @@ The barrier tells the compiler nothing about zeros; it only withholds something.
 ### B.7 Where SH4ZAM-DCE uses it now
 
 - `shz_dce_sqrt.h`, the zero constants of the guarded roots and lengths, a switch a group (`SHZ_DCE_OPAQUE_SQRT`, `_INV_SQRT`, `_MAGNITUDE`, `_DISTANCE`, `_NORMALIZE2 / 3 / 4`): on for `inv_sqrtf` and the vec2 normalisation, where the console preferred it, off elsewhere. Both states are tested against SH4ZAM 0.10's routines bit for bit.
-- `shz_dce_trig.h`, around `(1 - t) * P(t)`: `SHZ_DCE_OPAQUE_ASIN_ACOS`, off. The file for upstream has none.
+- `shz_dce_trig.h`, around `(1 - t) * P(t)`: `SHZ_DCE_OPAQUE_ASIN_ACOS`, off. The upstream version has none.
 - `shz_dce_project.h`, plain C form: not load-bearing. The fused step next to it is itself an asm statement; with and without the barrier the compiler emits the same arithmetic (176 instructions either way).

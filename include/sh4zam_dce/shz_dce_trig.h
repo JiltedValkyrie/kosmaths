@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: inverse sine and cosine
 
    shz_dce_trig.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_trig.h
@@ -13,12 +11,11 @@
              called underneath. One implementation, SH4ZAM's.
 
     History. This header held a rework of both: acos(t) = sqrt(1 - t) (pi/2 + b1 t + .. + b4 t^4),
-    one FSRRA and one quartic, about 850 times closer to the true angle than SH4ZAM 0.10's
-    atan(x / sqrt(1 - x x)), and defined past +-1. It was offered upstream
-    (doc/upstream/shz_asin_acos.h) and SH4ZAM took it in commit cff97e8 (#92, 2026-11-18): the
+    one FSRRA and one quartic, closer to the true angle than SH4ZAM 0.10's
+    atan(x / sqrt(1 - x x)), and defined past +-1. It was offered upstream, and SH4ZAM took it in commit cff97e8 (#92, 2026-11-18): the
     same polynomial, the same order of operations, the same special cases. Checked on the host
     before the bodies here were removed: the rework and SH4ZAM master ff39547 gave the same bits
-    for 35,204,650 arguments each (every 61st float in [0, 2) and its negative), strict and
+    for every argument tested (figures: wiki/methods/sh4zam-rule.md, section 5), strict and
     -ffast-math builds alike. The SH-4 side is tests/sh4/trig_check.c. The last tree with the
     bodies is 691aa21; the barrier variant (SHZ_DCE_OPAQUE_ASIN_ACOS) went with them: a console
     had shown it no gain in range and a loss over [-pi, pi] (doc/THESIS.md, section 7).
@@ -46,12 +43,12 @@
 extern "C" {
 #endif
 
-/** \brief SH4ZAM's shz_acosf (Falco Girgis), called underneath: the arccosine in radians, [0, pi]. */
+/** \brief SH4ZAM's shz_acosf, called underneath: the arccosine in radians, [0, pi]. */
 SHZ_INLINE float shz_dce_acosf(float x) SHZ_NOEXCEPT {
     return shz_acosf(x);
 }
 
-/** \brief SH4ZAM's shz_asinf (Falco Girgis), called underneath: the arcsine in radians, [-pi/2, pi/2]. */
+/** \brief SH4ZAM's shz_asinf, called underneath: the arcsine in radians, [-pi/2, pi/2]. */
 SHZ_INLINE float shz_dce_asinf(float x) SHZ_NOEXCEPT {
     return shz_asinf(x);
 }

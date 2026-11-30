@@ -1,11 +1,9 @@
 /* SH4ZAM-DCE: quaternion arrays on the SH-4's vector unit
 
    shz_dce_quat.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
-   NOT affiliated with, endorsed by or maintained by Falco Girgis or the SH4ZAM
-   project. Report problems with this library to SH4DER-PVR, not to them.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    shz_dce_quat.h
@@ -33,17 +31,16 @@
     it reworks. Code that must reproduce a result bit for bit keeps the SH4ZAM routines. The bound
     of each routine is in its \brief.
 
-    The software back end (any target but the SH-4) runs the same arithmetic in plain C with
-    SH4ZAM's 1 / sqrt, inside the same bound, and never uses FIPR.
+    The software back end (any target but the SH-4) calls SH4ZAM's own routine an element, and never uses FIPR.
 
     Input range (nlerp and normalise). The range tested is lengths from 1e-15 to 1e15, and both routines are inside
     their bounds there on every path. Below it the console matters: it runs with FPSCR.DN = 1, so a product or a sum
     below 2^-126 is a zero. A component c of a length L (ratio r = c / L) whose square falls below that range is lost
     from the squared length, which is short by about r^2 of its value. A plain C form on the console (FMUL and FMAC,
     no FIPR) is therefore outside the bound at small lengths: measured with the normalise on the SH-4 interpreter
-    (direction (1, 0.01, 0.01, 0.01)), its error is about 1e-4 at length 1e-17 (both flag sets), and SH4ZAM's own
-    routine is the same. The loop's squared length is a FIPR, which the bit-exact model keeps whole: 6e-8 off at
-    1e-18 (measured, not promised: the console's FIPR is not checked here). Above 1e15 nothing overflows, but nothing
+    (direction (1, 0.01, 0.01, 0.01)), its error there is far outside the bound (figures: wiki/methods/sh4zam-rule.md, section 5), and SH4ZAM's own
+    routine is the same. The loop's squared length is a FIPR, which the bit-exact model keeps whole
+    (measured, not promised: the console's FIPR is not checked here). Above 1e15 nothing overflows, but nothing
     is measured there.
 
     The loops (the order of the asm is a schedule, produced by a search over the in-order pipeline
@@ -53,13 +50,12 @@
     can see (a write never lands before an earlier read or an earlier write of the same register).
 
     Where it pays, and where it does not (cycles E, from the interpreter's pipeline model: an
-    ESTIMATE, see shz_dce_cdefs.h; the figures are with the routines, per element, at -O3).
+    ESTIMATE, see shz_dce_cdefs.h; figures: wiki/methods/sh4zam-rule.md, section 5).
 
     Tried and not kept: one-quaternion drop-ins (shz_dce_quat_nlerp, shz_dce_quat_mult, shz_dce_quat_normalize: the batch
-    of one element, the same signatures as SH4ZAM's routines). A loop over them costs more than SH4ZAM's own loop at -O3:
-    nlerp 88 E against 71.44 E, mult 81 E against 55.00 E, normalise 53 E against 31.00 E (cycles E per element, the
-    interpreter's model; rows _bench_nlerp_one, _bench_mult_one, _bench_normalize_one at -O3; at -O2 they are 115, 92
-    and 70 E). The batch wins; the single call pays a whole element's latency with nothing to overlap it.
+    of one element, the same signatures as SH4ZAM's routines). A loop over them costs more than SH4ZAM's own loop at -O3
+    (cycles E per element, the interpreter's model; rows _bench_nlerp_one, _bench_mult_one, _bench_normalize_one;
+    figures: wiki/methods/sh4zam-rule.md, section 5). The batch wins; the single call pays a whole element's latency with nothing to overlap it.
 
     Version: v0.10
     The effect: nothing on screen by itself. Fewer SH-4 cycles for the quaternion work of an
@@ -83,35 +79,23 @@ extern "C" {
 /* ---------------------------------------------------------------------------------------------- */
 
 /** \brief Normalised lerp of two arrays: out[i] is the normalised blend of a[i] towards b[i] by t
-    along the shorter way (b[i] is negated when a[i] . b[i] < 0), as SH4ZAM's shz_quat_nlerp() does.
-    Plain C form: the software back end and the reference of the SH-4 loop.
+    along the shorter way (b[i] is negated when a[i] . b[i] < 0), by SH4ZAM's shz_quat_nlerp() an element.
+    The host path and the reference of the SH-4 loop; bit-identical to shz_quat_nlerp(): YES, it is that call.
 
     Inputs: a and b hold unit quaternions, or both hold quaternions of one common length L between 1e-15 and 1e15
     (see the file comment), and t in [0, 1]. Overwrites nothing (no XMTRX, no FPSCR). Alignment: out, a, b on
     multiples of 4; out must not overlap a or b. The squared length of the result is at least L^2 / 2: with the sign
     rule the cross term 2 t (1 - t) (a . b) is not negative (up to the sign band), so FSRRA never sees a zero.
-    Error bound (absolute, per component, for the inputs above): 2^-19 against the exact nlerp computed in
-    double. Measured: 1.4e-7 on the software back end (1.8e-7 with -ffast-math), 1.4e-7 on the SH-4
-    interpreter with its bit-exact FIPR and FSRRA. Bit-identical to shz_quat_nlerp(): NO. The sign is decided by an
+    Error bound of the SH-4 loop (absolute, per component, for the inputs above): 2^-19 against the exact nlerp computed in
+    double. Bit-identical to shz_quat_nlerp(): NO for the SH-4 loop. Its sign is decided by an
     approximate dot product: where |a . b| is within about 2^-20 of zero, either sign is a shortest
     way and the result may take the other one. */
 SHZ_INLINE void shz_dce_quat_nlerp_batch_c(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT a,
                                            const shz_quat_t *SHZ_RESTRICT b, float t, size_t count) SHZ_NOEXCEPT {
-    const float wa = 1.0f - t;
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        const float *p = a[i].e;
-        const float *q = b[i].e;
-        const float wb = ((p[0] * q[0] + p[1] * q[1]) + (p[2] * q[2] + p[3] * q[3]) < 0.0f) ? -t : t;
-        const float w = wa * p[0] + wb * q[0];
-        const float x = wa * p[1] + wb * q[1];
-        const float y = wa * p[2] + wb * q[2];
-        const float z = wa * p[3] + wb * q[3];
-        const float r = shz_inv_sqrtf_fsrra((w * w + x * x) + (y * y + z * z));
-
-        out[i] = shz_quat_init(w * r, x * r, y * r, z * r);
-    }
+    for (i = 0; i < count; i++)
+        out[i] = shz_quat_nlerp(a[i], b[i], t);
 }
 
 #if SHZ_DCE_SH4
@@ -122,7 +106,7 @@ SHZ_INLINE void shz_dce_quat_nlerp_batch_c(shz_quat_t *SHZ_RESTRICT out, const s
     FIPR gives a . b in the last register of b; FCMP and a table of +t / -t (indexed by T) give the
     weight of b; the blend runs in place in a; FIPR gives |q|^2; FSRRA; the four scaled results store
     backwards (pre-decrement). Uses fr0 to fr15 and r0; XMTRX and FPSCR untouched.
-    Cycles E per element, from the model: 28.20 (SH4ZAM's loop: 71.44). */
+    Cycles E per element, from the model: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE void shz_dce_quat_nlerp_batch_sh4(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT a,
                                              const shz_quat_t *SHZ_RESTRICT b, float t, size_t count) SHZ_NOEXCEPT {
     float k[3] = { 1.0f - t, t, -t };       /* k[0]: 1 - t; k[1]: +t; k[2]: -t. The index 4 * T from k + 1 picks the sign. */
@@ -324,32 +308,20 @@ SHZ_INLINE void shz_dce_quat_nlerp_batch(shz_quat_t *SHZ_RESTRICT out, const shz
 /* ---------------------------------------------------------------------------------------------- */
 
 /** \brief Hamilton product of two arrays, out[i] = a[i] * b[i] in SH4ZAM's convention (shz_quat_mult(a, b)).
-    Plain C form: the software back end and the reference of the SH-4 loop.
+    One SH4ZAM shz_quat_mult() call an element: the host path and the reference of the SH-4 loop; bit-identical to shz_quat_mult(): YES, it is that call.
 
     Inputs: any quaternions whose products stay above about 1e-30. The console flushes denormals to zero
     (FPSCR.DN), which costs at most 4 x 2^-126 per component: inside the bound once the largest product P is above
     about 5e-32. Overwrites nothing. Alignment: out, a, b on multiples of 4; out must not overlap a or b.
-    Error bound (absolute, per component): (P + |R|) x 2^-20, P the largest of the four products that make
-    one component and R that component, against the product computed in double. Measured: 1.6e-7 x (P + |R|)
-    on the software back end, 1.2e-7 to 1.7e-7 x (P + |R|) on the SH-4 interpreter. Bit-identical to shz_quat_mult():
-    on the software back end, yes for the same expression under strict IEEE flags (the host test asserts it; the order of the sums is SH4ZAM's;
-    with -ffast-math the compiler may contract the products differently); on the SH-4, NOT promised (an inner
-    product rounds once, see shz_dce_cdefs.h). Measured: the same bits as SH4ZAM's routine in
-    every element the check tested (5818 of 5818 per flag set, with the interpreter's bit-exact FIPR model); a console
-    may differ in the last bit. */
+    Error bound of the SH-4 loop (absolute, per component): (P + |R|) x 2^-20, P the largest of the four products that make
+    one component and R that component, against the product computed in double. Bit-identical to shz_quat_mult(): the SH-4 loop is NOT promised
+    (an inner product rounds once, see shz_dce_cdefs.h); the interpreter's check prints how often the bits agree. */
 SHZ_INLINE void shz_dce_quat_mult_batch_c(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT a,
                                           const shz_quat_t *SHZ_RESTRICT b, size_t count) SHZ_NOEXCEPT {
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        const float *p = a[i].e;
-        const float *q = b[i].e;
-
-        out[i] = shz_quat_init(p[0] * q[0] - p[1] * q[1] - p[2] * q[2] - p[3] * q[3],
-                               p[0] * q[1] + p[1] * q[0] + p[2] * q[3] - p[3] * q[2],
-                               p[0] * q[2] - p[1] * q[3] + p[2] * q[0] + p[3] * q[1],
-                               p[0] * q[3] + p[1] * q[2] - p[2] * q[1] + p[3] * q[0]);
-    }
+    for (i = 0; i < count; i++)
+        out[i] = shz_quat_mult(a[i], b[i]);
 }
 
 #if SHZ_DCE_SH4
@@ -362,7 +334,7 @@ SHZ_INLINE void shz_dce_quat_mult_batch_c(shz_quat_t *SHZ_RESTRICT out, const sh
     loads per element: four of a, sixteen of b; the signs are multiplications by -1 kept in fr12). The two operand groups are reused, and
     each group's result is stored before the group is loaded again. Uses fr0 to fr12 and no r0; XMTRX and FPSCR
     untouched.
-    Cycles E per element, from the model: 27.00 (SH4ZAM's loop: 55.00). */
+    Cycles E per element, from the model: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE void shz_dce_quat_mult_batch_sh4(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT a,
                                             const shz_quat_t *SHZ_RESTRICT b, size_t count) SHZ_NOEXCEPT {
     const char *pa = (const char *)a;
@@ -492,24 +464,18 @@ SHZ_INLINE void shz_dce_quat_mult_batch(shz_quat_t *SHZ_RESTRICT out, const shz_
 /* ---------------------------------------------------------------------------------------------- */
 
 /** \brief Normalise an array: out[i] is in[i] scaled to unit length (SH4ZAM's shz_quat_normalize(), per element).
-    Plain C form: the software back end and the reference of the SH-4 loop.
+    One SH4ZAM call an element: the host path and the reference of the SH-4 loop; bit-identical to shz_quat_normalize(): YES, it is that call.
 
     Inputs: non-zero quaternions (a zero one divides by zero, as shz_quat_normalize() does). Overwrites nothing.
     Alignment: out, in on multiples of 4; out must not overlap in. Error bound (absolute, per component, for an input
-    length between 1e-15 and 1e15, the range of the file comment): 2^-19.
-    Measured: 1.4e-7 to 1.9e-7 on the software back end and on the SH-4 interpreter. Bit-identical to shz_quat_normalize():
-    NO on the SH-4 (the squared length is a FIPR); on the software back end the expression is SH4ZAM's up to
-    the order of the sum of squares. */
+    length between 1e-15 and 1e15, the range of the file comment): 2^-19 for the SH-4 loop.
+    Bit-identical to shz_quat_normalize(): NO for the SH-4 loop (the squared length is a FIPR). */
 SHZ_INLINE void shz_dce_quat_normalize_batch_c(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT in,
                                                size_t count) SHZ_NOEXCEPT {
     size_t i;
 
-    for (i = 0; i < count; i++) {
-        const float *p = in[i].e;
-        const float r = shz_inv_sqrtf_fsrra((p[0] * p[0] + p[1] * p[1]) + (p[2] * p[2] + p[3] * p[3]));
-
-        out[i] = shz_quat_init(p[0] * r, p[1] * r, p[2] * r, p[3] * r);
-    }
+    for (i = 0; i < count; i++)
+        out[i] = shz_quat_normalize(in[i]);
 }
 
 #if SHZ_DCE_SH4
@@ -518,7 +484,7 @@ SHZ_INLINE void shz_dce_quat_normalize_batch_c(shz_quat_t *SHZ_RESTRICT out, con
     then the remaining elements one at a time. Per element: the four loads into an aligned group, the copy of the
     fourth component (the FIPR overwrites it), FIPR of the group with itself (|q|^2 over the fourth register), FSRRA,
     the four scales and four backwards stores. Uses fr0 to fr14 and no r0; XMTRX and FPSCR untouched.
-    Cycles E per element, from the model: 10.66 (SH4ZAM's loop: 31.00). */
+    Cycles E per element, from the model: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_INLINE void shz_dce_quat_normalize_batch_sh4(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT in,
                                                  size_t count) SHZ_NOEXCEPT {
     const char *pa = (const char *)in;

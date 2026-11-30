@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE tests: shz_dce_xmtrx.h on the host (SH4ZAM's software back end)
 
    xmtrx_test.c
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 
    What is checked, for each of the four routines:
    - every result is, bit for bit, what SH4ZAM's own single call gives for that vector (shz_xmtrx_transform_vec4, _point3,

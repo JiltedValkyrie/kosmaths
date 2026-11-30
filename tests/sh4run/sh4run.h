@@ -1,9 +1,9 @@
 /* SH4ZAM-DCE test tool: sh4run
 
    sh4run.h
-   Based on SH4ZAM by Falco Girgis (https://github.com/gyrovorbis/sh4zam).
-   Copyright (c) 2025, 2026 Falco Girgis and SH4ZAM Contributors.
-   MIT License: see ../../LICENSE.
+   Copyright (c) 2026 Jilted Valkyrie
+   See ../../../../LICENSE
+   Needs: SH4ZAM
 */
 
 /** \file    sh4run.h
@@ -29,10 +29,17 @@
       group, latencies, the FPU's busy times, taken branches; every memory access a cache hit).
       It is an estimate for comparing two versions of a routine, not a measurement.
 
-    Not an emulator: no interrupts, no MMU, no hardware registers, no store queues, user-mode
-    instructions only. An instruction it does not know stops the run and says so.
+    - Store queues as two 32-byte latches: a 32- or 64-bit store to H'E0000000-H'E3FFFFFF fills
+      SQ0 or SQ1 (address bit 5), a PREF of such an address logs the queue's eight longwords as
+      one transfer (sh4_sq_log). A read of a queue, an 8- or 16-bit store to one, or a misaligned
+      store stops the run. Not modelled: QACR (where the 32 bytes go), the bus and its timing, a
+      write to a queue still in transfer. A transfer log is a record of what the code sent, not
+      a proof that the tile accelerator would take it.
 
-    Version: v0.10
+    Not an emulator: no interrupts, no MMU, no hardware registers, user-mode instructions only.
+    An instruction it does not know stops the run and says so.
+
+    Version: v0.11
 */
 
 #ifndef SH4RUN_H
@@ -56,6 +63,15 @@ typedef struct sh4_stats {
     uint32_t loads, stores, taken, movca, pref, mode;   /**< \brief mode: FRCHG + FSCHG. */
     uint32_t denorm;         /**< \brief Float operands or results flushed to zero (FPSCR.DN = 1). */
 } sh4_stats_t;
+
+/** \brief One PREF of a store-queue address: the 32 bytes that leave for the bus. */
+typedef struct sh4_sqflush {
+    uint32_t addr;     /**< \brief The PREF's operand: bit 5 picks the queue. */
+    uint32_t w[8];     /**< \brief The queue's eight longwords at that moment. */
+    uint32_t fresh;    /**< \brief Bit i: longword i was written since that queue's previous transfer. */
+    uint32_t pc;       /**< \brief Address of the PREF. */
+    uint32_t sz;       /**< \brief FPSCR.SZ when the PREF ran. */
+} sh4_sqflush_t;
 
 typedef struct sh4 sh4_t;
 
@@ -95,6 +111,13 @@ void sh4_xmtrx_set(sh4_t *s, const float in[16]);
 void sh4_trace(sh4_t *s, int on);             /**< \brief Print every instruction with its issue cycle (stderr). */
 void sh4_movca_poison(sh4_t *s, int on);      /**< \brief On by default. */
 int sh4_hw_model(void);                       /**< \brief 1: built with the bit-exact FIPR / FTRV / FSRRA / FSCA models. */
+uint32_t sh4_fpscr(const sh4_t *s);           /**< \brief FPSCR as the last call left it. */
+
+/** \brief Store-queue transfers since the last sh4_sq_log_reset (not cleared by a call). */
+const sh4_sqflush_t *sh4_sq_log(const sh4_t *s, size_t *n);
+void sh4_sq_log_reset(sh4_t *s);
+void sh4_sq_reset(sh4_t *s, uint32_t fill);   /**< \brief Both queues' longwords = fill, nothing written. */
+void sh4_sq_volatile(sh4_t *s, int on);       /**< \brief 1: a queue's contents do not survive its transfer (0xbad0bad0 | i). */
 
 /** \brief Mnemonic of a 16-bit opcode as GNU objdump prints it ("?" for one this tool does not know). */
 const char *sh4_mnemonic(uint16_t opcode);
