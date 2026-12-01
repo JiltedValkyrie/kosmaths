@@ -1,8 +1,8 @@
 # SH4ZAM-DCE
 
-Part of SH4DER-PVR, under the root `LICENSE` of that repository: a stop-gap for SH4ZAM routines. Copyright (c) 2026 Jilted Valkyrie.
+A bridge to SH4ZAM for the Dreamcast's SH-4, made for SH4DER-PVR and open to anyone. MIT licence (`LICENSE`). Copyright (c) 2026 Jilted Valkyrie.
 
-**Not affiliated with SH4ZAM.** SH4ZAM-DCE is not affiliated with, endorsed by or maintained by SH4ZAM or Falco Girgis: he has nothing to do with it. SH4ZAM is a separate project (https://github.com/gyrovorbis/sh4zam). If something in this folder gives you trouble, report it to the SH4DER-PVR repository it ships in, whose author maintains it. Why it is based on SH4ZAM: it uses SH4ZAM as its library and adds what SH4ZAM does not have (batch and array forms of the maths, some PVR-vertex and shadow kernels), and where SH4ZAM already has a routine it only wraps SH4ZAM's own call, so SH4ZAM's name, results and credit stay with SH4ZAM.
+**A bridge, not SH4ZAM.** SH4ZAM-DCE is a bridge. It is not owned by, maintained by, endorsed by or affiliated with Falco Girgis or the SH4ZAM project in any way, and Falco Girgis has nothing to do with it. SH4ZAM is a separate project (https://github.com/gyrovorbis/sh4zam). If something in this folder gives you trouble, report it to this repository (SH4DER-PVR, which uses it, has the same author), never to SH4ZAM or Falco Girgis. Why it is based on SH4ZAM: it uses SH4ZAM as its library and adds what SH4ZAM does not have (batch and array forms of the maths, some PVR-vertex and shadow kernels), and where SH4ZAM already has a routine it only wraps SH4ZAM's own call, so SH4ZAM's name, results and credit stay with SH4ZAM.
 
 A header-only sister include of SH4ZAM for the Dreamcast's SH-4: batch routines SH4ZAM does not have, and reworked versions of some of its routines under a `shz_dce_` name with the same signature. On the SH-4 they use FTRV, FIPR and FSRRA; anywhere else they are plain C on SH4ZAM's software back end. SH4ZAM is used as its own library: put its `include` on the path next to `include/` here, then `#include <sh4zam_dce/shz_dce.h>`. `shz_dce_override.h` (not part of that include) puts SH4ZAM's own names on the reworks, one compile-time switch a group of routines (below). `KERNEL_GUIDE.md` says how a routine is written, tested and costed. Thesis: `doc/THESIS.md` (the mathematics, the method, findings about SH4ZAM, a console's results, suggestions for upstream). Handover: `doc/HANDOVER.md`. Upstream: the arcsine and arccosine are in SH4ZAM now (cff97e8).
 
@@ -55,6 +55,6 @@ The reworks in this layer were run on a console upstream (single calls, cycles c
 
 ## Acknowledgments
 
-`shz_dce_shadow.h` (`shz_dce_shadow_compare_batch`) is the batch form of the planar shadow-map compare of SH4DER-PVR, Copyright (c) 2026 Jilted Valkyrie (see the LICENSE of that project). The steps are its steps; the code is written here against SH4ZAM's public API and says so in its comments. Credit to SH4DER-PVR and its author is given here, as that project's terms ask.
+`shz_dce_shadow.h` (`shz_dce_shadow_compare_batch`) is the batch form of the planar shadow-map compare of SH4DER-PVR, Copyright (c) 2026 Jilted Valkyrie (see `LICENSE`). The steps are its steps; the code is written here against SH4ZAM's public API and says so in its comments. Credit to SH4DER-PVR and its author is given here, as that project's terms ask.
 
 `shz_dce_shadow.h` and `shz_dce_tri_row.h` are stop-gaps: when SH4ZAM has its own versions of `shz_dce_shadow_compare_batch` and `shz_dce_tri_row_step`, callers move to those and these two headers are removed.

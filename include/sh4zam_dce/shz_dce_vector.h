@@ -1,7 +1,7 @@
 /* SH4ZAM-DCE: vectors in batches, and the vec3 routines on the SH-4's inner product unit
    shz_dce_vector.h
    Copyright (c) 2026 Jilted Valkyrie
-   See ../../../../LICENSE
+   See ../../LICENSE
    Needs: SH4ZAM
 */
 

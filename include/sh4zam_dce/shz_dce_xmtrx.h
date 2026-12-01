@@ -2,7 +2,7 @@
 
    shz_dce_xmtrx.h
    Copyright (c) 2026 Jilted Valkyrie
-   See ../../../../LICENSE
+   See ../../LICENSE
    Needs: SH4ZAM
 */
 
