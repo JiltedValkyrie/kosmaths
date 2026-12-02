@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_atan2.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_atan2.h as the SH-4 runs it
 
    atan2_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,7 +10,7 @@
    bits when the bit-exact model is present).
    Pinned to SH4ZAM master ff39547 (2026-11-22). Every check below is a claim of that commit; a later SH4ZAM change that breaks one
    fails here by name ("SH4ZAM ff39547 claim: ...") rather than as a mystery. What is checked:
-   - the wrapper: shz_dce_atan2f gives SH4ZAM's shz_atan2f bit for bit, every element, each from its own function
+   - the wrapper: ksma_atan2f gives SH4ZAM's shz_atan2f bit for bit, every element, each from its own function
    - SH4ZAM's routine against the true angle (the host's atan2 in double): inside SHZ_ATAN2F_ERROR_MAX (1.4e-5 rad with the default
      5 terms) over directions spread evenly round the circle, random points, points next to both axes, lengths 2e-18 to 5e17
    - its special cases: atan2 of two zeros of any sign is a zero, the result has the sign of y (a zero y counts as positive), the
@@ -19,7 +19,7 @@
    - every call twice, the scratch registers seeded differently: the results must not change
 */
 
-#include <sh4zam_dce/shz_dce_atan2.h>
+#include <kosmaths/ksma_atan2.h>
 
 #include "atan2_jobs.h"
 #include "sh4_check.h"
@@ -69,7 +69,7 @@ static void run(int kind) {
     for (k = 0; k < N; k++) {
         const double want = atan2((double)y[k], (double)x[k]);
         elements++;
-        T_CHECK(t_bits(d[k]) == t_bits(s[k]), "wrapper: shz_dce_atan2f(%.9g, %.9g) = %08x, shz_atan2f %08x", (double)y[k], (double)x[k], (unsigned)t_bits(d[k]), (unsigned)t_bits(s[k]));
+        T_CHECK(t_bits(d[k]) == t_bits(s[k]), "wrapper: ksma_atan2f(%.9g, %.9g) = %08x, shz_atan2f %08x", (double)y[k], (double)x[k], (unsigned)t_bits(d[k]), (unsigned)t_bits(s[k]));
         if (x[k] == 0.0f && y[k] == 0.0f) {
             T_CHECK((t_bits(s[k]) << 1) == 0u, "SH4ZAM ff39547 claim: atan2 of two zeros is a zero, got %08x", (unsigned)t_bits(s[k]));
             continue;
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     for (kind = 0; kind < 5; kind++)
         for (rep = 0; rep < (kind == 0 ? 2 : 5); rep++) run(kind);
-    printf("wrapper: shz_dce_atan2f == shz_atan2f bit for bit, %u elements (%s build); SH4ZAM ff39547's routine, %u terms: worst error against the true angle %.3g rad, its bound %.3g\n",
+    printf("wrapper: ksma_atan2f == shz_atan2f bit for bit, %u elements (%s build); SH4ZAM ff39547's routine, %u terms: worst error against the true angle %.3g rad, its bound %.3g\n",
            elements, built_fast ? "-ffast-math" : "strict", built_terms, worst, (double)SHZ_ATAN2F_ERROR_MAX);
     T_CHECK(built_terms == 5u, "SH4ZAM ff39547 claim: the default number of terms is 5, built with %u", built_terms);
     return t_done("atan2_check");

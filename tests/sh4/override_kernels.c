@@ -1,20 +1,20 @@
-/* SH4ZAM-DCE tests: shz_dce_override.h, the SH-4 compile check of the old switch
+/* KOSMOS Maths tests: ksma_override.h, the SH-4 compile check of the old switch
 
    override_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
    See ../../../../LICENSE
    Needs: SH4ZAM
 
-   Built by sh-elf-gcc in the four flag sets (the compile step). SHZ_DCE_OVERRIDE_APPROX 0, the switch this header had before
+   Built by sh-elf-gcc in the four flag sets (the compile step). KSMA_OVERRIDE_APPROX 0, the switch this header had before
    it had one a group, must still turn the arcsine, arccosine and arctangent off; with nothing else set no name is renamed, and
    code written with SH4ZAM's names compiles to SH4ZAM's routines. Every switch on is overrideall_kernels.c.
 */
 
-#define SHZ_DCE_OVERRIDE_APPROX 0
-#include <sh4zam_dce/shz_dce_override.h>
+#define KSMA_OVERRIDE_APPROX 0
+#include <kosmaths/ksma_override.h>
 
 #if defined(shz_asinf) || defined(shz_acosf) || defined(shz_atan2f) || defined(shz_vec4_normalize)
-#error "SHZ_DCE_OVERRIDE_APPROX 0 must leave the arcsine, the arccosine, the arctangent and the FIPR forms off"
+#error "KSMA_OVERRIDE_APPROX 0 must leave the arcsine, the arccosine, the arctangent and the FIPR forms off"
 #endif
 #if defined(shz_sqrtf) || defined(shz_inv_sqrtf) || defined(shz_hypotf) || defined(shz_vec3_magnitude) || defined(shz_vec3_distance) || defined(shz_vec3_normalize_safe)
 #error "the root family is off unless its switches are set"

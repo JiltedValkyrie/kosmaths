@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xform.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_xform.h, the loops its cycle ESTIMATES are made from
 
    xform_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,16 +10,16 @@
    the clip codes). The routine, its plain C form (the loop it replaces), for each of the three modes.
 */
 
-#include <sh4zam_dce/shz_dce_xform.h>
+#include <kosmaths/ksma_xform.h>
 
 #define R SHZ_RESTRICT
 
-static const shz_dce_clip_t bench_clip = { 1.2f, 0.9f, 2.4f, 1.8f, 0.1f, 400.0f };
+static const ksma_clip_t bench_clip = { 1.2f, 0.9f, 2.4f, 1.8f, 0.1f, 400.0f };
 unsigned bench_sink;
 
-void bench_xform_none(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = shz_dce_xform_vertex32(out, codes, in, n, SHZ_DCE_XFORM_NONE, &bench_clip); }
-void bench_xform_none_c(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = shz_dce_xform_vertex32_c(out, codes, in, n, SHZ_DCE_XFORM_NONE, &bench_clip); }
-void bench_xform_sides(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = shz_dce_xform_vertex32(out, codes, in, n, SHZ_DCE_XFORM_SIDES, &bench_clip); }
-void bench_xform_sides_c(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = shz_dce_xform_vertex32_c(out, codes, in, n, SHZ_DCE_XFORM_SIDES, &bench_clip); }
-void bench_xform_full(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = shz_dce_xform_vertex32(out, codes, in, n, SHZ_DCE_XFORM_FULL, &bench_clip); }
-void bench_xform_full_c(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = shz_dce_xform_vertex32_c(out, codes, in, n, SHZ_DCE_XFORM_FULL, &bench_clip); }
+void bench_xform_none(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = ksma_xform_vertex32(out, codes, in, n, KSMA_XFORM_NONE, &bench_clip); }
+void bench_xform_none_c(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = ksma_xform_vertex32_c(out, codes, in, n, KSMA_XFORM_NONE, &bench_clip); }
+void bench_xform_sides(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = ksma_xform_vertex32(out, codes, in, n, KSMA_XFORM_SIDES, &bench_clip); }
+void bench_xform_sides_c(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = ksma_xform_vertex32_c(out, codes, in, n, KSMA_XFORM_SIDES, &bench_clip); }
+void bench_xform_full(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = ksma_xform_vertex32(out, codes, in, n, KSMA_XFORM_FULL, &bench_clip); }
+void bench_xform_full_c(float *R out, const float *R in, uint8_t *R codes, size_t n) { bench_sink = ksma_xform_vertex32_c(out, codes, in, n, KSMA_XFORM_FULL, &bench_clip); }

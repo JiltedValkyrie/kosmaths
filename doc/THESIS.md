@@ -1,15 +1,15 @@
-# SH4ZAM-DCE: a sister include of SH4ZAM, for review
+# KOSMOS Maths: a sister include of SH4ZAM, for review
 
 Part of SH4DER-PVR, under its root `LICENSE`: a stop-gap for SH4ZAM routines. SH4ZAM is a separate project (https://github.com/gyrovorbis/sh4zam). SH4ZAM is used as its own library, version 0.10.0, unmodified; none of its code is copied.
 
 Revision 2 (2026-11-18): adds the aliasing note of 1.4 (the output record type is may_alias), finding 4.11 with suggestion 8, and the run-time-width figures of 1.5.
-Revision 3 (2026-11-18): adds `shz_dce_project_vertices` (the table's row, bound (B5), section 1.8, its test counts and the note on the host's `fmaf` in section 3).
+Revision 3 (2026-11-18): adds `ksma_project_vertices` (the table's row, bound (B5), section 1.8, its test counts and the note on the host's `fmaf` in section 3).
 Revision 4 (2026-11-18): a console's results (section 7, reported upstream) and what they change: the reordered roots lose there, so 2.1, 2.4, 4.3, 4.5 and suggestion 1 are rewritten and the override header has a switch a group; the arcsine and arccosine stand, without the value barrier (2.2), and landed upstream in SH4ZAM (cff97e8). Appendix B says exactly what the value barrier does. The interpreter now gives the SH-4's one quiet NaN (section 3).
 Revision 5 (2026-11-18): `shz_atan2f`, on your question (faster and / or more accurate): where its error comes from, a rework that is closer by a factor of 5000 for 9 cycles more in the model, and why nothing faster came of it in C (the table's row, section 2.5, finding 4.12, suggestion 9, Q7, the test counts).
 Revision 6 (2026-11-18): your answer to Q7 from the console: 5 terms is the default, and the override header renames `shz_atan2f` by default (2.4, 2.5, suggestion 9, Q7). The arcsine, arccosine and this arctangent are drafted as one change to SH4ZAM itself.
-Revision 7 (2026-11-25): SH4ZAM master ff39547 (2026-11-22) took the arcsine, arccosine and arctangent of this layer (cff97e8, #92), gave `shz_inv_sqrtf` and the safe normalisations the reordered form, made `shz_sqrtf` FSQRT and added `shz_opaquef`. The layer's `shz_dce_` names for all of them are now wrappers over SH4ZAM's routines and the reworked bodies were removed (the last tree with them is 691aa21): on the host the old asin / acos / 5-term atan2 bodies gave master's bits for 35,204,650 / 35,204,650 / 4,000,000 arguments, strict and -ffast-math. The sections below describe the reworks as they were reviewed, against SH4ZAM 0.10.0; read them as history.
+Revision 7 (2026-11-25): SH4ZAM master ff39547 (2026-11-22) took the arcsine, arccosine and arctangent of this layer (cff97e8, #92), gave `shz_inv_sqrtf` and the safe normalisations the reordered form, made `shz_sqrtf` FSQRT and added `shz_opaquef`. The layer's `ksma_` names for all of them are now wrappers over SH4ZAM's routines and the reworked bodies were removed (the last tree with them is 691aa21): on the host the old asin / acos / 5-term atan2 bodies gave master's bits for 35,204,650 / 35,204,650 / 4,000,000 arguments, strict and -ffast-math. The sections below describe the reworks as they were reviewed, against SH4ZAM 0.10.0; read them as history.
 
-What this is: a header-only include (`include/sh4zam_dce/shz_dce_*.h`, prefix `shz_dce_`) holding (a) batch routines SH4ZAM does not have and (b) reworks of some SH4ZAM routines under the same signature. It was written for a Dreamcast port of a 3D game and is game-agnostic; the places it serves are a world (BSP) vertex transform, a character mover that reads a compressed collision mesh, a skeleton blend, and, in a second project, the fused transform / clip / project pass of world and model vertices. Everything below was produced without a console: the SH-4 code is compiled by sh-elf-gcc 15.2.0 (`-ml -m4-single`, `-O2` and `-O3`, with and without `-ffast-math -ffp-contract=fast -mfsrra -mfsca`) and executed instruction by instruction in an interpreter written for the purpose (section 3). Every cycle figure is therefore an ESTIMATE, written "E", from a pipeline model, cache hits assumed. Section 6 lists what only you or a console can confirm.
+What this is: a header-only include (`include/kosmaths/ksma_*.h`, prefix `ksma_`) holding (a) batch routines SH4ZAM does not have and (b) reworks of some SH4ZAM routines under the same signature. It was written for a Dreamcast port of a 3D game and is game-agnostic; the places it serves are a world (BSP) vertex transform, a character mover that reads a compressed collision mesh, a skeleton blend, and, in a second project, the fused transform / clip / project pass of world and model vertices. Everything below was produced without a console: the SH-4 code is compiled by sh-elf-gcc 15.2.0 (`-ml -m4-single`, `-O2` and `-O3`, with and without `-ffast-math -ffp-contract=fast -mfsrra -mfsca`) and executed instruction by instruction in an interpreter written for the purpose (section 3). Every cycle figure is therefore an ESTIMATE, written "E", from a pipeline model, cache hits assumed. Section 6 lists what only you or a console can confirm.
 
 ## 0. Notation and the machine model
 
@@ -47,24 +47,24 @@ Cycles E: SH4ZAM or plain scalar loop -> this library, `-O3 -ffast-math` unless 
 
 | Routine | Gap in SH4ZAM it fills | Bit-identical | Error bound | Cycles E before -> after | Alignment |
 |---|---|---|---|---|---|
-| `shz_dce_planes4_outcode_batch` (+ `_planes4_dist`, `_planes4_outcode`, `_planes4_set / _load`) | no plane or outcode API; XMTRX used as four plane equations | NO | beta per distance | 57 -> 18 a point (25 for the plain C form on `shz_xmtrx_transform_vec4`; 50 with `shz_vec4_dot` per plane) | planes block on 8 (it is loaded as XMTRX); points on 4, any stride that is a multiple of 4 |
-| `shz_dce_planes6_cull_batch` (+ `_planes6_sphere`, `_planes6_dist`) | sphere against a convex volume of six planes | NO | beta | 89 -> 28 a sphere (plain C form: 50 at -O3, 100 at -O2) | as above; spheres x y z r on 4 |
-| `shz_dce_xform_vertex32` (modes NONE / SIDES / FULL) | a vertex stream through XMTRX with clip codes, software-pipelined | YES against the plain FTRV loop | FTRV's own, nothing added | a vertex: 19 -> 13.9; with 4 side bits 36 -> 21.5; with all 7 bits 58 -> 32.5 | in on 4; out on 32 (one cache line a record, MOVCA); otherwise the plain form runs |
-| `shz_dce_project_vertices` (1.8) | the whole per-vertex front end of a software renderer in one pass: FTRV, a near-first clip code against four independent slopes, the screen point by FSRRA and fused sums, vertices marked "not needed" left alone | YES against the plain loop as the compiler contracts it | FTRV's and FSRRA's own, nothing added | a vertex, -O2 / -O3: with the clip tests 80 / 86 -> 33; without 45 / 46 -> 26; behind the near plane 38 -> 24; a marked vertex 11 / 12 -> 7 | in on 4, any stride >= 24 that is a multiple of 4; view and word array on 4; out on 32 (MOVCA); otherwise the plain form runs |
-| `shz_dce_vertex20_unpack` | dequantising packed vertices (16-bit grid to float) | YES for position and normal; u, v are one fused rounding | none (exact conversions, one rounding each) | 67 -> 29 a vertex (27 with out on 8, not 32) | in on 4, grid on 4, out on 32 / 8 / 4 (three paths) |
-| `shz_dce_unpack3_gather` | scattered reads from a bit-packed table of index triples | YES (integer work, 32-bit copies) | none | 44 -> 24 a vertex (34 with its prefetch passes) | everything on 4; the stream is read by aligned 32-bit words only |
-| `shz_dce_copy3_gather`, `shz_dce_prefetch_gather`, `_prefetch_copy3_gather` | the same for a float table; prefetch one batch ahead | YES / not a computation | none | copy 16 -> 12.6; prefetch 12 an index (a cost when every access hits) | 4 |
-| `shz_dce_quat_nlerp_batch` | `shz_quat_nlerp` over arrays, one t | NO | 2^-19 absolute a component (measured 1.4e-7) | 71 -> 28 a quaternion (88 when the loop copies its operands by value) | 4; out may not overlap an input |
-| `shz_dce_quat_mult_batch` | `shz_quat_mult` over arrays | NO in general (the same four FIPRs as SH4ZAM's routine: 5,818 of 5,818 results equal in the model) | (P + abs R) 2^-20 a component | 55 -> 27 | 4 |
-| `shz_dce_quat_normalize_batch` | `shz_quat_normalize` over arrays | NO | 2^-19 | 31 -> 10.7 | 4 |
-| `shz_dce_vec3_dot_batch` | `shz_vec3_dot` over arrays, by FIPR with pair loads | NO | beta | 14 -> 7 | inputs on 8 (FPSCR.SZ = 1 loads), out on 4 |
-| `shz_dce_vec3_normalize_batch` | `shz_vec3_normalize` over arrays | NO | 2e-7 relative (measured) | 24 -> 12.75 | 4 |
-| `shz_dce_vec3_dot4`, `shz_dce_vec3_cross_batch` | dot4: four dots in plain C through pointers; cross_batch: a loop of `shz_vec3_cross`, no gain | YES (dot4 on the SH-4: but the sign of an exactly zero result) | as the scalar form | 61 -> 50 a quad (dot4) | 4 |
-| `shz_dce_vec3_magnitude_fipr`, `shz_dce_vec4_normalize` (reworks) | FIPR forms of two single routines | NO: within 2 and 3 ulp of SH4ZAM's | FIPR + FSRRA | 25 -> 20 / 18 (-O2 / -O3); 31 -> 24 | registers |
-| `shz_dce_sqrtf`, `_inv_sqrtf`, `_hypotf`, `_vec2/3/4_magnitude`, `_magnitude_inv`, `_distance`, `_normalize_safe` (reworks of SH4ZAM 0.10) | the zero test moved into FSRRA's shadow | YES off the zero path; on it see 2.1 | SH4ZAM's own | model: sqrtf 16 -> 14, inv_sqrtf 12 -> 11 / 9, vec3 magnitude 25 -> 23, distance 31 -> 29, normalize_safe 28 -> 25. A console: no gain, a cycle or two lost on single calls (section 7) | registers |
-| `shz_dce_asinf`, `shz_dce_acosf` (reworks) | accuracy; no NaN past +-1 | NO | 8e-6 rad absolute (SH4ZAM: 4.95e-3 measured) | a console: equal in range, 57 -> 46 and 65 -> 54 over [-pi, pi] (section 7). Model: 31.7 -> 34.5 and 31.8 -> 31.5 | registers |
-| `shz_dce_atan2f` (rework, 2.5) | accuracy; the number of terms is a compile-time switch | NO | e_n + 5e-7 rad: 6.2e-3, 1.4e-5, 2.5e-6, 1.0e-6 with 2, 5 (default), 6, 7 terms (SH4ZAM: 1.015e-2 measured) | model: 37.5 -> 36.5, 45.4, 46.4, 49.4. A console: 5 terms are enough (2.5) | registers |
-| `shz_dce_override.h` | macros that put SH4ZAM's names on the reworks (2.4) | | | | |
+| `ksma_planes4_outcode_batch` (+ `_planes4_dist`, `_planes4_outcode`, `_planes4_set / _load`) | no plane or outcode API; XMTRX used as four plane equations | NO | beta per distance | 57 -> 18 a point (25 for the plain C form on `shz_xmtrx_transform_vec4`; 50 with `shz_vec4_dot` per plane) | planes block on 8 (it is loaded as XMTRX); points on 4, any stride that is a multiple of 4 |
+| `ksma_planes6_cull_batch` (+ `_planes6_sphere`, `_planes6_dist`) | sphere against a convex volume of six planes | NO | beta | 89 -> 28 a sphere (plain C form: 50 at -O3, 100 at -O2) | as above; spheres x y z r on 4 |
+| `ksma_xform_vertex32` (modes NONE / SIDES / FULL) | a vertex stream through XMTRX with clip codes, software-pipelined | YES against the plain FTRV loop | FTRV's own, nothing added | a vertex: 19 -> 13.9; with 4 side bits 36 -> 21.5; with all 7 bits 58 -> 32.5 | in on 4; out on 32 (one cache line a record, MOVCA); otherwise the plain form runs |
+| `ksma_project_vertices` (1.8) | the whole per-vertex front end of a software renderer in one pass: FTRV, a near-first clip code against four independent slopes, the screen point by FSRRA and fused sums, vertices marked "not needed" left alone | YES against the plain loop as the compiler contracts it | FTRV's and FSRRA's own, nothing added | a vertex, -O2 / -O3: with the clip tests 80 / 86 -> 33; without 45 / 46 -> 26; behind the near plane 38 -> 24; a marked vertex 11 / 12 -> 7 | in on 4, any stride >= 24 that is a multiple of 4; view and word array on 4; out on 32 (MOVCA); otherwise the plain form runs |
+| `ksma_vertex20_unpack` | dequantising packed vertices (16-bit grid to float) | YES for position and normal; u, v are one fused rounding | none (exact conversions, one rounding each) | 67 -> 29 a vertex (27 with out on 8, not 32) | in on 4, grid on 4, out on 32 / 8 / 4 (three paths) |
+| `ksma_unpack3_gather` | scattered reads from a bit-packed table of index triples | YES (integer work, 32-bit copies) | none | 44 -> 24 a vertex (34 with its prefetch passes) | everything on 4; the stream is read by aligned 32-bit words only |
+| `ksma_copy3_gather`, `ksma_prefetch_gather`, `_prefetch_copy3_gather` | the same for a float table; prefetch one batch ahead | YES / not a computation | none | copy 16 -> 12.6; prefetch 12 an index (a cost when every access hits) | 4 |
+| `ksma_quat_nlerp_batch` | `shz_quat_nlerp` over arrays, one t | NO | 2^-19 absolute a component (measured 1.4e-7) | 71 -> 28 a quaternion (88 when the loop copies its operands by value) | 4; out may not overlap an input |
+| `ksma_quat_mult_batch` | `shz_quat_mult` over arrays | NO in general (the same four FIPRs as SH4ZAM's routine: 5,818 of 5,818 results equal in the model) | (P + abs R) 2^-20 a component | 55 -> 27 | 4 |
+| `ksma_quat_normalize_batch` | `shz_quat_normalize` over arrays | NO | 2^-19 | 31 -> 10.7 | 4 |
+| `ksma_vec3_dot_batch` | `shz_vec3_dot` over arrays, by FIPR with pair loads | NO | beta | 14 -> 7 | inputs on 8 (FPSCR.SZ = 1 loads), out on 4 |
+| `ksma_vec3_normalize_batch` | `shz_vec3_normalize` over arrays | NO | 2e-7 relative (measured) | 24 -> 12.75 | 4 |
+| `ksma_vec3_dot4`, `ksma_vec3_cross_batch` | dot4: four dots in plain C through pointers; cross_batch: a loop of `shz_vec3_cross`, no gain | YES (dot4 on the SH-4: but the sign of an exactly zero result) | as the scalar form | 61 -> 50 a quad (dot4) | 4 |
+| `ksma_vec3_magnitude_fipr`, `ksma_vec4_normalize` (reworks) | FIPR forms of two single routines | NO: within 2 and 3 ulp of SH4ZAM's | FIPR + FSRRA | 25 -> 20 / 18 (-O2 / -O3); 31 -> 24 | registers |
+| `ksma_sqrtf`, `_inv_sqrtf`, `_hypotf`, `_vec2/3/4_magnitude`, `_magnitude_inv`, `_distance`, `_normalize_safe` (reworks of SH4ZAM 0.10) | the zero test moved into FSRRA's shadow | YES off the zero path; on it see 2.1 | SH4ZAM's own | model: sqrtf 16 -> 14, inv_sqrtf 12 -> 11 / 9, vec3 magnitude 25 -> 23, distance 31 -> 29, normalize_safe 28 -> 25. A console: no gain, a cycle or two lost on single calls (section 7) | registers |
+| `ksma_asinf`, `ksma_acosf` (reworks) | accuracy; no NaN past +-1 | NO | 8e-6 rad absolute (SH4ZAM: 4.95e-3 measured) | a console: equal in range, 57 -> 46 and 65 -> 54 over [-pi, pi] (section 7). Model: 31.7 -> 34.5 and 31.8 -> 31.5 | registers |
+| `ksma_atan2f` (rework, 2.5) | accuracy; the number of terms is a compile-time switch | NO | e_n + 5e-7 rad: 6.2e-3, 1.4e-5, 2.5e-6, 1.0e-6 with 2, 5 (default), 6, 7 terms (SH4ZAM: 1.015e-2 measured) | model: 37.5 -> 36.5, 45.4, 46.4, 49.4. A console: 5 terms are enough (2.5) | registers |
+| `ksma_override.h` | macros that put SH4ZAM's names on the reworks (2.4) | | | | |
 
 ### 1.1 The error of a four-term inner product, and the bound beta
 
@@ -81,7 +81,7 @@ and (2 P + |R|) x 2^-23 when the compiler contracts the products into FMAC. Both
 
 Consequence for a sign test (an outcode bit, the sign in nlerp): the computed sign can differ from the exact one only if |R| <= beta, that is |R| <= P x 2^-21 / (1 - 2^-21). For a unit normal and coordinates up to C that is a slab of half-width C x 4.8e-7 around the plane. Inside it either answer is returned; outside it the answer is exact. The tests count the differing cases and prove each is inside the slab.
 
-### 1.2 Planes: `shz_dce_planes.h`
+### 1.2 Planes: `ksma_planes.h`
 
 A plane is pi = (a, b, c, d); the signed distance of p is s(p) = a p_x + b p_y + c p_z + d = pi . (p, 1). Put four planes in the rows of a matrix M and load it as XMTRX (column-major: XF[4 c + r] = M_rc = (pi_r)_c):
 
@@ -94,7 +94,7 @@ The batch returns any = OR of the codes and all = AND (as any | all << 8): all !
 
 Counts a point: n_LS = 5 (three loads, fldi1, the code's store), n_FE = 4 + 4 (FTRV's h, four fcmp), (B4) = 8, so the floor is 8; the loop does two points an iteration and reaches 18 (the compare chain is not yet interleaved across points; about 12 looks reachable, not built). Planes of a special shape do NOT gain: a view-space frustum's four side planes are x +- k_x z, y +- k_y z, two multiplies for all four (26 E in a loop of its own), and the compare chain is the same length.
 
-### 1.3 Vertex stream: `shz_dce_xform.h`
+### 1.3 Vertex stream: `ksma_xform.h`
 
 Record in: 32 bytes, floats x y z, two 32-bit words carried through, 12 bytes not read. Record out: 32 bytes on a cache line: (x', y', z') = first three lanes of XMTRX (x, y, z, 1)^T, the two words, 12 bytes left undefined (the line is allocated with MOVCA, not read). Clip code against a view volume given by slopes (k_x, k_y), guard slopes (g_x, g_y) and depths (z_n, z_f):
 
@@ -105,7 +105,7 @@ Bit identity: the FTRV is the same instruction on the same operands; each compar
 
 Why it is faster. The plain loop is (B2): 2 (load) + 7 (FTRV's last lane) + the stores, 19 a vertex. The kernel keeps two vertices in flight in two register sets (fv4 and fv8): the three loads and the FTRV of vertex k+1 are issued BEFORE the five stores of vertex k. Then (B1) rules: n_LS = 13 (5 loads, 5 stores, MOVCA, fldi1, pref), measured 13.9. SIDES adds two fmul and four fcmp, which ride beside the loads and stores (21.5); FULL adds two more products and four more compares (32.5).
 
-### 1.4 Packed vertices: `shz_dce_vertex.h`
+### 1.4 Packed vertices: `ksma_vertex.h`
 
 Packed record, 20 bytes, read as five little-endian 32-bit words: w_0 = q_0 | q_1 << 16, w_1 = q_2 | q_3 << 16, w_2 = q_4 | n_0 << 16, w_3 = n_1 | pad << 16, w_4 = colour. q_j are unsigned 16-bit grid values, n_j signed 16-bit normal components. A batch has one grid: integer origin o in Z^3, shift s in 0..15, scales. Output record, 32 bytes (x, y, z, u, v, n_u, n_v as floats, colour):
 
@@ -115,9 +115,9 @@ Packed record, 20 bytes, read as five little-endian 32-bit words: w_0 = q_0 | q_
 
 Bit identity: the int-to-float conversion is exact below 2^24 and one rounding above; one multiply is one rounding; so any implementation that converts and then multiplies gives these bits. For u and v the fused form equals fl(fl(q k) + b) whenever q k is exact, in particular for k a power of two (q < 2^16), which is the case that matters in practice. The kernel does two records an iteration: a record is 5 word loads, 7 conversions (lds fpul + float), 7 products; its floats leave in 8-byte pair stores (FPSCR.SZ = 1) and the colour as an integer store, MOVCA one record ahead. N = 51 instructions a record, so (B1) gives 25.5; measured 29 (27 without MOVCA).
 
-Aliasing. A caller keeps these 32 bytes as a record type of its own and passes a cast pointer, then reads the result through its own type. Under strict aliasing (-O2) the compiler may take a store through one record type and a load through another as disjoint and reorder them; 4.11 measures that for SH4ZAM's own types. The asm loops are covered by their memory clobber, but the plain C path (output on a multiple of 4 only, the last record or two of every batch, the software back end) stores through the library's type. So the output record is declared `typedef struct { ... } __attribute__((may_alias)) shz_dce_vertex32_t`, with the attribute ON THE DEFINITION (anywhere else GCC drops it, 4.11): every store through it is then a store to any type. The packed input is read through may_alias 32-bit words, and the stream of 1.3 is `float *` plus may_alias words, so neither needs it. No instruction changes: same code, same E.
+Aliasing. A caller keeps these 32 bytes as a record type of its own and passes a cast pointer, then reads the result through its own type. Under strict aliasing (-O2) the compiler may take a store through one record type and a load through another as disjoint and reorder them; 4.11 measures that for SH4ZAM's own types. The asm loops are covered by their memory clobber, but the plain C path (output on a multiple of 4 only, the last record or two of every batch, the software back end) stores through the library's type. So the output record is declared `typedef struct { ... } __attribute__((may_alias)) ksma_vertex32_t`, with the attribute ON THE DEFINITION (anywhere else GCC drops it, 4.11): every store through it is then a store to any type. The packed input is read through may_alias 32-bit words, and the stream of 1.3 is `float *` plus may_alias words, so neither needs it. No instruction changes: same code, same E.
 
-### 1.5 Scattered reads of a bit-packed table: `shz_dce_gather.h`
+### 1.5 Scattered reads of a bit-packed table: `ksma_gather.h`
 
 The table is a bit stream, least significant bit first, in little-endian 32-bit words: vertex v occupies bits [v W, v W + W), W = b_x + b_y + b_z <= 32, each b in 1..16, holding three indices into three axis tables. With j = floor(v W / 32) and sh = v W mod 32:
 
@@ -126,7 +126,7 @@ The table is a bit stream, least significant bit first, in little-endian 32-bit 
 
 For W = 32, j = v and sh = 0: one aligned word a vertex. v < 2^27 keeps v W inside 32 bits. The figures of the table are for widths known at compile time. With widths known only at run time and 3 to 8 indices a call (the shape of a polygon's ring), both readers are slower: a byte-wise reader 157 E a vertex, the two-word path here 84 E with its prefetch passes and 62 E without (W = 31). The second word's address is j + [sh + W > 32], so no word is read that holds no bit of the vertex (shown by runs with the stream's last word at the top of the interpreter's RAM, where one more load stops the run). Exact, so bit-identical to a byte-wise reader: tested for all 3,280 (b_x, b_y, b_z). In the cache-hit model the gain is the word loads (24 against 44 E). The prefetch passes cost 10 to 12 E there and cannot be judged without a console; note that the SH-4 has one bus, so n line fills take n fill times whatever is prefetched, and a prefetch only lets up to one fill's worth of CPU work overlap.
 
-### 1.6 Quaternion arrays: `shz_dce_quat.h`
+### 1.6 Quaternion arrays: `ksma_quat.h`
 
 nlerp. For unit a, b and t in [0, 1]: sigma = -1 if a . b < 0 else +1, r = (1 - t) a + t sigma b, q = r / |r|. Since |r|^2 = (1 - t)^2 + t^2 + 2 t (1 - t) |a . b| >= 1/2, FSRRA never sees a zero. Computed: d^ = FIPR(a, b); r_i by one fmul and one fmac; m^ = FIPR(r, r); f^ = FSRRA(m^); q_i^ = fl(r_i^ f^). Errors: |delta r_i| <= 2 u; m^ = |r|^2 (1 + e_m) with |e_m| <= (P + R) 2^-23 / R <= 2^-22 (a sum of squares has P <= R); f^ = |r|^-1 (1 + e_f) (1 - e_m / 2 + ...) with |e_f| <= 2^-22.37. So
 
@@ -136,13 +136,13 @@ nlerp. For unit a, b and t in [0, 1]: sigma = -1 if a . b < 0 else +1, r = (1 - 
 
 Slots a quaternion for nlerp: n_FE = 2 FIPR + fcmp + 8 (blend) + 3 (FSRRA's h) + 4 = 18. The kernels interleave three (nlerp), one software-pipelined (product), six (normalise) elements; reached 28.2, 27.0, 10.7. The instruction ORDER inside each body was found by a search (simulated annealing) over the issue model of section 0 under the register dependences; it does not affect results, only E. A single call does not pay (88, 81, 53 E): there is nothing to overlap, and no single-call versions are shipped.
 
-### 1.7 Vector arrays: `shz_dce_vector.h`
+### 1.7 Vector arrays: `ksma_vector.h`
 
 Dot products with pair loads. With FPSCR.SZ = 1 an `fmov` moves two floats in one LS slot. Two 12-byte elements are 24 bytes: pairs (x_0 y_0), (z_0 x_1), (y_1 z_1). The middle pair is loaded twice, so that fv4 = (x_0, y_0, z_0, x_1) and fv12 = (z_0, x_1, y_1, z_1); the foreign lanes (fr7, fr12) are zeroed, and so are the matching lanes of the second operands. Zeroing both sides matters: 0 x infinity is NaN, so a NaN or infinity in one element would otherwise poison its neighbour (found by the review tests, fixed). 14 LS slots for two elements, 7 E an element against 14 for a loop over `shz_vec3_dot`. The pointer form in plain C is no faster than SH4ZAM's loop (14): the gain is FIPR plus pair loads, not the removed struct copies.
 
 Normalise: m^ = FIPR(v, v) with a zero lane, f^ = FSRRA(m^), three fmul. With the errors of 1.6 (here the components are exact inputs): |out_i - v_i / |v|| <= (|v_i| / |v|) (2^-23 + 2^-22.37 + 2^-24) = 3.6e-7 |v_i| / |v|; measured 1.4e-7 to 1.9e-7. Four elements an iteration, 12.75 E; the slot floor is 7, so a deeper pipeline would gain more (not built). The cross product does not gain (20 -> 20): `fmac` takes one factor from fr0 and the FPU's operations are destructive, so the loop spends 16 LS slots an element whatever is done.
 
-### 1.8 Transform, clip code and screen point in one pass: `shz_dce_project.h`
+### 1.8 Transform, clip code and screen point in one pass: `ksma_project.h`
 
 Record in: `stride` bytes (>= 24, a multiple of 4) on a multiple of 4: floats x y z, then words w_3 w_4 w_5. Record out, 32 bytes on a cache line: (x', y', z') = first three lanes of XMTRX (x, y, z, 1)^T, then w_3, w_4, then the screen point (s_x, s_y, s_z); w_5 goes to a word array, the code to a byte array. The view is ten floats: four slopes a_x-, a_x+, a_y-, a_y+ (independent: the window need not be centred), a near depth z_n, focal length f, centre (c_x, c_y), depth map (z_b, z_s).
 
@@ -172,7 +172,7 @@ One difference from the plain loop is visible in FPSCR only: FSRRA is issued bef
 
 ## 2. Reworks of existing SH4ZAM routines, and how to switch
 
-### 2.1 Guarded roots and lengths: `shz_dce_sqrt.h` (same bits)
+### 2.1 Guarded roots and lengths: `ksma_sqrt.h` (same bits)
 
 Original: `shz_sqrtf(x) = (x == 0) ? 0 : FSRRA(x) * x`, and likewise `shz_inv_sqrtf`, `shz_hypotf`, `shz_vecN_magnitude`, `_magnitude_inv`, `_distance`, `_normalize_safe` (N = 2, 3, 4). Compiled: fcmp/eq, a branch that waits 2 cycles for T, then FSRRA; in order, FSRRA and everything behind it wait for that branch. Rework:
 
@@ -180,7 +180,7 @@ Original: `shz_sqrtf(x) = (x == 0) ? 0 : FSRRA(x) * x`, and likewise `shz_inv_sq
 
 The compare and the branch are issued while FSRRA runs. In the model that saves 1 to 3 cycles a call in a loop. On a console it does not (section 7): single calls are a cycle or two slower, and current SH4ZAM's `shz_sqrtf` is FSQRT, with no test to move; the baseline of this section is SH4ZAM 0.10. The reworks stay, off by default, one switch a group (2.4), with Z either a zero behind the value barrier (+0 in every build) or the plain constant (appendix B). Same signature. Results: the same operations on the same operands, so the same bits for every input off the zero path (tested by memcmp on the SH-4 in four flag sets, with zeros of both signs, denormals, squares that underflow, negatives, infinities). On the zero path there is a difference that is a finding about the original (4.4): built with `-ffast-math`, SH4ZAM's routines return their OPERAND there, not the constant 0; the reworks return +0 in every build when Z is behind the barrier, and the operand, bit for bit as SH4ZAM's routine, when it is not (both states are tested). Two side conditions: FSRRA is executed on the zero (FSRRA(+-0) = +-infinity, flag Z; then 0 x infinity sets flag V), so the divide-by-zero and invalid enables must be off, as KallistiOS has them; and where the compiler can prove x != 0 both forms compile to the same code.
 
-### 2.2 Arcsine and arccosine: `shz_dce_trig.h` (different results: more accurate)
+### 2.2 Arcsine and arccosine: `ksma_trig.h` (different results: more accurate)
 
 Original: asin(x) = atan(x FSRRA(1 - x^2)), atan(y) = y (0.97239411 - 0.19194795 y^2) for |y| <= 1 and pi/2 - that of 1/y beyond; acos = pi/2 - asin. Its error is the cubic's: 4.95e-3 rad; and for |x| > 1, which a dot product of unit vectors reaches by rounding, 1 - x^2 < 0 and the result is NaN.
 
@@ -190,19 +190,19 @@ Rework. acos(1 - e) = sqrt(2 e) (1 + e/12 + 3 e^2/160 + 5 e^3/896 + ...), so g(t
     b = ( -0.214366547 , 0.0860212715 , -0.0382241586 , 0.0100441489 )         fitted by a Remez exchange with weight sqrt(1 - t)
     acosf(x) = x >= 0 ? acos(|x|) : pi - acos(|x|) ;   asinf(x) = sign(x) | pi/2 - acos(|x|) | ;   |x| >= 1 gives the end values
 
-(Abramowitz and Stegun 4.4.45 is the cubic of this form with a free constant: 6.75e-5, and a jump of 1.35e-4 in asin at 0.) Written as FSRRA(1 - t) x ((1 - t) x polynomial): one FSRRA, multiplied in last. Measured against the true angle over 2 x 10^6 arguments: 5.8e-6 on the SH-4 model, 5.9e-6 in plain C; the header promises 8e-6, for every grouping of the three factors (with `-ffast-math` the compiler regroups them by call site: appendix B). Near zero the error is absolute, not relative (the original is 0.972 x there). Same signature. Cost: a console says equal in range and faster over [-pi, pi], where the range test now comes first (section 7); the model says 31.7 -> 34.5 (asin) and 31.8 -> 31.5 (acos) in range and 21 past +-1. The earlier revisions kept the product behind the value barrier, for which the model gives 28.5; the console showed no gain from it in range and a loss past +-1 (46 -> 65 cycles), so it is now a switch, off (`SHZ_DCE_OPAQUE_ASIN_ACOS`). The same two routines are in SH4ZAM now (cff97e8). A consequence inside SH4ZAM: `shz_quat_slerp` takes its angle from `shz_acosf`; with the original's error the result's length is off by up to 1.9e-3 and its angle along the arc by 3.4e-4 rad (computed from the formula); with this arccosine, by about 2e-6 and 4e-7.
+(Abramowitz and Stegun 4.4.45 is the cubic of this form with a free constant: 6.75e-5, and a jump of 1.35e-4 in asin at 0.) Written as FSRRA(1 - t) x ((1 - t) x polynomial): one FSRRA, multiplied in last. Measured against the true angle over 2 x 10^6 arguments: 5.8e-6 on the SH-4 model, 5.9e-6 in plain C; the header promises 8e-6, for every grouping of the three factors (with `-ffast-math` the compiler regroups them by call site: appendix B). Near zero the error is absolute, not relative (the original is 0.972 x there). Same signature. Cost: a console says equal in range and faster over [-pi, pi], where the range test now comes first (section 7); the model says 31.7 -> 34.5 (asin) and 31.8 -> 31.5 (acos) in range and 21 past +-1. The earlier revisions kept the product behind the value barrier, for which the model gives 28.5; the console showed no gain from it in range and a loss past +-1 (46 -> 65 cycles), so it is now a switch, off (`KSMA_OPAQUE_ASIN_ACOS`). The same two routines are in SH4ZAM now (cff97e8). A consequence inside SH4ZAM: `shz_quat_slerp` takes its angle from `shz_acosf`; with the original's error the result's length is off by up to 1.9e-3 and its angle along the arc by 3.4e-4 rad (computed from the formula); with this arccosine, by about 2e-6 and 4e-7.
 
-### 2.3 FIPR forms of two single routines: `shz_dce_vector.h` (within 2 and 3 ulp)
+### 2.3 FIPR forms of two single routines: `ksma_vector.h` (within 2 and 3 ulp)
 
-`shz_dce_vec3_magnitude_fipr`: the squared length by one FIPR (latency 4 against fmul + 2 fmac = 9), and the zero test in FSRRA's shadow: 25 -> 20 / 18 E. `shz_dce_vec4_normalize`: FIPR over four lanes (w saved first, FIPR overwrites its lane): 31 -> 24 E. Other single calls by FIPR were measured and NOT shipped, because moving the operands into fv registers eats the gain: normalise 24 -> 22, safe normalise 27 -> 25, distance 31 -> 27.
+`ksma_vec3_magnitude_fipr`: the squared length by one FIPR (latency 4 against fmul + 2 fmac = 9), and the zero test in FSRRA's shadow: 25 -> 20 / 18 E. `ksma_vec4_normalize`: FIPR over four lanes (w saved first, FIPR overwrites its lane): 31 -> 24 E. Other single calls by FIPR were measured and NOT shipped, because moving the operands into fv registers eats the gain: normalise 24 -> 22, safe normalise 27 -> 25, distance 31 -> 27.
 
-### 2.4 Switching: `shz_dce_override.h`
+### 2.4 Switching: `ksma_override.h`
 
-    #include <sh4zam_dce/shz_dce_override.h>      /* includes SH4ZAM first */
+    #include <kosmaths/ksma_override.h>      /* includes SH4ZAM first */
 
-defines SH4ZAM's names as macros for the reworks, one compile-time switch a group, each 1 or 0, set before the include: `SHZ_DCE_USE_ASIN_ACOS` (default 1: `shz_asinf`, `shz_acosf`), `SHZ_DCE_USE_ATAN2` (default 1: `shz_atan2f`, 2.5), and, default 0, `SHZ_DCE_USE_SQRT` (`shz_sqrtf`, `shz_hypotf`), `_INV_SQRT`, `_MAGNITUDE` (lengths and their reciprocals), `_DISTANCE`, `_NORMALIZE` (the safe normalisations), `_FIPR` (`shz_vec4_normalize`, and `shz_vec3_magnitude` becomes the FIPR form); `SHZ_DCE_OVERRIDE_ALL 1` turns on every one not set by name. The defaults are the console's verdict (section 7, and 2.5 for the arctangent): what won there is on, the rest waits for measurements in a real program. The arctangent is the one default that is slower than what it replaces. A second set, `SHZ_DCE_OPAQUE_<group>`, says where a rework puts the value barrier (appendix B); its defaults are the console's too. `#undef` a name to take one routine back. The macros act on code that follows them: SH4ZAM's own inline routines were compiled before and keep calling the originals, which is why the dependants (lengths, distances, safe normalisations) have reworks of their own. A project-level convenience; upstream the change belongs in the routines themselves (section 5).
+defines SH4ZAM's names as macros for the reworks, one compile-time switch a group, each 1 or 0, set before the include: `KSMA_USE_ASIN_ACOS` (default 1: `shz_asinf`, `shz_acosf`), `KSMA_USE_ATAN2` (default 1: `shz_atan2f`, 2.5), and, default 0, `KSMA_USE_SQRT` (`shz_sqrtf`, `shz_hypotf`), `_INV_SQRT`, `_MAGNITUDE` (lengths and their reciprocals), `_DISTANCE`, `_NORMALIZE` (the safe normalisations), `_FIPR` (`shz_vec4_normalize`, and `shz_vec3_magnitude` becomes the FIPR form); `KSMA_OVERRIDE_ALL 1` turns on every one not set by name. The defaults are the console's verdict (section 7, and 2.5 for the arctangent): what won there is on, the rest waits for measurements in a real program. The arctangent is the one default that is slower than what it replaces. A second set, `KSMA_OPAQUE_<group>`, says where a rework puts the value barrier (appendix B); its defaults are the console's too. `#undef` a name to take one routine back. The macros act on code that follows them: SH4ZAM's own inline routines were compiled before and keep calling the originals, which is why the dependants (lengths, distances, safe normalisations) have reworks of their own. A project-level convenience; upstream the change belongs in the routines themselves (section 5).
 
-### 2.5 The angle of a vector: `shz_dce_atan2.h` (different results: more accurate, slower)
+### 2.5 The angle of a vector: `ksma_atan2.h` (different results: more accurate, slower)
 
 Original (`shz_atan2f`). With s = |y| it forms one quotient and one arctangent:
 
@@ -215,7 +215,7 @@ Where the error comes from. Against atan2 in double over 4 x 10^6 points the wor
 
 Rework. The same quotient; atan(r) = r P(r^2) with P of n terms, n = 2, 5, 6 or 7, fitted by a Remez exchange on [-1, 1] to the absolute error of r P(r^2) under the original's condition P(1) = pi/4. The condition costs a tenth of the accuracy (free fits of 5, 6, 7 terms: 1.144e-5, 1.66e-6, 2.47e-7) and keeps the axes within 6e-7 for every n (tested). P is written in pairs (Estrin): after u = r^2 and u^2 the pairs do not wait for each other.
 
-    | shz_dce_atan2f(y, x) - atan2(y, x) |  <=  e_n + 5e-7 ,     e_2 = 6.131e-3   e_5 = 1.250e-5   e_6 = 1.803e-6   e_7 = 2.70e-7
+    | ksma_atan2f(y, x) - atan2(y, x) |  <=  e_n + 5e-7 ,     e_2 = 6.131e-3   e_5 = 1.250e-5   e_6 = 1.803e-6   e_7 = 2.70e-7
     for finite x, y with 2e-18 <= |x| + |y| <= 5e17 ;  the header states 6.2e-3, 1.4e-5, 2.5e-6, 1.0e-6
 
 e_n is the fit's error with the constants as floats. The 5e-7 is a budget, not a proof: 2.2e-7 for the quotient, 1.0e-7 for the polynomial's own roundings, 1.5e-7 for the rounding of a result of magnitude up to pi and of the two base constants. The tests have not exceeded it (worst found minus e_n: 2.7e-7 at most). The range is that of 4.9: the denominator is squared.
@@ -235,7 +235,7 @@ The octant forms reduce a second time (mx, mn the larger and smaller of |x|, |y|
 
 So: accuracy is bought with cycles here, about 8 E for a factor of 800 and 9 for 5000, and nothing faster than the original came out of C. The 2-term form is the original's code with another constant (the one cycle is a matter of instruction order and may not show on a console). A faster atan2 would need an assembly block. Of the original's 37 cycles 14 are the quotient (add, square, FSRRA, multiply), and it executes three compares and two taken branches an element, in the order written. With the sign and the half plane taken on the integer side, and the products that do not need FSRRA's result computed while it runs, my estimate is about 28 E for a cubic. Not built; and the model has been wrong about single calls with a branch behind FSRRA (section 7, Q6), so I do not promise it.
 
-Special cases as the original: (+-0, +-0) gives 0; the result has the sign of y, a zero y of either sign counting as positive (y = -0, x < 0 gives +pi; C's atan2 gives -pi, the same direction). Same signature. `SHZ_DCE_ATAN2_TERMS` (2, 5, 6, 7) picks the form before the include; `SHZ_DCE_USE_ATAN2` (2.4) puts SH4ZAM's name on it, by default since revision 6: it costs cycles, so a caller that only sorts by angle turns it off.
+Special cases as the original: (+-0, +-0) gives 0; the result has the sign of y, a zero y of either sign counting as positive (y = -0, x < 0 gives +pi; C's atan2 gives -pi, the same direction). Same signature. `KSMA_ATAN2_TERMS` (2, 5, 6, 7) picks the form before the include; `KSMA_USE_ATAN2` (2.4) puts SH4ZAM's name on it, by default since revision 6: it costs cycles, so a caller that only sorts by angle turns it off.
 
 The default is 5 terms, and that is the console's verdict, not the model's (revision 6). Revision 5 had 6 terms and argued that the sixth costs one cycle of nine. Your test was the use itself: Euler angles to a quaternion, slerp at 60 frames a second, back to angles. With the original the result jitters; with 5 terms it does not, "a few extra cycles above the 2, all the precision we need". In pixels: on a 640-pixel view of 90 degrees an angle error e moves a point at the centre by 320 e, so 1e-2 rad is 3 pixels and 1.3e-5 rad is 0.004. Your cycle counts are not in this document.
 
@@ -312,7 +312,7 @@ Worth taking, in the order I would take them:
 
 9. `shz_atan2f` (2.5, 4.12). For no cycles: 0.967482567 and 0.182084382 in place of 0.9817 and 0.1963 (1.015e-2 -> 6.13e-3, the axes as exact as now). For accuracy: the 6-term form (2.5e-6, about 9 E more in the model), as a second routine or behind a compile-time choice, since some callers want the cheap one. Revision 6: you chose 5 terms as the default after the console test, and the change is drafted that way (`SHZ_ATAN2F_TERMS`, default 5; 2, 6 and 7 selectable), together with suggestion 2, in SH4ZAM's own files and test suite.
 
-What I would NOT take: `shz_dce_vec3_cross_batch` and `shz_dce_vec3_dot4` (no or small gain; they are references for the tests); single-call FIPR forms other than the two of 2.3 (under 15%); the prefetch passes of the gather routine and the MOVCA-ahead of the unpack until a console shows they pay; the searched instruction orders of 1.6 until a console confirms the model's latencies (the code is correct either way, only the E is at stake); the override macros (they are for a project that cannot edit the library); anything in this include that claims "YES" for bit identity without your own check of the FMAC and pair-move questions below.
+What I would NOT take: `ksma_vec3_cross_batch` and `ksma_vec3_dot4` (no or small gain; they are references for the tests); single-call FIPR forms other than the two of 2.3 (under 15%); the prefetch passes of the gather routine and the MOVCA-ahead of the unpack until a console shows they pay; the searched instruction orders of 1.6 until a console confirms the model's latencies (the code is correct either way, only the E is at stake); the override macros (they are for a project that cannot edit the library); anything in this include that claims "YES" for bit identity without your own check of the FMAC and pair-move questions below.
 
 ## 6. Open questions
 
@@ -328,7 +328,7 @@ Q5. Schedules. Would you accept kernels whose instruction order comes from a sea
 
 Q6. Where the model is wrong (after section 7). For `r = FSRRA(x) * x; if (x == 0) r = 0` against `x == 0 ? 0 : FSRRA(x) * x` the model predicts 2 cycles less a call, a loop or a single call; your console shows 1 to 2 more on single calls. Candidates I cannot tell apart from here: FSRRA holds more than the FE stage (a conditional branch behind it waits for it); fcmp to T to branch costs less than 2 + 1 when nothing else is in flight; or your harness's call and return dominate. A loop over an array on the console (64 and 192 elements, the difference divided by 128, as `sh4bench` does) would say whether the batch figures of section 1 share the error.
 
-Q7. `shz_atan2f` (2.5). Which do you want: the same cycles and 0.6 of the error (two constants), or 2.5e-6 for what the model says is 9 cycles? The four forms are one macro apart (`SHZ_DCE_ATAN2_TERMS` 2, 5, 6, 7; `shz_dce_atan2f` beside `shz_atan2f`), so one run of your harness gives the console's price for each. If the console's price for the long forms is well under the model's 9 (the multiply-adds overlap, and your single-call figures have been kinder to straight-line code than the model), the default switch should go on. Answered (revision 6): 5 terms, as the default; see 2.5.
+Q7. `shz_atan2f` (2.5). Which do you want: the same cycles and 0.6 of the error (two constants), or 2.5e-6 for what the model says is 9 cycles? The four forms are one macro apart (`KSMA_ATAN2_TERMS` 2, 5, 6, 7; `ksma_atan2f` beside `shz_atan2f`), so one run of your harness gives the console's price for each. If the console's price for the long forms is well under the model's 9 (the multiply-adds overlap, and your single-call figures have been kinder to straight-line code than the model), the default switch should go on. Answered (revision 6): 5 terms, as the default; see 2.5.
 
 ## 7. A console's results (reported upstream, 2026-11-18)
 
@@ -378,11 +378,11 @@ What it says, and what this library did with it:
 
 Ranges are two ways of writing the same loop (operands copied to locals, or passed straight from the arrays). A figure is the slope between 64 and 192 elements; inputs are uniform in [-1, 1), so data-dependent branches (clamp, round, atan2) are averages over that distribution.
 
-## Appendix B. The value barrier `shz_dce_opaquef()`
+## Appendix B. The value barrier `ksma_opaquef()`
 
 Asked for upstream after section 7's measurements ("explain exactly what it does"). "Your table" below is section 7's.
 
-SH4ZAM-DCE, 2026-11-18. Everything quoted below is the compiler's own output: sh-elf-gcc 15.2.0, `-ml -m4-single -O2 -ffast-math -ffp-contract=fast -fno-math-errno -mfsrra -mfsca` ("fast"). `-O3` gives the same in every case shown. "Strict" is `-fno-fast-math -ffp-contract=off`. Cycle figures marked E are estimates from my pipeline model, not a console; where your table has the row, your table is the truth.
+KOSMOS Maths, 2026-11-18. Everything quoted below is the compiler's own output: sh-elf-gcc 15.2.0, `-ml -m4-single -O2 -ffast-math -ffp-contract=fast -fno-math-errno -mfsrra -mfsca` ("fast"). `-O3` gives the same in every case shown. "Strict" is `-fno-fast-math -ffp-contract=off`. Cycle figures marked E are estimates from my pipeline model, not a console; where your table has the row, your table is the truth.
 
 ### B.0 Short version
 
@@ -396,8 +396,8 @@ It is not a memory barrier, it is not `volatile`, and it does not fix the order 
 
 ### B.1 The statement
 
-    SHZ_FORCE_INLINE float shz_dce_opaquef(float value) {
-    #if SHZ_DCE_SH4
+    SHZ_FORCE_INLINE float ksma_opaquef(float value) {
+    #if KSMA_SH4
         __asm__("" : "+f" (value));
     #endif
         return value;
@@ -414,7 +414,7 @@ an output `value_96` in an FP register and an input `_95` that must sit in the s
 #### B.2.1 What the compiler knows about the value: the zero path
 
     float plain  (float x) { const float r = shz_inv_sqrtf_fsrra(x) * x; return x == 0.0f ? 0.0f : r; }
-    float barrier(float x) { const float r = shz_inv_sqrtf_fsrra(x) * x; return x == 0.0f ? shz_dce_opaquef(0.0f) : r; }
+    float barrier(float x) { const float r = shz_inv_sqrtf_fsrra(x) * x; return x == 0.0f ? ksma_opaquef(0.0f) : r; }
     float shz    (float x) { return shz_sqrtf(x); }      /* SH4ZAM 0.10.0: (x == 0) ? 0 : FSRRA(x) * x */
 
     plain:                      barrier:                    shz (0.10.0):
@@ -452,7 +452,7 @@ The arccosine is `r = FSRRA(1 - t) * ((1 - t) * P(t))`, P a quartic, then `if (t
 
     before, no barrier:              _95 = one_minus_79 * _94;   r_97 = x_85 * _95;        x_85: FSRRA's result, _94: P(t)
     after,  no barrier:              _7  = one_minus_79 * x_85;  r_97 = _7 * _94;          regrouped: (1 - t) * FSRRA first
-    after,  shz_dce_opaquef:        _95 = _94 * one_minus_79;   __asm__("" : "=f" value_96 : "0" _95);   r_98 = value_96 * x_85;
+    after,  ksma_opaquef:        _95 = _94 * one_minus_79;   __asm__("" : "=f" value_96 : "0" _95);   r_98 = value_96 * x_85;
     after,  __builtin_assoc_barrier: _95 = _94 * one_minus_79;   _96 = ((_95));            r_98 = _96 * x_85;
 
 Without a barrier the multiply by FSRRA's result is issued first and waits for FSRRA with the polynomial queued behind it. `reassoc` orders the factors by its own rank of each value, so the result depends on the surroundings: inside this loop it moved FSRRA's result FIRST; in a standalone function with x in a register it leaves `inv * (a * p)` alone and turns `(inv * a) * p` into `(a * p) * inv`, FSRRA's result LAST. `-fno-associative-math` stops it in both. One consequence: without a barrier the last bit of asinf / acosf can differ from one call site to another. The 5.8e-6 bound does not care.
@@ -463,12 +463,12 @@ After the product comes the range test, and r is only needed when t < 1. `sink1`
 
     no barrier:                 11 statements sunk   (both multiplies and the whole polynomial)
     __builtin_assoc_barrier:    12 statements sunk   (the same, and the barrier expression itself)
-    shz_dce_opaquef:            1 statement sunk    (the last multiply only)
+    ksma_opaquef:            1 statement sunk    (the last multiply only)
 
 An asm statement is not an assignment and `sink1` does not move it, so the barrier, and with it the product and the polynomial that feed it, stay in front of the test. This is what 15.2 does, not a promise: the manual says "the compiler can move even volatile asm instructions relative to other code, including across jump instructions". Two results, by the model (cycles E an element, loop over an array):
 
                                   acosf in range   acosf past 1   asinf in range   asinf past 1
-    shz_dce_opaquef                  28.45           29.00          28.52           30.00
+    ksma_opaquef                  28.45           29.00          28.52           30.00
     no barrier                        31.45           21.00          34.52           21.00
     __builtin_assoc_barrier           32.45           21.00          33.52           21.00
 
@@ -476,26 +476,26 @@ Past 1 the barrier makes the clamp path pay for the polynomial: your "x in +-pi"
 
 #### B.2.4 Smaller things that also stop at it
 
-    return shz_dce_opaquef(2.0f) * 3.0f;       both constants loaded, fmul at run time (not folded to 6.0f)
+    return ksma_opaquef(2.0f) * 3.0f;       both constants loaded, fmul at run time (not folded to 6.0f)
     return c + a * b;                           fmov fr5,fr0 / fmac fr0,fr4,fr7
-    return c + shz_dce_opaquef(a * b);         fmov fr5,fr0 / fmul fr4,fr0 / fadd fr7,fr0      (no contraction through it)
+    return c + ksma_opaquef(a * b);         fmov fr5,fr0 / fmul fr4,fr0 / fadd fr7,fr0      (no contraction through it)
 
 ### B.3 What it costs
 
 No instruction of its own. But:
 
-- a constant passed through it has to exist: `fldi0`, and the zero path becomes a block of its own (`shz_dce_sqrtf` ends in `.L19: fmov fr2,fr0 / rts / nop` where the plain form shares one `rts`). Four roots in a row carry four such blocks, which is at least consistent with your "sqrtf x4" row: 59 / 138 without the barrier, 66 / 156 with it.
+- a constant passed through it has to exist: `fldi0`, and the zero path becomes a block of its own (`ksma_sqrtf` ends in `.L19: fmov fr2,fr0 / rts / nop` where the plain form shares one `rts`). Four roots in a row carry four such blocks, which is at least consistent with your "sqrtf x4" row: 59 / 138 without the barrier, 66 / 156 with it.
 - it can take an instruction out of a delay slot:
 
       return a * b;                       fmov fr5,fr0 / rts / fmul fr4,fr0          3 instructions
-      return shz_dce_opaquef(a * b);     fmov fr5,fr0 / fmul fr4,fr0 / rts / nop    4
+      return ksma_opaquef(a * b);     fmov fr5,fr0 / fmul fr4,fr0 / rts / nop    4
 
 - B.2.3: whatever feeds it is computed before a following branch, wanted or not.
 
 ### B.4 What it does not do
 
-- It is not `volatile`. The manual: "GCC's optimizers sometimes discard asm statements if they determine there is no need for the output variables." If its result is unused it disappears together with the computation of its operand (`(void)shz_dce_opaquef(a * a);` compiles to `rts / nop`), and an operand that does not change in a loop is still computed once, before the loop. Two barriers on the same value were not merged, which costs nothing either way.
-- It protects nothing inside its parentheses: `shz_dce_opaquef(a * b * c)` may still be regrouped inside.
+- It is not `volatile`. The manual: "GCC's optimizers sometimes discard asm statements if they determine there is no need for the output variables." If its result is unused it disappears together with the computation of its operand (`(void)ksma_opaquef(a * a);` compiles to `rts / nop`), and an operand that does not change in a loop is still computed once, before the loop. Two barriers on the same value were not merged, which costs nothing either way.
+- It protects nothing inside its parentheses: `ksma_opaquef(a * b * c)` may still be regrouped inside.
 - It does not order instructions inside a block: the scheduler still places FSRRA where it likes. Only a real asm block fixes an order.
 - It exists on the SH-4 only (`f` is SH's letter); on any other target the function returns its argument and nothing is hidden.
 
@@ -509,8 +509,8 @@ For the zero path the others, same test (instruction lines of the small function
 
 The barrier tells the compiler nothing about zeros; it only withholds something. The flag is what speaks: `-fno-signed-zeros` (part of `-ffast-math`) says the sign of a zero does not matter, and that is what makes x an acceptable stand-in for the constant 0.0 on the path where x == 0. On the SH-4 a zero is a zero, not a denormal. What is special is FPSCR.DN = 1, as KallistiOS runs: every FPU instruction, compares included, reads a denormal operand as zero (in the SH-4 manual's own pseudo-code, `data_type_of()` returns a zero for a denormal when DN = 1, and FCMP compares on that). Hence `x == 0.0f` is true for a denormal x, and a routine that then returns x returns bits that are not zero but that the FPU reads as zero. Harmless in arithmetic. Visible if the result is stored and compared as bytes, hashed, or sent to something that runs with DN = 0.
 
-### B.7 Where SH4ZAM-DCE uses it now
+### B.7 Where KOSMOS Maths uses it now
 
-- `shz_dce_sqrt.h`, the zero constants of the guarded roots and lengths, a switch a group (`SHZ_DCE_OPAQUE_SQRT`, `_INV_SQRT`, `_MAGNITUDE`, `_DISTANCE`, `_NORMALIZE2 / 3 / 4`): on for `inv_sqrtf` and the vec2 normalisation, where the console preferred it, off elsewhere. Both states are tested against SH4ZAM 0.10's routines bit for bit.
-- `shz_dce_trig.h`, around `(1 - t) * P(t)`: `SHZ_DCE_OPAQUE_ASIN_ACOS`, off. The upstream version has none.
-- `shz_dce_project.h`, plain C form: not load-bearing. The fused step next to it is itself an asm statement; with and without the barrier the compiler emits the same arithmetic (176 instructions either way).
+- `ksma_sqrt.h`, the zero constants of the guarded roots and lengths, a switch a group (`KSMA_OPAQUE_SQRT`, `_INV_SQRT`, `_MAGNITUDE`, `_DISTANCE`, `_NORMALIZE2 / 3 / 4`): on for `inv_sqrtf` and the vec2 normalisation, where the console preferred it, off elsewhere. Both states are tested against SH4ZAM 0.10's routines bit for bit.
+- `ksma_trig.h`, around `(1 - t) * P(t)`: `KSMA_OPAQUE_ASIN_ACOS`, off. The upstream version has none.
+- `ksma_project.h`, plain C form: not load-bearing. The fused step next to it is itself an asm statement; with and without the barrier the compiler emits the same arithmetic (176 instructions either way).

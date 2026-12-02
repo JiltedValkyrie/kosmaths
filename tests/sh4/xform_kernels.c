@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xform.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_xform.h, the SH-4 side
 
    xform_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -9,16 +9,16 @@
    interpreter (tests/sh4run). The routine and its plain C form run on the same input: same FTRV, same compares, so the same bytes.
 */
 
-#include <sh4zam_dce/shz_dce_xform.h>
+#include <kosmaths/ksma_xform.h>
 
 #include "xform_jobs.h"
 
 #define P(type, addr) ((type)(uintptr_t)(addr))
 
 void t_xform(job_xform_t *j) {
-    const shz_dce_clip_t *clip = P(const shz_dce_clip_t *, j->clip);
+    const ksma_clip_t *clip = P(const ksma_clip_t *, j->clip);
 
     shz_xmtrx_load_4x4(P(const shz_mat4x4_t *, j->matrix));
-    j->ret_asm = shz_dce_xform_vertex32(P(float *, j->out_asm), P(uint8_t *, j->codes_asm), P(const float *, j->in), j->count, (int)j->mode, clip);
-    j->ret_c = shz_dce_xform_vertex32_c(P(float *, j->out_c), P(uint8_t *, j->codes_c), P(const float *, j->in), j->count, (int)j->mode, clip);
+    j->ret_asm = ksma_xform_vertex32(P(float *, j->out_asm), P(uint8_t *, j->codes_asm), P(const float *, j->in), j->count, (int)j->mode, clip);
+    j->ret_c = ksma_xform_vertex32_c(P(float *, j->out_c), P(uint8_t *, j->codes_c), P(const float *, j->in), j->count, (int)j->mode, clip);
 }

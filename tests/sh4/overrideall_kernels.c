@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_override.h, the SH-4 compile check with every switch on
+/* KOSMOS Maths tests: ksma_override.h, the SH-4 compile check with every switch on
 
    overrideall_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -6,16 +6,16 @@
    Needs: SH4ZAM
 
    Built by sh-elf-gcc in the four flag sets (the compile step): code written with SH4ZAM's names, as a caller has it, after the
-   override include with SHZ_DCE_OVERRIDE_ALL 1. What the reworks compute is tests/sh4/sqrt_check.c's, trig_check.c's,
+   override include with KSMA_OVERRIDE_ALL 1. What the reworks compute is tests/sh4/sqrt_check.c's, trig_check.c's,
    atan2_check.c's and vector_check.c's.
 */
 
-#define SHZ_DCE_OVERRIDE_ALL 1
-#include <sh4zam_dce/shz_dce_override.h>
+#define KSMA_OVERRIDE_ALL 1
+#include <kosmaths/ksma_override.h>
 
 #if !defined(shz_asinf) || !defined(shz_sqrtf) || !defined(shz_inv_sqrtf) || !defined(shz_vec2_magnitude) || !defined(shz_vec4_distance) || \
     !defined(shz_vec3_normalize_safe) || !defined(shz_vec4_normalize) || !defined(shz_atan2f)
-#error "SHZ_DCE_OVERRIDE_ALL 1 must turn every group on"
+#error "KSMA_OVERRIDE_ALL 1 must turn every group on"
 #endif
 
 float t_overrideall(const shz_vec4_t *u, const shz_vec4_t *v, shz_vec4_t *out) {

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records tri_row_check.c hands to tri_row_kernels.c
+/* KOSMOS Maths tests: the records tri_row_check.c hands to tri_row_kernels.c
 
    tri_row_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

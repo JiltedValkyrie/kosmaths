@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE test tool: cycle ESTIMATES of batch routines
+/* KOSMOS Maths test tool: cycle ESTIMATES of batch routines
 
    sh4bench.c
    Copyright (c) 2026 Jilted Valkyrie

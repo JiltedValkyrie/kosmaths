@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_planes.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_planes.h, the loops its cycle ESTIMATES are made from
 
    planes_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -11,7 +11,7 @@
    before / after. The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <sh4zam_dce/shz_dce_planes.h>
+#include <kosmaths/ksma_planes.h>
 
 #define R SHZ_RESTRICT
 
@@ -19,12 +19,12 @@
 
 void bench_planes4_outcode(uint8_t *R out, const float *R points, const void *unused, size_t n) {
     (void)unused;
-    shz_dce_planes4_outcode_batch(out, points, 12, n);
+    ksma_planes4_outcode_batch(out, points, 12, n);
 }
 
 void bench_planes4_outcode_c(uint8_t *R out, const float *R points, const void *unused, size_t n) {
     (void)unused;
-    shz_dce_planes4_outcode_batch_c(out, points, 12, n);
+    ksma_planes4_outcode_batch_c(out, points, 12, n);
 }
 
 /* the scalar form: four arbitrary planes, four multiply-add chains a point */
@@ -57,12 +57,12 @@ void bench_planes4_view_sides_scalar(uint8_t *R out, const float *R points, cons
 
 /* ---- spheres against six planes (16 B a sphere: x y z radius); in1 is the six planes ---- */
 
-void bench_planes6_cull(uint8_t *R out, const float *R spheres, const shz_dce_planes6_t *R planes, size_t n) {
-    shz_dce_planes6_cull_batch(out, planes, spheres, 16, n);
+void bench_planes6_cull(uint8_t *R out, const float *R spheres, const ksma_planes6_t *R planes, size_t n) {
+    ksma_planes6_cull_batch(out, planes, spheres, 16, n);
 }
 
-void bench_planes6_cull_c(uint8_t *R out, const float *R spheres, const shz_dce_planes6_t *R planes, size_t n) {
-    shz_dce_planes6_cull_batch_c(out, planes, spheres, 16, n);
+void bench_planes6_cull_c(uint8_t *R out, const float *R spheres, const ksma_planes6_t *R planes, size_t n) {
+    ksma_planes6_cull_batch_c(out, planes, spheres, 16, n);
 }
 
 void bench_planes6_scalar(uint8_t *R out, const float *R spheres, const float *R pl, size_t n) {

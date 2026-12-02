@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the record sqsend_check.c hands to sqsend_kernels.c
+/* KOSMOS Maths tests: the record sqsend_check.c hands to sqsend_kernels.c
 
    sqsend_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

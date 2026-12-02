@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_gather.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_gather.h, the SH-4 side
 
    gather_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,7 +10,7 @@
    instantiates every public routine, and the no-prefetch core the bench compares against.
 */
 
-#include <sh4zam_dce/shz_dce_gather.h>
+#include <kosmaths/ksma_gather.h>
 
 #include "gather_jobs.h"
 
@@ -23,17 +23,17 @@ void t_unpack3(job_unpack3_t *j) {
     const float *az = P(const float *, j->az);
     const uint32_t *idx = P(const uint32_t *, j->idx);
 
-    shz_dce_unpack3_gather(P(float (*)[3], j->out_pf), bits, j->bx, j->by, j->bz, ax, ay, az, idx, j->count);
-    shz_dce_gather_unpack3_core(P(float (*)[3], j->out_nopf), bits, j->bx, j->by, j->bz, ax, ay, az, idx, j->count, 0);
+    ksma_unpack3_gather(P(float (*)[3], j->out_pf), bits, j->bx, j->by, j->bz, ax, ay, az, idx, j->count);
+    ksma_gather_unpack3_core(P(float (*)[3], j->out_nopf), bits, j->bx, j->by, j->bz, ax, ay, az, idx, j->count, 0);
 }
 
 void t_copy3(job_copy3_t *j) {
-    shz_dce_copy3_gather(P(float (*)[3], j->out), P(const float *, j->table), P(const uint32_t *, j->idx), j->count);
+    ksma_copy3_gather(P(float (*)[3], j->out), P(const float *, j->table), P(const uint32_t *, j->idx), j->count);
 }
 
 void t_prefetch(job_prefetch_t *j) {
-    shz_dce_prefetch_gather(P(const uint32_t *, j->bits), j->width, P(const uint32_t *, j->idx), j->count);
-    shz_dce_prefetch_copy3_gather(P(const float *, j->table), P(const uint32_t *, j->idx), j->count);
+    ksma_prefetch_gather(P(const uint32_t *, j->bits), j->width, P(const uint32_t *, j->idx), j->count);
+    ksma_prefetch_copy3_gather(P(const float *, j->table), P(const uint32_t *, j->idx), j->count);
 }
 
 /* the negative control of the top-of-RAM runs: one load at the address the host gives. The last word of the simulated RAM must read;

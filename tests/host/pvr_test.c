@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_pvr.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_pvr.h on the host (SH4ZAM's software back end)
 
    pvr_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -12,9 +12,9 @@
    - the dispatch and the C form give the same bytes
 */
 
-#include <sh4zam_dce/shz_dce_pvr.h>
+#include <kosmaths/ksma_pvr.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 #define N 67
@@ -39,8 +39,8 @@ int main(void) {
         for (k = 0; k < count * 8; k++) in[k] = (k % 8 >= 1 && k % 8 <= 3) ? t_frand(-2, 2) : t_float(t_rand());
         shz_xmtrx_load_4x4(&m);
         memset(out, 0x5a, sizeof out); memset(out2, 0x5a, sizeof out2);
-        shz_dce_pvr_project(o, in, count);
-        shz_dce_pvr_project_c(o2, in, count);
+        ksma_pvr_project(o, in, count);
+        ksma_pvr_project_c(o2, in, count);
         T_CHECK(!memcmp(out, out2, sizeof out), "count %u: the dispatch and the C form differ", (unsigned)count);
         for (k = 0; k < count; k++) {
             const float *s = in + 8 * k, *p = o + 8 * k;

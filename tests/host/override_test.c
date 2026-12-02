@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_override.h on the host, the defaults and one switch set by name
+/* KOSMOS Maths tests: ksma_override.h on the host, the defaults and one switch set by name
 
    override_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -7,17 +7,17 @@
 
    What is checked:
    - a plain include renames shz_asinf, shz_acosf and shz_atan2f and nothing else (the defaults); one switch set by name
-     (here SHZ_DCE_USE_INV_SQRT) renames its own group and no other
+     (here KSMA_USE_INV_SQRT) renames its own group and no other
    - the renamed calls, written with SH4ZAM's names and argument types, compile and give the rework's value
    - every renamed name is a wrapper over SH4ZAM's routine (master ff39547), so a renamed call gives SH4ZAM's own bits
-   Every switch on at once, and one taken back by name, is overrideall_test.c; the old switch SHZ_DCE_OVERRIDE_APPROX is
+   Every switch on at once, and one taken back by name, is overrideall_test.c; the old switch KSMA_OVERRIDE_APPROX is
    tests/sh4/override_kernels.c.
 */
 
-#define SHZ_DCE_USE_INV_SQRT 1
-#include <sh4zam_dce/shz_dce_override.h>
+#define KSMA_USE_INV_SQRT 1
+#include <kosmaths/ksma_override.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define NAME_(x) #x
 #define NAME(x) NAME_(x)
@@ -29,11 +29,11 @@ int main(void) {
     int k;
 
     /* on by default */
-    IS(shz_asinf, "shz_dce_asinf");
-    IS(shz_acosf, "shz_dce_acosf");
-    IS(shz_atan2f, "shz_dce_atan2f");
+    IS(shz_asinf, "ksma_asinf");
+    IS(shz_acosf, "ksma_acosf");
+    IS(shz_atan2f, "ksma_atan2f");
     /* set by name in this file */
-    IS(shz_inv_sqrtf, "shz_dce_inv_sqrtf");
+    IS(shz_inv_sqrtf, "ksma_inv_sqrtf");
     /* off by default: SH4ZAM's own routines */
     IS(shz_sqrtf, "shz_sqrtf");
     IS(shz_hypotf, "shz_hypotf");
@@ -55,14 +55,14 @@ int main(void) {
     IS(shz_invf, "shz_invf");
     IS(shz_inv_sqrtf_fsrra, "shz_inv_sqrtf_fsrra");
 
-    T_CHECK(SHZ_DCE_USE_ASIN_ACOS == 1 && SHZ_DCE_USE_INV_SQRT == 1 && SHZ_DCE_USE_SQRT == 0 && SHZ_DCE_USE_MAGNITUDE == 0 && SHZ_DCE_USE_DISTANCE == 0 &&
-            SHZ_DCE_USE_NORMALIZE == 0 && SHZ_DCE_USE_FIPR == 0 && SHZ_DCE_USE_ATAN2 == 1 && SHZ_DCE_OVERRIDE_ALL == 0, "the override switches' defaults");
+    T_CHECK(KSMA_USE_ASIN_ACOS == 1 && KSMA_USE_INV_SQRT == 1 && KSMA_USE_SQRT == 0 && KSMA_USE_MAGNITUDE == 0 && KSMA_USE_DISTANCE == 0 &&
+            KSMA_USE_NORMALIZE == 0 && KSMA_USE_FIPR == 0 && KSMA_USE_ATAN2 == 1 && KSMA_OVERRIDE_ALL == 0, "the override switches' defaults");
 
     for (k = 0; k < 20000; k++) {   /* calls as a caller writes them */
         vf[0] = t_frand(0.0f, 9.0f); vf[1] = t_frand(-1.0f, 1.0f);
         {
             const float x = vf[0], c = vf[1];
-            T_CHECK(shz_inv_sqrtf(x) == shz_dce_inv_sqrtf(x), "inv_sqrtf is the rework");
+            T_CHECK(shz_inv_sqrtf(x) == ksma_inv_sqrtf(x), "inv_sqrtf is the rework");
             T_CHECK(fabs(shz_asinf(c) - asin((double)c)) <= 8e-6 && fabs(shz_acosf(c) - acos((double)c)) <= 8e-6, "asinf / acosf are the reworks (their bound holds)");
             T_CHECK(fabs(shz_sqrtf(x) - sqrt((double)x)) <= 2e-6 * sqrt((double)x) + 1e-30, "sqrtf is still a square root");
             T_CHECK(fabs(shz_atan2f(c, x + 0.5f) - atan2((double)c, (double)(x + 0.5f))) <= 1.4e-5, "atan2f is the rework (its bound holds)");

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xmtrx.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_xmtrx.h, the SH-4 side
 
    xmtrx_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,7 +10,7 @@
    same products, so the same bytes.
 */
 
-#include <sh4zam_dce/shz_dce_xmtrx.h>
+#include <kosmaths/ksma_xmtrx.h>
 
 #include "xmtrx_jobs.h"
 
@@ -23,20 +23,20 @@ void t_xmtrx(job_xmtrx_t *j) {
     shz_xmtrx_load_4x4(P(const shz_mat4x4_t *, j->matrix));
     switch (j->kind) {
     case XMTRX_VEC4:
-        shz_dce_xmtrx_transform_vec4_batch(oa, j->out_stride, ia, j->in_stride, j->count);
-        shz_dce_xmtrx_transform_vec4_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
+        ksma_xmtrx_transform_vec4_batch(oa, j->out_stride, ia, j->in_stride, j->count);
+        ksma_xmtrx_transform_vec4_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
         break;
     case XMTRX_POINT3:
-        shz_dce_xmtrx_transform_point3_batch(oa, j->out_stride, ia, j->in_stride, j->count);
-        shz_dce_xmtrx_transform_point3_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
+        ksma_xmtrx_transform_point3_batch(oa, j->out_stride, ia, j->in_stride, j->count);
+        ksma_xmtrx_transform_point3_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
         break;
     case XMTRX_VEC3:
-        shz_dce_xmtrx_transform_vec3_batch(oa, j->out_stride, ia, j->in_stride, j->count);
-        shz_dce_xmtrx_transform_vec3_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
+        ksma_xmtrx_transform_vec3_batch(oa, j->out_stride, ia, j->in_stride, j->count);
+        ksma_xmtrx_transform_vec3_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
         break;
     default:
-        shz_dce_xmtrx_project_point3_batch(oa, j->out_stride, ia, j->in_stride, j->count);
-        shz_dce_xmtrx_project_point3_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
+        ksma_xmtrx_project_point3_batch(oa, j->out_stride, ia, j->in_stride, j->count);
+        ksma_xmtrx_project_point3_batch_c(oc, j->out_stride, ic, j->in_stride, j->count);
         break;
     }
 }

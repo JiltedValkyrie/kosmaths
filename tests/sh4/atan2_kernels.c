@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_atan2.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_atan2.h, the SH-4 side
 
    atan2_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -6,12 +6,12 @@
    Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single; -O2 and -O3; the strict flags and the -ffast-math flags) and run by atan2_check.c through
-   the interpreter (tests/sh4run). The job runs shz_dce_atan2f and SH4ZAM's shz_atan2f on the same input into separate outputs,
+   the interpreter (tests/sh4run). The job runs ksma_atan2f and SH4ZAM's shz_atan2f on the same input into separate outputs,
    each in its own function that is never inlined, as two callers would have them. This file is also the compile check of the
    header: it calls every public routine.
 */
 
-#include <sh4zam_dce/shz_dce_atan2.h>
+#include <kosmaths/ksma_atan2.h>
 
 #include "atan2_jobs.h"
 
@@ -19,7 +19,7 @@
 #define NOINLINE __attribute__((noinline))
 
 static NOINLINE void run_dce(float *SHZ_RESTRICT o, const float *SHZ_RESTRICT y, const float *SHZ_RESTRICT x, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++) o[i] = shz_dce_atan2f(y[i], x[i]);
+    for (uint32_t i = 0; i < n; i++) o[i] = ksma_atan2f(y[i], x[i]);
 }
 
 static NOINLINE void run_shz(float *SHZ_RESTRICT o, const float *SHZ_RESTRICT y, const float *SHZ_RESTRICT x, uint32_t n) {

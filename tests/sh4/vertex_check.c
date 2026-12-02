@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_vertex.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_vertex.h as the SH-4 runs it
 
    vertex_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -23,15 +23,15 @@
    against the software one (vertex_test.c checks that one against an exact integer reference).
 */
 
-#include <sh4zam_dce/shz_dce_vertex.h>
+#include <kosmaths/ksma_vertex.h>
 
 #include "vertex_jobs.h"
 #include "sh4_check.h"
 
 #define MAXREC 70u
 
-static shz_dce_vertex32_t expect[MAXREC];
-static shz_dce_vertex32_t expect_big[65536];
+static ksma_vertex32_t expect[MAXREC];
+static ksma_vertex32_t expect_big[65536];
 
 static uint32_t rnd(void) { return t_rand() >> 8; }
 static uint32_t rnd_below(uint32_t n) { return rnd() % n; }
@@ -45,7 +45,7 @@ static float rnd_scale(int max_exp, int min_exp) {
 }
 
 /* a grid: origin within +-2^22, shift 0..7 (the sum stays in 32 bits), scales with and without a power of two */
-static void rnd_grid(shz_dce_vertex20_grid_t *g) {
+static void rnd_grid(ksma_vertex20_grid_t *g) {
     g->origin[0] = (int32_t)rnd_below(8388609u) - 4194304;
     g->origin[1] = (int32_t)rnd_below(8388609u) - 4194304;
     g->origin[2] = (int32_t)rnd_below(8388609u) - 4194304;
@@ -71,7 +71,7 @@ static uint32_t out_block(uint32_t bytes, uint32_t cls, uint32_t *block, uint32_
     return a;
 }
 
-static void check_batch(uint32_t count, const shz_dce_vertex20_grid_t *g, const uint8_t *recs, uint32_t cls, const char *tag) {
+static void check_batch(uint32_t count, const ksma_vertex20_grid_t *g, const uint8_t *recs, uint32_t cls, const char *tag) {
     const uint32_t ob = 32u * count, in_bytes = 20u * count + 64u;   /* the tail past the records: garbage the routine must not read */
     uint32_t aj, ain, agrid, ao_disp, ao_c, ao_sh4, blk_disp, blk_c, blk_sh4, off_disp, off_c, off_sh4, k, run;
     job_vertex_t *j;
@@ -81,7 +81,7 @@ static void check_batch(uint32_t count, const shz_dce_vertex20_grid_t *g, const 
 
     aj = ram(sizeof(job_vertex_t), 4, 0);
     ain = ram(in_bytes, 8, 4);                     /* on a multiple of 4, not of 8: the weakest the records allow */
-    agrid = ram(sizeof(shz_dce_vertex20_grid_t), 8, 4);
+    agrid = ram(sizeof(ksma_vertex20_grid_t), 8, 4);
     ao_disp = out_block(ob, cls, &blk_disp, &off_disp);
     ao_c = out_block(ob, cls, &blk_c, &off_c);
     ao_sh4 = out_block(ob, cls, &blk_sh4, &off_sh4);
@@ -90,7 +90,7 @@ static void check_batch(uint32_t count, const shz_dce_vertex20_grid_t *g, const 
     memcpy(hin, recs, 20u * count);
     memcpy(host(agrid, sizeof *g), g, sizeof *g);
     /* the host's expected bytes, from the same header */
-    shz_dce_vertex20_unpack(expect, (const shz_dce_vertex20_t *)(const void *)hin, count, g);
+    ksma_vertex20_unpack(expect, (const ksma_vertex20_t *)(const void *)hin, count, g);
 
     for (run = 0; run < 2; run++) {
         hd = (uint8_t *)host(blk_disp, ob + 64u + off_disp);
@@ -126,7 +126,7 @@ static void test_batches(void) {
     for (trial = 0; trial < 500; trial++) {
         const uint32_t count = trial % 5 == 0 ? 33u + rnd_below(34u) : rnd_below(41u);
         const uint32_t cls = (uint32_t)(trial % 3);
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint8_t recs[MAXREC * 20u];
         uint32_t k;
         rnd_grid(&g);
@@ -136,7 +136,7 @@ static void test_batches(void) {
     /* one batch of the grid's shifts 0..15 with origins that keep the sums in 32 bits */
     {
         uint8_t recs[MAXREC * 20u];
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint32_t k, s;
         for (s = 0; s < 16u; s++) {
             rnd_grid(&g);
@@ -161,7 +161,7 @@ static int guards_hold(const uint8_t *block, uint32_t off, uint32_t ob) {
 static void test_counts(void) {
     uint32_t count, k;
     for (count = 0; count < MAXREC; count++) {
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint8_t recs[MAXREC * 20u];
         rnd_grid(&g);
         for (k = 0; k < count * 20u; k++) recs[k] = (uint8_t)rnd();
@@ -173,7 +173,7 @@ static void test_counts(void) {
 static void test_wrap(void) {
     uint32_t s, k;
     for (s = 0; s < 16u; s++) {
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint8_t recs[40u * 20u];
         rnd_grid(&g);
         g.shift = s;
@@ -187,7 +187,7 @@ static void test_wrap(void) {
 
 /* zero origins and zero fields, the scales' signs varied: x, y, z and nu are +0 or -0 by the sign of their scale, bit for bit */
 static void test_zeros(void) {
-    static const shz_dce_vertex20_grid_t zs[3] = {
+    static const ksma_vertex20_grid_t zs[3] = {
         { { 0, 0, 0 }, 0u, -1.0f, -2.0f, 0.0f, 0.5f, -0.0f, -1.0f },
         { { 0, 0, 0 }, 3u, 1.0f, -1.0f, -0.0f, -0.0f, 0.0f, 1.0f },
         { { 0, 0, 0 }, 15u, -0.0f, -2.0f, -2.0f, -1.0f, -0.0f, -0.0f }
@@ -210,9 +210,9 @@ static void test_fma_paths(void) {
         if (i & 1) c = -(float)((double)a * (double)b);   /* a cancellation: the exact sum is a few units in the last place */
         if (i & 2) c = nextafterf(c, (i & 4) ? 1e30f : -1e30f);
         if (a == 0.0f || b == 0.0f || c == 0.0f || fabsf(a * b) < 1e-30f || fabsf(a * b) > 1e30f) continue;
-        T_CHECK(t_bits(shz_dce_vertex_fmaf(a, b, c)) == t_bits(shz_dce_vertex_fmaf_sw(a, b, c)),
+        T_CHECK(t_bits(ksma_vertex_fmaf(a, b, c)) == t_bits(ksma_vertex_fmaf_sw(a, b, c)),
                 "fma %a * %a + %a: instruction %a, software %a", (double)a, (double)b, (double)c,
-                (double)shz_dce_vertex_fmaf(a, b, c), (double)shz_dce_vertex_fmaf_sw(a, b, c));
+                (double)ksma_vertex_fmaf(a, b, c), (double)ksma_vertex_fmaf_sw(a, b, c));
     }
 }
 
@@ -222,7 +222,7 @@ static void test_sweeps(void) {
     static const uint32_t big = 65536u;
     uint32_t field, v, k;
     for (field = 0; field < 7u; field++) {
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         const uint32_t in_bytes = big * 20u + 64u, ob = big * 32u;
         const uint32_t ain = ram(in_bytes, 8, 4), agrid = ram(sizeof g, 8, 4);
         uint32_t ao_d, ao_c, ao_s, blk_d, blk_c, blk_s, off_d, off_c, off_s, aj;
@@ -240,7 +240,7 @@ static void test_sweeps(void) {
         }
         memset(hin + 20u * big, 0x5a, in_bytes - 20u * big);   /* the tail, past the records */
         memcpy(host(agrid, sizeof g), &g, sizeof g);
-        shz_dce_vertex20_unpack(expect_big, (const shz_dce_vertex20_t *)(const void *)hin, big, &g);
+        ksma_vertex20_unpack(expect_big, (const ksma_vertex20_t *)(const void *)hin, big, &g);
         /* the three outputs, each its own block, on three different alignment classes (k, k+1, k+2 mod 3) */
         ao_d = out_block(ob, field % 3u, &blk_d, &off_d);
         ao_c = out_block(ob, (field + 1u) % 3u, &blk_c, &off_c);

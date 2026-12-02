@@ -1,8 +1,8 @@
-"""SH4ZAM-DCE: build and run every check of the library.
+"""KOSMOS Maths: build and run every check of the library.
 
   python run_checks.py [--repo <repository root>] [--build <build folder>] [--only topic[,topic]] [--hw-model auto|off|<folder>] [step ...]
 
-A topic is one header, include/sh4zam_dce/shz_dce_<topic>.h, with its files under tests/:
+A topic is one header, include/kosmaths/ksma_<topic>.h, with its files under tests/:
   host/<topic>_test.c     host test on SH4ZAM's software back end; prints "<topic>_test OK"
   sh4/<topic>_kernels.c   every routine of the header called from SH-4 code (built by sh-elf-gcc)
   sh4/<topic>_check.c     host program: runs that SH-4 code in the interpreter and checks it; prints "<topic>_check OK"
@@ -24,7 +24,7 @@ hidden (no console window), below normal priority, one at a time; its output goe
 models of FIPR / FTRV / FSRRA / FSCA, a third party's, MIT). With it the interpreter gives the console's own bits for those four
 instructions; without it, plain sums.
 
---repo defaults to the repository this folder sits in (third_party/sh4zam-dce/tests), --build to <repo>/build/sh4zam-dce.
+--repo defaults to the repository this folder sits in (third_party/sh4zam-dce/tests), --build to <repo>/build/kosmaths.
 """
 import argparse
 import os
@@ -251,14 +251,14 @@ def step_host(env):
 
 
 def step_compile(env):
-    headers = [h for h in sorted((LIB / "include" / "sh4zam_dce").glob("*.h"))
-               if not env.only or h.stem.replace("shz_dce_", "") in env.only or h.stem in ("shz_dce", "shz_dce_cdefs")]
+    headers = [h for h in sorted((LIB / "include" / "kosmaths").glob("*.h"))
+               if not env.only or h.stem.replace("ksma_", "") in env.only or h.stem in ("ksma", "ksma_cdefs")]
     sources = [HERE / "sh4" / f"{t}_kernels.c" for t in env.topics("sh4/{}_kernels.c")] + [HERE / "sh4" / f"{t}_bench.c" for t in env.topics("sh4/{}_bench.c")]
     n = total = 0
     for tag, opt, flags in SH4_SETS:
         for h in headers:   # a header must stand on its own
             stub = env.build / f"only_{h.stem}.c"
-            stub.write_text(f"#include <sh4zam_dce/{h.name}>\nint only_{h.stem};\n", encoding="utf-8")
+            stub.write_text(f"#include <kosmaths/{h.name}>\nint only_{h.stem};\n", encoding="utf-8")
             ok, _ = env.must(f"only_{h.stem}_{tag}", env.sh4_cc(opt, flags) + ["-c", str(stub), "-o", str(env.build / f"only_{h.stem}_{tag}.o")])
             n, total = n + ok, total + 1
         for src in sources:
@@ -294,7 +294,7 @@ def step_cycles(env):
         src = HERE / "sh4" / f"{topic}_bench.c"
         # `void bench_x(` at the start of a line, or a one-line loop macro `F1(bench_x, ...)`
         names = ["_" + n for n in re.findall(r"^(?:void |[A-Z][A-Z0-9]*\()(bench_\w+)[(,]", src.read_text(encoding="utf-8"), re.M)]
-        report = [f"SH4ZAM-DCE cycle ESTIMATES, {topic}: the interpreter's SH7750 pipeline model on the compiled SH-4 code, cache hits assumed.",
+        report = [f"KOSMOS Maths cycle ESTIMATES, {topic}: the interpreter's SH7750 pipeline model on the compiled SH-4 code, cache hits assumed.",
                   "Not a console measurement. An element is one item of the batch (a point, a sphere, a vertex, a quaternion).", ""]
         for opt in ("-O2", "-O3"):
             tag = f"{topic}_bench_{opt[1:]}"
@@ -326,7 +326,7 @@ def main():
             print("--repo is needed: this folder is not inside a repository that has third_party/sh4zam")
             return 2
     if not args.build:
-        args.build = str(Path(args.repo) / "build" / "sh4zam-dce")
+        args.build = str(Path(args.repo) / "build" / "kosmaths")
     env = Env(args)
     if not env.cc:
         print("no host compiler (CC, the repository's cc-venv or gcc on PATH)")

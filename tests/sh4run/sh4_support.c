@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE test tool: what a bare SH-4 test program needs from a C library and does not get from one
+/* KOSMOS Maths test tool: what a bare SH-4 test program needs from a C library and does not get from one
 
    sh4_support.c
    Copyright (c) 2026 Jilted Valkyrie

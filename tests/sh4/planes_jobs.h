@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records planes_check.c hands to planes_kernels.c
+/* KOSMOS Maths tests: the records planes_check.c hands to planes_kernels.c
 
    planes_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_gather.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_gather.h as the SH-4 runs it
 
    gather_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -20,7 +20,7 @@
    Data sits on the weakest alignment the routines allow: arrays on a multiple of 4 that is not a multiple of 8.
 */
 
-#include <sh4zam_dce/shz_dce_gather.h>
+#include <kosmaths/ksma_gather.h>
 
 #include "gather_jobs.h"
 #include "sh4_check.h"

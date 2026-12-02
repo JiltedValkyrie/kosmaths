@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_planes.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_planes.h as the SH-4 runs it
 
    planes_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -15,7 +15,7 @@
    Data is placed on the weakest alignment a routine's comment allows (points on a multiple of 4 that is not one of 8, and so on).
 */
 
-#include <sh4zam_dce/shz_dce_planes.h>
+#include <kosmaths/ksma_planes.h>
 
 #include "planes_jobs.h"
 #include "sh4_check.h"
@@ -50,11 +50,11 @@ static void test_planes4(void) {
         job_planes4_t *j = (job_planes4_t *)host(aj, sizeof *j);
         float *pts = (float *)host(apt, count * stride + 4), x[16], pl[4][4];
         uint8_t *c1 = (uint8_t *)host(ac1, count + 2), *c2 = (uint8_t *)host(ac2, count + 2), keep[64];
-        shz_dce_planes4_t four;
+        ksma_planes4_t four;
         uint32_t k, ret1;
         int i;
         for (i = 0; i < 4; i++) random_plane(pl[i], 4.0f);
-        shz_dce_planes4_set(&four, shz_vec4_init(pl[0][0], pl[0][1], pl[0][2], pl[0][3]), shz_vec4_init(pl[1][0], pl[1][1], pl[1][2], pl[1][3]),
+        ksma_planes4_set(&four, shz_vec4_init(pl[0][0], pl[0][1], pl[0][2], pl[0][3]), shz_vec4_init(pl[1][0], pl[1][1], pl[1][2], pl[1][3]),
                             shz_vec4_init(pl[2][0], pl[2][1], pl[2][2], pl[2][3]), shz_vec4_init(pl[3][0], pl[3][1], pl[3][2], pl[3][3]));
         memcpy(host(ap, 64), &four, 64);
         for (k = 0; k < count * stride / 4; k++) pts[k] = t_frand(-6, 6);
@@ -109,8 +109,8 @@ static void test_planes6(void) {
         int i;
         for (i = 0; i < 6; i++) { random_plane(pl[i], 4.0f); pv[i] = shz_vec4_init(pl[i][0], pl[i][1], pl[i][2], pl[i][3]); }
         {   /* the SH-4 layout: 16 floats column major, then the two cap planes */
-            shz_dce_planes4_t four;
-            shz_dce_planes4_set(&four, pv[0], pv[1], pv[2], pv[3]);
+            ksma_planes4_t four;
+            ksma_planes4_set(&four, pv[0], pv[1], pv[2], pv[3]);
             memcpy(sim, &four, 64); memcpy(sim + 64, pl[4], 16); memcpy(sim + 80, pl[5], 16);
         }
         for (k = 0; k < count * stride / 4; k++) sp[k] = t_frand(-8, 8);
@@ -140,9 +140,9 @@ static void test_planes6(void) {
                 else if (e <= (double)s[3]) cross_e |= 1u << i;
                 if (fabs(e + s[3]) <= bound || fabs(e - s[3]) <= bound) unsure |= 1u << i;
             }
-            T_CHECK(o1[k] == SHZ_DCE_SPHERE_OUT(single[k]), "planes6: batch mask %02x, single %02x", o1[k], (unsigned)SHZ_DCE_SPHERE_OUT(single[k]));
-            T_CHECK(!((SHZ_DCE_SPHERE_OUT(single[k]) ^ out_e) & ~unsure), "planes6: OUT %02x, exact %02x, outside the bound", (unsigned)SHZ_DCE_SPHERE_OUT(single[k]), out_e);
-            T_CHECK(!((SHZ_DCE_SPHERE_CROSS(single[k]) ^ cross_e) & ~unsure), "planes6: CROSS %02x, exact %02x, outside the bound", (unsigned)SHZ_DCE_SPHERE_CROSS(single[k]), cross_e);
+            T_CHECK(o1[k] == KSMA_SPHERE_OUT(single[k]), "planes6: batch mask %02x, single %02x", o1[k], (unsigned)KSMA_SPHERE_OUT(single[k]));
+            T_CHECK(!((KSMA_SPHERE_OUT(single[k]) ^ out_e) & ~unsure), "planes6: OUT %02x, exact %02x, outside the bound", (unsigned)KSMA_SPHERE_OUT(single[k]), out_e);
+            T_CHECK(!((KSMA_SPHERE_CROSS(single[k]) ^ cross_e) & ~unsure), "planes6: CROSS %02x, exact %02x, outside the bound", (unsigned)KSMA_SPHERE_CROSS(single[k]), cross_e);
         }
         sh4_alloc_reset(S);
     }

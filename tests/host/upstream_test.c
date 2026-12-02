@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: SH4ZAM's shz_asinf and shz_acosf on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: SH4ZAM's shz_asinf and shz_acosf on the host (SH4ZAM's software back end)
 
    upstream_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -15,7 +15,7 @@
 
 #include <sh4zam/shz_sh4zam.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define BOUND 8e-6
 #define PI_D 3.14159265358979323846

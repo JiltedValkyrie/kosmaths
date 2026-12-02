@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_quat.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_quat.h on the host (SH4ZAM's software back end)
 
    quat_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -18,9 +18,9 @@
      and how many results are bit for bit the same. These are measured figures, printed, not promised.
 */
 
-#include <sh4zam_dce/shz_dce_quat.h>
+#include <kosmaths/ksma_quat.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define NLERP_BOUND 1.9073486328125e-06    /* 2^-19 */
 #define MULT_FACTOR 9.5367431640625e-07    /* 2^-20 */
@@ -182,7 +182,7 @@ static void test_nlerp(void) {
                     scale4(B[k].e, sc);
                 }
             }
-            shz_dce_quat_nlerp_batch(O, A, B, t, count);
+            ksma_quat_nlerp_batch(O, A, B, t, count);
             T_CHECK(guard_ok(ob, count), "nlerp count %u: the batch wrote outside its output", (unsigned)count);
             for (k = 0; k < count; k++) {
                 shz_quat_t single;
@@ -194,7 +194,7 @@ static void test_nlerp(void) {
                 /* the same element on its own: the same arithmetic, but with -ffast-math the compiler may contract the
                    multiply-adds differently in the two inlined copies: a few units in the last place is the allowance.
                    Inside the sign band the two copies may take different (both right) ways: not compared there. */
-                shz_dce_quat_nlerp_batch(&single, &A[k], &B[k], t, 1);
+                ksma_quat_nlerp_batch(&single, &A[k], &B[k], t, 1);
                 if (d > SIGN_BAND || d < -SIGN_BAND) {
                     dif = max_abs_diff4(O[k].e, (double[]){ single.w, single.x, single.y, single.z });
                     T_CHECK(dif <= 4.0 * 1.1920928955078125e-07, "nlerp count %u elem %u: the batch differs from the single element by %.3g",
@@ -242,7 +242,7 @@ static void test_mult(void) {
                     scale4(B[k].e, pow(10.0, drand(-4.0, 4.0)));
                 }
             }
-            shz_dce_quat_mult_batch(O, A, B, count);
+            ksma_quat_mult_batch(O, A, B, count);
             T_CHECK(guard_ok(ob, count), "mult count %u: the batch wrote outside its output", (unsigned)count);
             for (k = 0; k < count; k++) {
                 const float *p = A[k].e, *q = B[k].e;
@@ -314,7 +314,7 @@ static void test_normalize(void) {
                 if (k % 3 == 1)   /* a third of the elements at lengths from 1e-15 to 1e15 */
                     scale4(A[k].e, pow(10.0, drand(-15.0, 15.0)));
             }
-            shz_dce_quat_normalize_batch(O, A, count);
+            ksma_quat_normalize_batch(O, A, count);
             T_CHECK(guard_ok(ob, count), "normalize count %u: the batch wrote outside its output", (unsigned)count);
             for (k = 0; k < count; k++) {
                 const float *p = A[k].e;
@@ -350,26 +350,26 @@ static void test_edges(void) {
     shz_quat_t o[2];
     int i;
 
-    shz_dce_quat_mult_batch(o, &id, &q, 1);
+    ksma_quat_mult_batch(o, &id, &q, 1);
     for (i = 0; i < 4; i++) T_CHECK(o[0].e[i] == q.e[i], "identity * q: component %d is %g, not %g", i, (double)o[0].e[i], (double)q.e[i]);
-    shz_dce_quat_mult_batch(o, &q, &id, 1);
+    ksma_quat_mult_batch(o, &q, &id, 1);
     for (i = 0; i < 4; i++) T_CHECK(o[0].e[i] == q.e[i], "q * identity: component %d is %g, not %g", i, (double)o[0].e[i], (double)q.e[i]);
 
     /* nlerp at t = 0 gives a, at t = 1 gives b (normalised), a and b being the same quaternion here */
-    shz_dce_quat_nlerp_batch(o, &q, &id, 0.0f, 1);
+    ksma_quat_nlerp_batch(o, &q, &id, 0.0f, 1);
     for (i = 0; i < 4; i++) T_CHECK(fabs((double)o[0].e[i] - (double)q.e[i]) <= NLERP_BOUND, "nlerp t=0 component %d", i);
-    shz_dce_quat_nlerp_batch(o, &q, &q, 1.0f, 1);
+    ksma_quat_nlerp_batch(o, &q, &q, 1.0f, 1);
     for (i = 0; i < 4; i++) T_CHECK(fabs((double)o[0].e[i] - (double)q.e[i]) <= NLERP_BOUND, "nlerp t=1 component %d", i);
 
     /* the two sides of a quaternion and its negation: a shorter path of zero length */
     {
         const shz_quat_t nq = shz_quat_init(-0.5f, 0.5f, -0.5f, 0.5f);
-        shz_dce_quat_nlerp_batch(o, &q, &nq, 0.25f, 1);
+        ksma_quat_nlerp_batch(o, &q, &nq, 0.25f, 1);
         for (i = 0; i < 4; i++) T_CHECK(fabs((double)o[0].e[i] - (double)q.e[i]) <= NLERP_BOUND, "nlerp of q and -q, component %d", i);
     }
 
     /* normalise of a unit quaternion is itself */
-    shz_dce_quat_normalize_batch(o, &q, 1);
+    ksma_quat_normalize_batch(o, &q, 1);
     for (i = 0; i < 4; i++) T_CHECK(fabs((double)o[0].e[i] - (double)q.e[i]) <= NORM_BOUND, "normalize unit component %d", i);
 }
 
@@ -399,10 +399,10 @@ static void test_range_ends(void) {
             for (i = 0; i < 4; i++) len += (double)a[0].e[i] * a[0].e[i];
             len = sqrt(len);
             for (i = 0; i < 4; i++) want[i] = (double)a[0].e[i] / len;
-            shz_dce_quat_normalize_batch(on, a, 1);
+            ksma_quat_normalize_batch(on, a, 1);
             T_CHECK(max_abs_diff4(on[0].e, want) <= NORM_BOUND, "normalize at length %g (rep %d): error %.9g over the bound", L, rep,
                     max_abs_diff4(on[0].e, want));
-            shz_dce_quat_nlerp_batch(ob, a, b, 0.3f, 1);
+            ksma_quat_nlerp_batch(ob, a, b, 0.3f, 1);
             check_nlerp_elem(&a[0], &b[0], 0.3f, &ob[0], "nlerp at the range end", rep);
         }
     }

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqrt.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_sqrt.h on the host (SH4ZAM's software back end)
 
    sqrt_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -13,18 +13,18 @@
    The same on the SH-4 is tests/sh4/sqrt_check.c; tests/host/wrap_test.c checks every wrapper of the layer once more.
 */
 
-#include <sh4zam_dce/shz_dce_sqrt.h>
+#include <kosmaths/ksma_sqrt.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define REL 9.5367431640625e-07   /* 2^-20 */
 #define NOINLINE __attribute__((noinline))
 
-static NOINLINE float d_sqrtf(float x) { return shz_dce_sqrtf(x); }
+static NOINLINE float d_sqrtf(float x) { return ksma_sqrtf(x); }
 static NOINLINE float s_sqrtf(float x) { return shz_sqrtf(x); }
-static NOINLINE float d_inv_sqrtf(float x) { return shz_dce_inv_sqrtf(x); }
+static NOINLINE float d_inv_sqrtf(float x) { return ksma_inv_sqrtf(x); }
 static NOINLINE float s_inv_sqrtf(float x) { return shz_inv_sqrtf(x); }
-static NOINLINE float d_hypotf(float x, float y) { return shz_dce_hypotf(x, y); }
+static NOINLINE float d_hypotf(float x, float y) { return ksma_hypotf(x, y); }
 static NOINLINE float s_hypotf(float x, float y) { return shz_hypotf(x, y); }
 
 static const uint32_t special[] = {
@@ -71,19 +71,19 @@ int main(void) {
                 const double h = sqrt((double)x * x + (double)y * y);
                 if (h > 1e-15 && h < 3.4e38) T_CHECK(fabs(s_hypotf(x, y) - h) <= h * 2.0 * REL, "SH4ZAM ff39547 claim: hypotf(%a, %a) = %g, exact %g", (double)x, (double)y, (double)s_hypotf(x, y), h);
             }
-            SAME(shz_dce_vec2_magnitude(u.xy), shz_vec2_magnitude(u.xy), "vec2 magnitude");
-            SAME(shz_dce_vec3_magnitude(u.xyz), shz_vec3_magnitude(u.xyz), "vec3 magnitude");
-            SAME(shz_dce_vec4_magnitude(u), shz_vec4_magnitude(u), "vec4 magnitude");
-            SAME(shz_dce_vec2_magnitude_inv(u.xy), shz_vec2_magnitude_inv(u.xy), "vec2 magnitude_inv");
-            SAME(shz_dce_vec3_magnitude_inv(u.xyz), shz_vec3_magnitude_inv(u.xyz), "vec3 magnitude_inv");
-            SAME(shz_dce_vec4_magnitude_inv(u), shz_vec4_magnitude_inv(u), "vec4 magnitude_inv");
-            SAME(shz_dce_vec2_distance(u.xy, v.xy), shz_vec2_distance(u.xy, v.xy), "vec2 distance");
-            SAME(shz_dce_vec3_distance(u.xyz, v.xyz), shz_vec3_distance(u.xyz, v.xyz), "vec3 distance");
-            SAME(shz_dce_vec4_distance(u, v), shz_vec4_distance(u, v), "vec4 distance");
+            SAME(ksma_vec2_magnitude(u.xy), shz_vec2_magnitude(u.xy), "vec2 magnitude");
+            SAME(ksma_vec3_magnitude(u.xyz), shz_vec3_magnitude(u.xyz), "vec3 magnitude");
+            SAME(ksma_vec4_magnitude(u), shz_vec4_magnitude(u), "vec4 magnitude");
+            SAME(ksma_vec2_magnitude_inv(u.xy), shz_vec2_magnitude_inv(u.xy), "vec2 magnitude_inv");
+            SAME(ksma_vec3_magnitude_inv(u.xyz), shz_vec3_magnitude_inv(u.xyz), "vec3 magnitude_inv");
+            SAME(ksma_vec4_magnitude_inv(u), shz_vec4_magnitude_inv(u), "vec4 magnitude_inv");
+            SAME(ksma_vec2_distance(u.xy, v.xy), shz_vec2_distance(u.xy, v.xy), "vec2 distance");
+            SAME(ksma_vec3_distance(u.xyz, v.xyz), shz_vec3_distance(u.xyz, v.xyz), "vec3 distance");
+            SAME(ksma_vec4_distance(u, v), shz_vec4_distance(u, v), "vec4 distance");
             {
-                const shz_vec2_t n2 = shz_dce_vec2_normalize_safe(u.xy), o2 = shz_vec2_normalize_safe(u.xy);
-                const shz_vec3_t n3 = shz_dce_vec3_normalize_safe(u.xyz), o3 = shz_vec3_normalize_safe(u.xyz);
-                const shz_vec4_t n4 = shz_dce_vec4_normalize_safe(u), o4 = shz_vec4_normalize_safe(u);
+                const shz_vec2_t n2 = ksma_vec2_normalize_safe(u.xy), o2 = shz_vec2_normalize_safe(u.xy);
+                const shz_vec3_t n3 = ksma_vec3_normalize_safe(u.xyz), o3 = shz_vec3_normalize_safe(u.xyz);
+                const shz_vec4_t n4 = ksma_vec4_normalize_safe(u), o4 = shz_vec4_normalize_safe(u);
                 const double m3 = (double)a[0] * a[0] + (double)a[1] * a[1] + (double)a[2] * a[2];
                 T_CHECK(!memcmp(&n2, &o2, sizeof n2), "wrapper: vec2 normalize_safe");
                 T_CHECK(!memcmp(&n3, &o3, sizeof n3), "wrapper: vec3 normalize_safe");

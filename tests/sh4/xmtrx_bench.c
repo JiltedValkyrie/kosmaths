@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xmtrx.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_xmtrx.h, the loops its cycle ESTIMATES are made from
 
    xmtrx_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -12,7 +12,7 @@
    the three-float routines), and of 12 bytes for the rows named _12.
 */
 
-#include <sh4zam_dce/shz_dce_xmtrx.h>
+#include <kosmaths/ksma_xmtrx.h>
 
 #define R SHZ_RESTRICT
 
@@ -34,14 +34,14 @@ static void project_divide_loop(float *R out, const float *R in, size_t n) {
 
 #define BENCH(name, call) void name(float *R out, const float *R in, const float *R unused, size_t n) { (void)unused; shz_xmtrx_load_4x4(&bench_view); call; }
 
-BENCH(bench_xmtrx_project, shz_dce_xmtrx_project_point3_batch(out, 16, in, 16, n))
-BENCH(bench_xmtrx_project_c, shz_dce_xmtrx_project_point3_batch_c(out, 16, in, 16, n))
+BENCH(bench_xmtrx_project, ksma_xmtrx_project_point3_batch(out, 16, in, 16, n))
+BENCH(bench_xmtrx_project_c, ksma_xmtrx_project_point3_batch_c(out, 16, in, 16, n))
 BENCH(bench_xmtrx_project_divide, project_divide_loop(out, in, n))
-BENCH(bench_xmtrx_project_12, shz_dce_xmtrx_project_point3_batch(out, 12, in, 12, n))
-BENCH(bench_xmtrx_project_12_c, shz_dce_xmtrx_project_point3_batch_c(out, 12, in, 12, n))
-BENCH(bench_xmtrx_point3, shz_dce_xmtrx_transform_point3_batch(out, 16, in, 16, n))
-BENCH(bench_xmtrx_point3_c, shz_dce_xmtrx_transform_point3_batch_c(out, 16, in, 16, n))
-BENCH(bench_xmtrx_vec3_12, shz_dce_xmtrx_transform_vec3_batch(out, 12, in, 12, n))
-BENCH(bench_xmtrx_vec3_12_c, shz_dce_xmtrx_transform_vec3_batch_c(out, 12, in, 12, n))
-BENCH(bench_xmtrx_vec4, shz_dce_xmtrx_transform_vec4_batch(out, 16, in, 16, n))
-BENCH(bench_xmtrx_vec4_c, shz_dce_xmtrx_transform_vec4_batch_c(out, 16, in, 16, n))
+BENCH(bench_xmtrx_project_12, ksma_xmtrx_project_point3_batch(out, 12, in, 12, n))
+BENCH(bench_xmtrx_project_12_c, ksma_xmtrx_project_point3_batch_c(out, 12, in, 12, n))
+BENCH(bench_xmtrx_point3, ksma_xmtrx_transform_point3_batch(out, 16, in, 16, n))
+BENCH(bench_xmtrx_point3_c, ksma_xmtrx_transform_point3_batch_c(out, 16, in, 16, n))
+BENCH(bench_xmtrx_vec3_12, ksma_xmtrx_transform_vec3_batch(out, 12, in, 12, n))
+BENCH(bench_xmtrx_vec3_12_c, ksma_xmtrx_transform_vec3_batch_c(out, 12, in, 12, n))
+BENCH(bench_xmtrx_vec4, ksma_xmtrx_transform_vec4_batch(out, 16, in, 16, n))
+BENCH(bench_xmtrx_vec4_c, ksma_xmtrx_transform_vec4_batch_c(out, 16, in, 16, n))

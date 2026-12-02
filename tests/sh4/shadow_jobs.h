@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records shadow_check.c hands to shadow_kernels.c
+/* KOSMOS Maths tests: the records shadow_check.c hands to shadow_kernels.c
 
    shadow_jobs.h
    Copyright (c) 2026 Jilted Valkyrie
@@ -6,7 +6,7 @@
    Needs: SH4ZAM
 
    One record a routine: the host fills it in the interpreter's RAM and calls the SH-4 function with its address. Every field is 32 bits
-   (an SH-4 address or a number), so the host and the SH-4 lay it out alike. The map itself is a shz_dce_shadow_map_t at the address
+   (an SH-4 address or a number), so the host and the SH-4 lay it out alike. The map itself is a ksma_shadow_map_t at the address
    `map` (its layout is the SH-4's: a pointer, an unsigned, floats, an int: 40 bytes, 4-byte aligned).
 */
 

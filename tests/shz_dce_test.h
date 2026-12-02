@@ -1,13 +1,13 @@
-/* SH4ZAM-DCE tests: the few lines every host test shares
+/* KOSMOS Maths tests: the few lines every host test shares
 
-   shz_dce_test.h
+   ksma_test.h
    Copyright (c) 2026 Jilted Valkyrie
    See ../../../LICENSE
    Needs: SH4ZAM
 */
 
-#ifndef SHZ_DCE_TEST_H
-#define SHZ_DCE_TEST_H
+#ifndef KSMA_TEST_H
+#define KSMA_TEST_H
 
 #include <math.h>
 #include <stdint.h>
@@ -37,4 +37,4 @@ static inline int t_done(const char *name) {
     return t_fails ? 1 : 0;
 }
 
-#endif /* SHZ_DCE_TEST_H */
+#endif /* KSMA_TEST_H */

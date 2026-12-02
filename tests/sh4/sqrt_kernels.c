@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqrt.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_sqrt.h, the SH-4 side
 
    sqrt_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -11,7 +11,7 @@
    header: it calls every public routine.
 */
 
-#include <sh4zam_dce/shz_dce_sqrt.h>
+#include <kosmaths/ksma_sqrt.h>
 
 #include "sqrt_jobs.h"
 
@@ -28,9 +28,9 @@ static NOINLINE void scalar_shz(float *SHZ_RESTRICT out, const float *SHZ_RESTRI
 
 static NOINLINE void scalar_dce(float *SHZ_RESTRICT out, const float *SHZ_RESTRICT a, const float *SHZ_RESTRICT b, uint32_t n) {
     for (uint32_t i = 0; i < n; i++) {
-        out[3 * i] = shz_dce_sqrtf(a[4 * i]);
-        out[3 * i + 1] = shz_dce_inv_sqrtf(a[4 * i]);
-        out[3 * i + 2] = shz_dce_hypotf(a[4 * i], b[4 * i]);
+        out[3 * i] = ksma_sqrtf(a[4 * i]);
+        out[3 * i + 1] = ksma_inv_sqrtf(a[4 * i]);
+        out[3 * i + 2] = ksma_hypotf(a[4 * i], b[4 * i]);
     }
 }
 
@@ -52,12 +52,12 @@ static NOINLINE void vector_shz(float *SHZ_RESTRICT out, const float *SHZ_RESTRI
 static NOINLINE void vector_dce(float *SHZ_RESTRICT out, const float *SHZ_RESTRICT a, const float *SHZ_RESTRICT b, uint32_t n) {
     for (uint32_t i = 0; i < n; i++, a += 4, b += 4, out += SQRT_VECTOR_OUT) {
         const shz_vec4_t u = shz_vec4_init(a[0], a[1], a[2], a[3]), v = shz_vec4_init(b[0], b[1], b[2], b[3]);
-        const shz_vec2_t n2 = shz_dce_vec2_normalize_safe(u.xy);
-        const shz_vec3_t n3 = shz_dce_vec3_normalize_safe(u.xyz);
-        const shz_vec4_t n4 = shz_dce_vec4_normalize_safe(u);
-        out[0] = shz_dce_vec2_magnitude(u.xy); out[1] = shz_dce_vec3_magnitude(u.xyz); out[2] = shz_dce_vec4_magnitude(u);
-        out[3] = shz_dce_vec2_magnitude_inv(u.xy); out[4] = shz_dce_vec3_magnitude_inv(u.xyz); out[5] = shz_dce_vec4_magnitude_inv(u);
-        out[6] = shz_dce_vec2_distance(u.xy, v.xy); out[7] = shz_dce_vec3_distance(u.xyz, v.xyz); out[8] = shz_dce_vec4_distance(u, v);
+        const shz_vec2_t n2 = ksma_vec2_normalize_safe(u.xy);
+        const shz_vec3_t n3 = ksma_vec3_normalize_safe(u.xyz);
+        const shz_vec4_t n4 = ksma_vec4_normalize_safe(u);
+        out[0] = ksma_vec2_magnitude(u.xy); out[1] = ksma_vec3_magnitude(u.xyz); out[2] = ksma_vec4_magnitude(u);
+        out[3] = ksma_vec2_magnitude_inv(u.xy); out[4] = ksma_vec3_magnitude_inv(u.xyz); out[5] = ksma_vec4_magnitude_inv(u);
+        out[6] = ksma_vec2_distance(u.xy, v.xy); out[7] = ksma_vec3_distance(u.xyz, v.xyz); out[8] = ksma_vec4_distance(u, v);
         out[9] = n2.x; out[10] = n2.y;
         out[11] = n3.x; out[12] = n3.y; out[13] = n3.z;
         out[14] = n4.x; out[15] = n4.y; out[16] = n4.z; out[17] = n4.w;

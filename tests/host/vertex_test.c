@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_vertex.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_vertex.h on the host (SH4ZAM's software back end)
 
    vertex_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -22,9 +22,9 @@
      the number of other scales where the fused and the plain value differ is printed (the header promises the fused value)
 */
 
-#include <sh4zam_dce/shz_dce_vertex.h>
+#include <kosmaths/ksma_vertex.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define NREC_FIELD 65536u
 
@@ -142,7 +142,7 @@ static float fused_val(float a, float b, float c) {
 }
 
 /* the scalar formula, written out literally, from the record's bytes; u and v: the fused value (the plain one for a power-of-two scale, equal) */
-static void ref_record(shz_dce_vertex32_t *o, const uint8_t *r, const shz_dce_vertex20_grid_t *g) {
+static void ref_record(ksma_vertex32_t *o, const uint8_t *r, const ksma_vertex20_grid_t *g) {
     const uint32_t q0 = rd16(r), q1 = rd16(r + 2), q2 = rd16(r + 4), q3 = rd16(r + 6), q4 = rd16(r + 8);
     const int32_t n0 = (int16_t)rd16(r + 10), n1 = (int16_t)rd16(r + 12);
 
@@ -163,11 +163,11 @@ static void ref_record(shz_dce_vertex32_t *o, const uint8_t *r, const shz_dce_ve
     o->argb = rd32(r + 16);
 }
 
-static int same_record(const shz_dce_vertex32_t *a, const shz_dce_vertex32_t *b) {
+static int same_record(const ksma_vertex32_t *a, const ksma_vertex32_t *b) {
     return memcmp(a, b, sizeof *a) == 0;
 }
 
-static void show(const char *what, const shz_dce_vertex32_t *a, const shz_dce_vertex32_t *b) {
+static void show(const char *what, const ksma_vertex32_t *a, const ksma_vertex32_t *b) {
     printf("  %s: got x %.9g y %.9g z %.9g u %.9g v %.9g nu %.9g nv %.9g argb %08x\n    want x %.9g y %.9g z %.9g u %.9g v %.9g nu %.9g nv %.9g argb %08x\n",
            what, (double)a->x, (double)a->y, (double)a->z, (double)a->u, (double)a->v, (double)a->nu, (double)a->nv, (unsigned)a->argb,
            (double)b->x, (double)b->y, (double)b->z, (double)b->u, (double)b->v, (double)b->nu, (double)b->nv, (unsigned)b->argb);
@@ -182,7 +182,7 @@ static float rnd_scale(int max_exp, int min_exp) {
 }
 
 /* a grid with random values: origin within +-2^22, shift 0..shift_max */
-static void rnd_grid(shz_dce_vertex20_grid_t *g, uint32_t shift_max) {
+static void rnd_grid(ksma_vertex20_grid_t *g, uint32_t shift_max) {
     g->origin[0] = (int32_t)rnd_below(8388609u) - 4194304;
     g->origin[1] = (int32_t)rnd_below(8388609u) - 4194304;
     g->origin[2] = (int32_t)rnd_below(8388609u) - 4194304;
@@ -209,8 +209,8 @@ static void make_record(uint8_t *r, const uint16_t q[5], const int16_t n[2], uin
 static uint32_t in_words[70 * 5 + 16];
 static uint32_t out_words[70 * 8 + 32] __attribute__((aligned(32)));   /* on a multiple of 32: offset 0 is a cache line */
 static uint32_t big_in_words[NREC_FIELD * 5];
-static shz_dce_vertex32_t big_out[NREC_FIELD] __attribute__((aligned(32)));
-static shz_dce_vertex32_t want;
+static ksma_vertex32_t big_out[NREC_FIELD] __attribute__((aligned(32)));
+static ksma_vertex32_t want;
 
 static long n_records, n_fma_checked, n_fma_skipped, n_exact_checked, n_pow2_checked, n_fused_differs;
 
@@ -223,17 +223,17 @@ static void sweep_random(void) {
     for (in_off = 0; in_off < 16u; in_off += 4u)
     for (out_off = 0; out_off < 32u; out_off += 4u) {
         uint8_t *ib = (uint8_t *)in_words + in_off, *ob = (uint8_t *)out_words + out_off;
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint32_t i, k;
         int ok_guard = 1;
 
         rnd_grid(&g, 3u);
         for (k = 0; k < count * 20u; k++) ib[k] = (uint8_t)rnd();   /* random bytes: every field, pad included */
         memset(out_words, 0xee, sizeof out_words);
-        shz_dce_vertex20_unpack((shz_dce_vertex32_t *)(void *)ob, (const shz_dce_vertex20_t *)(const void *)ib, count, &g);
+        ksma_vertex20_unpack((ksma_vertex32_t *)(void *)ob, (const ksma_vertex20_t *)(const void *)ib, count, &g);
 
         for (i = 0; i < count; i++) {
-            const shz_dce_vertex32_t *got = (const shz_dce_vertex32_t *)(const void *)(ob + 32u * i);
+            const ksma_vertex32_t *got = (const ksma_vertex32_t *)(const void *)(ob + 32u * i);
             ref_record(&want, ib + 20u * i, &g);
             T_CHECK(same_record(got, &want), "trial %d record %u of %u (in offset %u, out offset %u)", trial, (unsigned)i, (unsigned)count,
                     (unsigned)in_off, (unsigned)out_off);
@@ -259,7 +259,7 @@ static void sweep_wrap(void) {
     int trial;
     for (trial = 0; trial < 20000; trial++) {
         const uint32_t count = 1u + rnd_below(16u);
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint32_t i, k;
         uint8_t *ib = (uint8_t *)in_words, *ob = (uint8_t *)out_words;
 
@@ -269,9 +269,9 @@ static void sweep_wrap(void) {
         g.origin[2] = (int32_t)t_rand();
         for (k = 0; k < count * 20u; k++) ib[k] = (uint8_t)rnd();
         memset(out_words, 0xee, sizeof out_words);
-        shz_dce_vertex20_unpack((shz_dce_vertex32_t *)(void *)ob, (const shz_dce_vertex20_t *)(const void *)ib, count, &g);
+        ksma_vertex20_unpack((ksma_vertex32_t *)(void *)ob, (const ksma_vertex20_t *)(const void *)ib, count, &g);
         for (i = 0; i < count; i++) {
-            const shz_dce_vertex32_t *got = (const shz_dce_vertex32_t *)(const void *)(ob + 32u * i);
+            const ksma_vertex32_t *got = (const ksma_vertex32_t *)(const void *)(ob + 32u * i);
             ref_record(&want, ib + 20u * i, &g);
             T_CHECK(same_record(got, &want), "wrap trial %d record %u of %u, shift %u, origins %d %d %d", trial, (unsigned)i, (unsigned)count,
                     (unsigned)g.shift, (int)g.origin[0], (int)g.origin[1], (int)g.origin[2]);
@@ -282,7 +282,7 @@ static void sweep_wrap(void) {
 
 /* B: every 16-bit value of each field, with random other fields, for three grids */
 static void sweep_fields(void) {
-    static const shz_dce_vertex20_grid_t grids[3] = {
+    static const ksma_vertex20_grid_t grids[3] = {
         { { 0, 0, 0 }, 0u, 1.0f, 1.0f / 65536.0f, 0.5f, 0.1f, -3.25f, 1.0f / 32767.0f },
         { { -4194287, 4194303, 1234567 }, 3u, 0.37f, 0.0123f, 7.7f, 1.0f / 128.0f, 1.0e-3f, 1.0f / 32768.0f },
         { { 4194304, -4194304, 0 }, 2u, 3.0e3f, -2.0f, -1.5f, 3.0e-2f, 2048.0f, -(1.0f / 16384.0f) }
@@ -303,7 +303,7 @@ static void sweep_fields(void) {
                 make_record(r, q, n, rnd16(), t_rand());
             }
             memset(big_out, 0xee, sizeof big_out);
-            shz_dce_vertex20_unpack(big_out, (const shz_dce_vertex20_t *)(const void *)big_in_words, NREC_FIELD, &grids[gi]);
+            ksma_vertex20_unpack(big_out, (const ksma_vertex20_t *)(const void *)big_in_words, NREC_FIELD, &grids[gi]);
             for (v = 0; v < NREC_FIELD; v++) {
                 ref_record(&want, (const uint8_t *)(big_in_words + 5u * v), &grids[gi]);
                 T_CHECK(same_record(&big_out[v], &want), "field %u value %u grid %u", field, (unsigned)v, gi);
@@ -341,9 +341,9 @@ static void sweep_fma(void) {
             n_fma_skipped++;
             continue;
         }
-        T_CHECK(t_bits(shz_dce_vertex_fmaf_sw(a, b, c)) == t_bits(want_f), "fma %a * %a + %a: software %a, exact %a", (double)a, (double)b,
-                (double)c, (double)shz_dce_vertex_fmaf_sw(a, b, c), (double)want_f);
-        T_CHECK(t_bits(shz_dce_vertex_fmaf(a, b, c)) == t_bits(want_f), "shz_dce_vertex_fmaf differs from the exact reference");
+        T_CHECK(t_bits(ksma_vertex_fmaf_sw(a, b, c)) == t_bits(want_f), "fma %a * %a + %a: software %a, exact %a", (double)a, (double)b,
+                (double)c, (double)ksma_vertex_fmaf_sw(a, b, c), (double)want_f);
+        T_CHECK(t_bits(ksma_vertex_fmaf(a, b, c)) == t_bits(want_f), "ksma_vertex_fmaf differs from the exact reference");
         n_fma_checked++;
     }
 }
@@ -353,11 +353,11 @@ static void sweep_fma(void) {
 static void sweep_exact(void) {
     int trial;
     for (trial = 0; trial < 200000; trial++) {
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint16_t q[5] = { 0, 0, 0, 0, 0 };
         int16_t n[2] = { 0, 0 };
         uint8_t r[20];
-        shz_dce_vertex32_t got;
+        ksma_vertex32_t got;
         int64_t sum;
         float expect;
 
@@ -365,7 +365,7 @@ static void sweep_exact(void) {
         g.origin[0] = (int32_t)rnd_below(33554433u) - 16777216;   /* +-2^24 */
         q[0] = rnd16();
         make_record(r, q, n, 0u, 0u);
-        shz_dce_vertex20_unpack(&got, (const shz_dce_vertex20_t *)(const void *)r, 1u, &g);
+        ksma_vertex20_unpack(&got, (const ksma_vertex20_t *)(const void *)r, 1u, &g);
         sum = (int64_t)g.origin[0] + ((int64_t)q[0] << g.shift);
         if (sum <= -16777216LL || sum >= 16777216LL)
             continue;   /* outside the exact range: not checked here */
@@ -380,18 +380,18 @@ static void sweep_exact(void) {
 static void sweep_fused(void) {
     int trial;
     for (trial = 0; trial < 20000; trial++) {
-        shz_dce_vertex20_grid_t g;
+        ksma_vertex20_grid_t g;
         uint16_t q[5];
         int16_t n[2] = { 0, 0 };
         uint8_t r[20];
-        shz_dce_vertex32_t got;
+        ksma_vertex32_t got;
         float plain_u, plain_v;
         int k;
 
         rnd_grid(&g, 3u);
         for (k = 0; k < 5; k++) q[k] = rnd16();
         make_record(r, q, n, 0u, 0u);
-        shz_dce_vertex20_unpack(&got, (const shz_dce_vertex20_t *)(const void *)r, 1u, &g);
+        ksma_vertex20_unpack(&got, (const ksma_vertex20_t *)(const void *)r, 1u, &g);
         T_CHECK(t_bits(got.u) == t_bits(is_pow2(g.u_scale) ? (float)q[3] * g.u_scale + g.u_base : fused_val((float)q[3], g.u_scale, g.u_base)),
                 "u is not the reference value");
         T_CHECK(t_bits(got.v) == t_bits(is_pow2(g.v_scale) ? (float)q[4] * g.v_scale + g.v_base : fused_val((float)q[4], g.v_scale, g.v_base)),
@@ -416,7 +416,7 @@ static void sweep_fused(void) {
 /* F: directed cases: extreme values, the shifts 0..15 with origins that keep every sum within 32 bits, zeros of either sign */
 static void sweep_directed(void) {
     static const uint16_t vals[5] = { 0u, 1u, 0x7fffu, 0x8000u, 0xffffu };
-    shz_dce_vertex20_grid_t g;
+    ksma_vertex20_grid_t g;
     int shift, origin_case, a, b, c, d, e;
 
     for (shift = 0; shift <= 15; shift++) {
@@ -439,11 +439,11 @@ static void sweep_directed(void) {
                 uint16_t q[5];
                 int16_t n[2];
                 uint8_t r[20];
-                shz_dce_vertex32_t got;
+                ksma_vertex32_t got;
                 q[0] = vals[a]; q[1] = vals[b]; q[2] = vals[c]; q[3] = vals[d]; q[4] = vals[e];
                 n[0] = (int16_t)vals[e]; n[1] = (int16_t)vals[d];
                 make_record(r, q, n, 0xabcdu, 0x12345678u);
-                shz_dce_vertex20_unpack(&got, (const shz_dce_vertex20_t *)(const void *)r, 1u, &g);
+                ksma_vertex20_unpack(&got, (const ksma_vertex20_t *)(const void *)r, 1u, &g);
                 ref_record(&want, r, &g);
                 T_CHECK(same_record(&got, &want), "directed: shift %d origin case %d q %x %x %x %x %x", shift, origin_case, q[0], q[1], q[2], q[3], q[4]);
                 if (!same_record(&got, &want) && t_fails < 20) show("directed", &got, &want);
@@ -456,11 +456,11 @@ static void sweep_directed(void) {
         const uint16_t q[5] = { 0, 0, 0, 0, 0 };
         const int16_t n[2] = { 0, 0 };
         uint8_t r[20];
-        shz_dce_vertex32_t got;
+        ksma_vertex32_t got;
         make_record(r, q, n, 0u, 0u);
         g.origin[0] = 0; g.origin[1] = 0; g.origin[2] = 0; g.shift = 0;
         g.pos_scale = -1.0f; g.u_scale = -2.0f; g.u_base = 0.0f; g.v_scale = 0.5f; g.v_base = -0.0f; g.n_scale = -1.0f;
-        shz_dce_vertex20_unpack(&got, (const shz_dce_vertex20_t *)(const void *)r, 1u, &g);
+        ksma_vertex20_unpack(&got, (const ksma_vertex20_t *)(const void *)r, 1u, &g);
         T_CHECK(t_bits(got.x) == 0x80000000u && t_bits(got.nu) == 0x80000000u, "zero times a negative scale must give -0.0");
         T_CHECK(got.u == 0.0f && got.v == 0.0f, "zero records in u, v");
         n_records++;
@@ -470,8 +470,8 @@ static void sweep_directed(void) {
 int main(void) {
     /* count 0 writes nothing (its input is not even given); count 1 gives its one record and nothing after it */
     {
-        shz_dce_vertex20_grid_t g;
-        shz_dce_vertex32_t out1[2];
+        ksma_vertex20_grid_t g;
+        ksma_vertex32_t out1[2];
         const uint8_t *b = (const uint8_t *)out1;
         uint8_t r[20];
         const uint16_t q[5] = { 1, 2, 3, 4, 5 };
@@ -481,11 +481,11 @@ int main(void) {
         memset(out1, 0xee, sizeof out1);
         g.origin[0] = 10; g.origin[1] = -10; g.origin[2] = 0; g.shift = 2; g.pos_scale = 0.5f;
         g.u_scale = 0.25f; g.u_base = 1.0f; g.v_scale = -0.75f; g.v_base = 2.0f; g.n_scale = 0.125f;
-        shz_dce_vertex20_unpack(out1, NULL, 0u, &g);
+        ksma_vertex20_unpack(out1, NULL, 0u, &g);
         for (k = 0; k < (int)sizeof out1; k++) untouched &= b[k] == 0xee;
         T_CHECK(untouched, "count 0 must write nothing");
         make_record(r, q, n, 0xffffu, 0xff00ff00u);
-        shz_dce_vertex20_unpack(out1, (const shz_dce_vertex20_t *)(const void *)r, 1u, &g);
+        ksma_vertex20_unpack(out1, (const ksma_vertex20_t *)(const void *)r, 1u, &g);
         ref_record(&want, r, &g);
         T_CHECK(same_record(&out1[0], &want), "count 1 differs from the formula");
         untouched = 1;

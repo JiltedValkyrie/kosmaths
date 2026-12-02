@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_project.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_project.h, the loops its cycle ESTIMATES are made from
 
    project_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -13,7 +13,7 @@
    The matrix moves the points to depth 2..4 (or -4..-2): loading it is the call's fixed part, which drops out.
 */
 
-#include <sh4zam_dce/shz_dce_project.h>
+#include <kosmaths/ksma_project.h>
 
 #define PROJECT_PLAIN_LOOP
 #include "project_jobs.h"
@@ -21,11 +21,11 @@
 #define R SHZ_RESTRICT
 #define N_MAX 256
 
-static const shz_dce_view4_t bench_view = { 0.9f, -0.7f, 1.3f, -1.1f, 0.25f, 240.0f, 320.0f, 0.1f, 300.0f, 1.5f };
+static const ksma_view4_t bench_view = { 0.9f, -0.7f, 1.3f, -1.1f, 0.25f, 240.0f, 320.0f, 0.1f, 300.0f, 1.5f };
 static const shz_mat4x4_t bench_front = { .elem = { 1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, 3, 1 } };
 static const shz_mat4x4_t bench_behind = { .elem = { 1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, -3, 1 } };
 static uint8_t bench_codes[N_MAX];   /* zero: no vertex marked, and no run leaves a mark */
-static uint8_t bench_marks[N_MAX] = { [0 ... N_MAX - 1] = SHZ_DCE_PROJECT_SKIP };
+static uint8_t bench_marks[N_MAX] = { [0 ... N_MAX - 1] = KSMA_PROJECT_SKIP };
 static uint32_t bench_words[N_MAX];
 size_t bench_sink;
 
@@ -33,18 +33,18 @@ size_t bench_sink;
     void name(float *R out, const float *R in, const float *R unused, size_t n) { \
         (void)unused; shz_xmtrx_load_4x4(&matrix); bench_sink = fn(out, codes, bench_words, in, 24, n, &bench_view, clip, lazy); }
 
-CASE(bench_project_clip, shz_dce_project_vertices, bench_front, bench_codes, 1, 0)
-CASE(bench_project_clip_c, shz_dce_project_vertices_c, bench_front, bench_codes, 1, 0)
+CASE(bench_project_clip, ksma_project_vertices, bench_front, bench_codes, 1, 0)
+CASE(bench_project_clip_c, ksma_project_vertices_c, bench_front, bench_codes, 1, 0)
 CASE(bench_project_clip_plain, project_plain_loop, bench_front, bench_codes, 1, 0)
-CASE(bench_project_lazy, shz_dce_project_vertices, bench_front, bench_codes, 1, 1)
-CASE(bench_project_lazy_c, shz_dce_project_vertices_c, bench_front, bench_codes, 1, 1)
+CASE(bench_project_lazy, ksma_project_vertices, bench_front, bench_codes, 1, 1)
+CASE(bench_project_lazy_c, ksma_project_vertices_c, bench_front, bench_codes, 1, 1)
 CASE(bench_project_lazy_plain, project_plain_loop, bench_front, bench_codes, 1, 1)
-CASE(bench_project_inside, shz_dce_project_vertices, bench_front, bench_codes, 0, 0)
-CASE(bench_project_inside_c, shz_dce_project_vertices_c, bench_front, bench_codes, 0, 0)
+CASE(bench_project_inside, ksma_project_vertices, bench_front, bench_codes, 0, 0)
+CASE(bench_project_inside_c, ksma_project_vertices_c, bench_front, bench_codes, 0, 0)
 CASE(bench_project_inside_plain, project_plain_loop, bench_front, bench_codes, 0, 0)
-CASE(bench_project_near, shz_dce_project_vertices, bench_behind, bench_codes, 1, 1)
-CASE(bench_project_near_c, shz_dce_project_vertices_c, bench_behind, bench_codes, 1, 1)
+CASE(bench_project_near, ksma_project_vertices, bench_behind, bench_codes, 1, 1)
+CASE(bench_project_near_c, ksma_project_vertices_c, bench_behind, bench_codes, 1, 1)
 CASE(bench_project_near_plain, project_plain_loop, bench_behind, bench_codes, 1, 1)
-CASE(bench_project_skip, shz_dce_project_vertices, bench_front, bench_marks, 1, 1)
-CASE(bench_project_skip_c, shz_dce_project_vertices_c, bench_front, bench_marks, 1, 1)
+CASE(bench_project_skip, ksma_project_vertices, bench_front, bench_marks, 1, 1)
+CASE(bench_project_skip_c, ksma_project_vertices_c, bench_front, bench_marks, 1, 1)
 CASE(bench_project_skip_plain, project_plain_loop, bench_front, bench_marks, 1, 1)

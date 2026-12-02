@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE test tool: sh4run's own test, the functions both sides run
+/* KOSMOS Maths test tool: sh4run's own test, the functions both sides run
 
    selftest_funcs.h
    Copyright (c) 2026 Jilted Valkyrie

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the loops the vector cycle ESTIMATES are made from
+/* KOSMOS Maths tests: the loops the vector cycle ESTIMATES are made from
 
    vector_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -8,14 +8,14 @@
    Built by sh-elf-gcc with the -ffast-math flags and run by tests/sh4run/sh4bench: every bench_ function is a loop over the elements of its
    arrays (random floats in [-1, 1)). An element is one item of the batch: a 3-vector, a 4-vector, or for dot4 a quad of four pairs.
    The "_shz" loops are SH4ZAM's routines called by value per element, as a caller writes them today. The "_dce" and "_batch" loops are the
-   routines of shz_dce_vector.h; "_c" is the plain C form of the same routine. The "try_" loops are one-call FIPR forms that were measured and
+   routines of ksma_vector.h; "_c" is the plain C form of the same routine. The "try_" loops are one-call FIPR forms that were measured and
    NOT shipped (they did not reach a 15% gain): their code lives here, not in the header.
    The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
 /* the FIPR bodies of the length and of the 4-vector normalisation are tested here: by default they are SH4ZAM's routines, called underneath */
-/* SHZ_DCE_REWORK_FIPR is gone (shz_dce_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
-#include <sh4zam_dce/shz_dce_vector.h>
+/* KSMA_REWORK_FIPR is gone (ksma_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
+#include <kosmaths/ksma_vector.h>
 
 #define R SHZ_RESTRICT
 
@@ -28,11 +28,11 @@ void bench_dot_shz(float *R out, const shz_vec3_t *R a, const shz_vec3_t *R b, s
 }
 
 void bench_dot_c(float *R out, const shz_vec3_t *R a, const shz_vec3_t *R b, size_t n) {
-    shz_dce_vec3_dot_batch_c(out, a, b, n);
+    ksma_vec3_dot_batch_c(out, a, b, n);
 }
 
 void bench_dot_batch(float *R out, const shz_vec3_t *R a, const shz_vec3_t *R b, size_t n) {
-    shz_dce_vec3_dot_batch(out, a, b, n);
+    ksma_vec3_dot_batch(out, a, b, n);
 }
 
 /* ---- four dot products per element (a quad of pairs) ---- */
@@ -48,7 +48,7 @@ void bench_dot4_shz(shz_vec4_t *R out, const shz_vec3_t *R a, const shz_vec3_t *
 void bench_dot4_dce(shz_vec4_t *R out, const shz_vec3_t *R a, const shz_vec3_t *R b, size_t n) {
     size_t q;
     for (q = 0; q < n; q++)
-        out[q] = shz_dce_vec3_dot4(a + 4 * q, b + 4 * q);
+        out[q] = ksma_vec3_dot4(a + 4 * q, b + 4 * q);
 }
 
 /* ---- cross products ---- */
@@ -60,7 +60,7 @@ void bench_cross_shz(shz_vec3_t *R out, const shz_vec3_t *R a, const shz_vec3_t 
 }
 
 void bench_cross_batch(shz_vec3_t *R out, const shz_vec3_t *R a, const shz_vec3_t *R b, size_t n) {
-    shz_dce_vec3_cross_batch(out, a, b, n);
+    ksma_vec3_cross_batch(out, a, b, n);
 }
 
 /* experiments on the cross product's loop shape (not in the header): restrict on every pointer, and two elements an iteration */
@@ -102,7 +102,7 @@ void bench_normalize_shz(shz_vec3_t *R out, const shz_vec3_t *R in, const void *
 
 void bench_normalize_batch(shz_vec3_t *R out, const shz_vec3_t *R in, const void *unused, size_t n) {
     (void)unused;
-    shz_dce_vec3_normalize_batch(out, in, n);
+    ksma_vec3_normalize_batch(out, in, n);
 }
 
 void bench_normalize_safe_shz(shz_vec3_t *R out, const shz_vec3_t *R in, const void *unused, size_t n) {
@@ -123,7 +123,7 @@ void bench_vec4_normalize_dce(shz_vec4_t *R out, const shz_vec4_t *R in, const v
     size_t i;
     (void)unused;
     for (i = 0; i < n; i++)
-        out[i] = shz_dce_vec4_normalize(in[i]);
+        out[i] = ksma_vec4_normalize(in[i]);
 }
 
 /* ---- lengths ---- */
@@ -139,7 +139,7 @@ void bench_magnitude_dce(float *R out, const shz_vec3_t *R in, const void *unuse
     size_t i;
     (void)unused;
     for (i = 0; i < n; i++)
-        out[i] = shz_dce_vec3_magnitude_fipr(in[i]);
+        out[i] = ksma_vec3_magnitude_fipr(in[i]);
 }
 
 void bench_magnitude_fsrra_shz(float *R out, const shz_vec3_t *R in, const void *unused, size_t n) {

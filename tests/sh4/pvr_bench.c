@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_pvr.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_pvr.h, the loops its cycle ESTIMATES are made from
 
    pvr_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,7 +10,7 @@
    The routine; its plain C form (the loop it replaces, with the FSRRA reciprocal); the same loop with a divide for 1 / W.
 */
 
-#include <sh4zam_dce/shz_dce_pvr.h>
+#include <kosmaths/ksma_pvr.h>
 
 #define R SHZ_RESTRICT
 
@@ -34,6 +34,6 @@ static void pvr_divide_loop(float *R out, const float *R in, size_t n) {
     }
 }
 
-void bench_pvr_project(float *R out, const float *R in, const float *R unused, size_t n) { (void)unused; shz_xmtrx_load_4x4(&bench_view); shz_dce_pvr_project(out, in, n); }
-void bench_pvr_project_c(float *R out, const float *R in, const float *R unused, size_t n) { (void)unused; shz_xmtrx_load_4x4(&bench_view); shz_dce_pvr_project_c(out, in, n); }
+void bench_pvr_project(float *R out, const float *R in, const float *R unused, size_t n) { (void)unused; shz_xmtrx_load_4x4(&bench_view); ksma_pvr_project(out, in, n); }
+void bench_pvr_project_c(float *R out, const float *R in, const float *R unused, size_t n) { (void)unused; shz_xmtrx_load_4x4(&bench_view); ksma_pvr_project_c(out, in, n); }
 void bench_pvr_project_divide(float *R out, const float *R in, const float *R unused, size_t n) { (void)unused; shz_xmtrx_load_4x4(&bench_view); pvr_divide_loop(out, in, n); }

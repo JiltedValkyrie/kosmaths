@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqsend.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_sqsend.h, the SH-4 side
 
    sqsend_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -13,42 +13,42 @@
 */
 
 #define _arch_dreamcast 1
-#define SHZ_DCE_SQSEND_NO_QACR_CHECK 1   /* QACR is a hardware register: the interpreter has none */
+#define KSMA_SQSEND_NO_QACR_CHECK 1   /* QACR is a hardware register: the interpreter has none */
 
-#include <sh4zam_dce/shz_dce_sqsend.h>
+#include <kosmaths/ksma_sqsend.h>
 
 #include "sqsend_jobs.h"
 
 #define P(type, addr) ((type)(uintptr_t)(addr))
-#define R(addr)  P(const shz_dce_sqsend_rec_t *, addr)
-#define M(addr)  P(const shz_dce_sqsend_mvtx_t *, addr)
-#define G(addr)  P(const shz_dce_sqsend_gvtx_t *, addr)
+#define R(addr)  P(const ksma_sqsend_rec_t *, addr)
+#define M(addr)  P(const ksma_sqsend_mvtx_t *, addr)
+#define G(addr)  P(const ksma_sqsend_gvtx_t *, addr)
 #define I(addr)  P(const uint16_t *, addr)
 
 uint32_t pvr_dr_addr = 0xe0000000u;   /* KallistiOS's (pvr_globals.c); no KallistiOS is linked */
 
 /* the C senders */
-void t_ground_aos(job_sq_t *j)  { j->ret = shz_dce_sqsend_ground_aos(j->sq, G(j->a), G(j->b), j->n0); }
-void t_model_aos(job_sq_t *j)   { j->ret = shz_dce_sqsend_model_aos(j->sq, M(j->a), I(j->b), j->n0); }
-void t_ground_rec_c(job_sq_t *j) { j->ret = shz_dce_sqsend_ground_rec_c(j->sq, R(j->a), R(j->a) + j->n0, j->n0, (int)j->n1); }
-void t_batch_rec_c(job_sq_t *j) { j->ret = shz_dce_sqsend_model_batch_rec_c(j->sq, R(j->a), I(j->b), j->n0, j->n1 & 0xffffu, (int)(j->n1 >> 16)); }
+void t_ground_aos(job_sq_t *j)  { j->ret = ksma_sqsend_ground_aos(j->sq, G(j->a), G(j->b), j->n0); }
+void t_model_aos(job_sq_t *j)   { j->ret = ksma_sqsend_model_aos(j->sq, M(j->a), I(j->b), j->n0); }
+void t_ground_rec_c(job_sq_t *j) { j->ret = ksma_sqsend_ground_rec_c(j->sq, R(j->a), R(j->a) + j->n0, j->n0, (int)j->n1); }
+void t_batch_rec_c(job_sq_t *j) { j->ret = ksma_sqsend_model_batch_rec_c(j->sq, R(j->a), I(j->b), j->n0, j->n1 & 0xffffu, (int)(j->n1 >> 16)); }
 
 /* the asm senders by name; row1 follows row0 (b unused for the grounds) */
-void t_ground_fmovd(job_sq_t *j) { j->ret = shz_dce_sqsend_ground_fmovd(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
-void t_model_fmovd(job_sq_t *j)  { j->ret = shz_dce_sqsend_model_fmovd(j->sq, R(j->a), I(j->b), j->n0); }
-void t_ground_swp(job_sq_t *j)   { j->ret = shz_dce_sqsend_ground_fmovd_swp(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
-void t_ground_swp_stamp(job_sq_t *j) { j->ret = shz_dce_sqsend_ground_fmovd_swp_stamp(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
-void t_ground_swp_xm(job_sq_t *j) { j->ret = shz_dce_sqsend_ground_fmovd_swp_xmtrx(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
-void t_batch(job_sq_t *j)        { j->ret = shz_dce_sqsend_model_batch_fmovd_swp(j->sq, R(j->a), I(j->b), j->n0, j->n1); }
-void t_batch_stamp(job_sq_t *j)  { j->ret = shz_dce_sqsend_model_batch_fmovd_swp_stamp(j->sq, R(j->a), I(j->b), j->n0, j->n1); }
-void t_batch16(job_sq_t *j)      { j->ret = shz_dce_sqsend_model_batch_16b_swp(j->sq, M(j->a), I(j->b), j->n0, j->n1); }
-void t_batch16_pf2(job_sq_t *j)  { j->ret = shz_dce_sqsend_model_batch_16b_swp_pf2(j->sq, M(j->a), I(j->b), j->n0, j->n1); }
-void t_ground16(job_sq_t *j)     { j->ret = shz_dce_sqsend_ground_16b_swp(j->sq, M(j->a), M(j->a) + j->n0, j->n0, j->u0, j->du, j->v0, j->v1); }
+void t_ground_fmovd(job_sq_t *j) { j->ret = ksma_sqsend_ground_fmovd(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
+void t_model_fmovd(job_sq_t *j)  { j->ret = ksma_sqsend_model_fmovd(j->sq, R(j->a), I(j->b), j->n0); }
+void t_ground_swp(job_sq_t *j)   { j->ret = ksma_sqsend_ground_fmovd_swp(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
+void t_ground_swp_stamp(job_sq_t *j) { j->ret = ksma_sqsend_ground_fmovd_swp_stamp(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
+void t_ground_swp_xm(job_sq_t *j) { j->ret = ksma_sqsend_ground_fmovd_swp_xmtrx(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
+void t_batch(job_sq_t *j)        { j->ret = ksma_sqsend_model_batch_fmovd_swp(j->sq, R(j->a), I(j->b), j->n0, j->n1); }
+void t_batch_stamp(job_sq_t *j)  { j->ret = ksma_sqsend_model_batch_fmovd_swp_stamp(j->sq, R(j->a), I(j->b), j->n0, j->n1); }
+void t_batch16(job_sq_t *j)      { j->ret = ksma_sqsend_model_batch_16b_swp(j->sq, M(j->a), I(j->b), j->n0, j->n1); }
+void t_batch16_pf2(job_sq_t *j)  { j->ret = ksma_sqsend_model_batch_16b_swp_pf2(j->sq, M(j->a), I(j->b), j->n0, j->n1); }
+void t_ground16(job_sq_t *j)     { j->ret = ksma_sqsend_ground_16b_swp(j->sq, M(j->a), M(j->a) + j->n0, j->n0, j->u0, j->du, j->v0, j->v1); }
 
-/* the defaults (SHZ_DCE_SQSEND_STAMP as this build has it: 0 unless the build line sets it) */
-void t_def_ground(job_sq_t *j)   { j->ret = shz_dce_sqsend_ground(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
-void t_def_model(job_sq_t *j)    { j->ret = shz_dce_sqsend_model(j->sq, R(j->a), I(j->b), j->n0); }
-void t_def_batch(job_sq_t *j)    { j->ret = shz_dce_sqsend_model_batch(j->sq, R(j->a), I(j->b), j->n0, j->n1); }
+/* the defaults (KSMA_SQSEND_STAMP as this build has it: 0 unless the build line sets it) */
+void t_def_ground(job_sq_t *j)   { j->ret = ksma_sqsend_ground(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
+void t_def_model(job_sq_t *j)    { j->ret = ksma_sqsend_model(j->sq, R(j->a), I(j->b), j->n0); }
+void t_def_batch(job_sq_t *j)    { j->ret = ksma_sqsend_model_batch(j->sq, R(j->a), I(j->b), j->n0, j->n1); }
 
 /* FPSCR.PR = 1 at the sender's entry. GCC does not know these two asm statements change the mode, so it calls the sender with
    PR = 1, as an inlined sender meets it after a double operation. The sender must work and give back PR = 1. */
@@ -74,11 +74,11 @@ PR1(ground16, t_ground16)
 /* The same as a client meets it: a uint32_t -> float conversion (through double on the SH-4) just before an inlined default. */
 void t_conv_ground(job_sq_t *j) {
     *P(float *, j->x) = (float)j->qa;
-    j->ret = shz_dce_sqsend_ground(j->sq, R(j->a), R(j->a) + j->n0, j->n0);
+    j->ret = ksma_sqsend_ground(j->sq, R(j->a), R(j->a) + j->n0, j->n0);
 }
 void t_conv_ground16(job_sq_t *j) {
     *P(float *, j->x) = (float)j->qa;
-    j->ret = shz_dce_sqsend_ground_16b_swp(j->sq, M(j->a), M(j->a) + j->n0, j->n0, j->u0, j->du, j->v0, j->v1);
+    j->ret = ksma_sqsend_ground_16b_swp(j->sq, M(j->a), M(j->a) + j->n0, j->n0, j->u0, j->du, j->v0, j->v1);
 }
 
 /* A buffer filled through uint64_t, sent, filled again, sent again. The two bodies are called through a volatile pointer so that
@@ -88,18 +88,18 @@ void t_conv_ground16(job_sq_t *j) {
 uint32_t t_alias_stage_(uint32_t sq, uint64_t *st, const uint64_t *qa, const uint64_t *qb) {
     unsigned i;
     for (i = 0; i < 16; i++) st[i] = qa[i];
-    sq = shz_dce_sqsend_ground(sq, (const shz_dce_sqsend_rec_t *)st, (const shz_dce_sqsend_rec_t *)st + 2, 2);
+    sq = ksma_sqsend_ground(sq, (const ksma_sqsend_rec_t *)st, (const ksma_sqsend_rec_t *)st + 2, 2);
     for (i = 0; i < 16; i++) st[i] = qb[i];
-    return shz_dce_sqsend_ground(sq, (const shz_dce_sqsend_rec_t *)st, (const shz_dce_sqsend_rec_t *)st + 2, 2);
+    return ksma_sqsend_ground(sq, (const ksma_sqsend_rec_t *)st, (const ksma_sqsend_rec_t *)st + 2, 2);
 }
-uint32_t t_alias_idx_(uint32_t sq, const shz_dce_sqsend_rec_t *verts, uint64_t *ix, uint64_t a, uint64_t b) {
+uint32_t t_alias_idx_(uint32_t sq, const ksma_sqsend_rec_t *verts, uint64_t *ix, uint64_t a, uint64_t b) {
     ix[0] = a;
-    sq = shz_dce_sqsend_model_batch(sq, verts, (const uint16_t *)ix, 1, 4);
+    sq = ksma_sqsend_model_batch(sq, verts, (const uint16_t *)ix, 1, 4);
     ix[0] = b;
-    return shz_dce_sqsend_model_batch(sq, verts, (const uint16_t *)ix, 1, 4);
+    return ksma_sqsend_model_batch(sq, verts, (const uint16_t *)ix, 1, 4);
 }
 uint32_t (*volatile t_alias_stage_p)(uint32_t, uint64_t *, const uint64_t *, const uint64_t *) = t_alias_stage_;
-uint32_t (*volatile t_alias_idx_p)(uint32_t, const shz_dce_sqsend_rec_t *, uint64_t *, uint64_t, uint64_t) = t_alias_idx_;
+uint32_t (*volatile t_alias_idx_p)(uint32_t, const ksma_sqsend_rec_t *, uint64_t *, uint64_t, uint64_t) = t_alias_idx_;
 void t_alias_stage(job_sq_t *j) { j->ret = t_alias_stage_p(j->sq, P(uint64_t *, j->x), P(const uint64_t *, j->qa), P(const uint64_t *, j->qb)); }
 void t_alias_idx(job_sq_t *j) {
     const uint64_t *q = P(const uint64_t *, j->qa);
@@ -108,9 +108,9 @@ void t_alias_idx(job_sq_t *j) {
 
 /* A record array on the stack (the interpreter's stack is a multiple of 8 only every other call): the type's alignment must hold. */
 void t_stack_rec(job_sq_t *j) {
-    shz_dce_sqsend_rec_t local[4];
+    ksma_sqsend_rec_t local[4];
     unsigned i;
     for (i = 0; i < 4u; i++) local[i] = R(j->a)[i];
     j->x = (uint32_t)(uintptr_t)local;
-    j->ret = shz_dce_sqsend_model(j->sq, local, I(j->b), 4u);
+    j->ret = ksma_sqsend_model(j->sq, local, I(j->b), 4u);
 }

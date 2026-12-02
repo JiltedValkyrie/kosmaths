@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records vector_check.c hands to vector_kernels.c
+/* KOSMOS Maths tests: the records vector_check.c hands to vector_kernels.c
 
    vector_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

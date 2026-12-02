@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_pvr.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_pvr.h as the SH-4 runs it
 
    pvr_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -15,7 +15,7 @@
    - the input sits on a multiple of 4 that is not one of 8; the output on a multiple of 32, and once on a multiple of 4 only
 */
 
-#include <sh4zam_dce/shz_dce_pvr.h>
+#include <kosmaths/ksma_pvr.h>
 
 #include "sh4_check.h"
 #include "pvr_jobs.h"

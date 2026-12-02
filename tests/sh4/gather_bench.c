@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_gather.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_gather.h, the loops its cycle ESTIMATES are made from
 
    gather_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -14,7 +14,7 @@
    The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <sh4zam_dce/shz_dce_gather.h>
+#include <kosmaths/ksma_gather.h>
 
 #include <stddef.h>
 
@@ -59,7 +59,7 @@ static inline uint32_t bench_get(const uint8_t *bytes, uint32_t *pos, unsigned n
 
 void bench_unpack3_11_11_10(void *out, const void *in0, const void *in1, size_t n) {
     (void)in1;
-    shz_dce_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 11, 11, 10, bench_ax, bench_ay, bench_az, bench_idx, n);
+    ksma_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 11, 11, 10, bench_ax, bench_ay, bench_az, bench_idx, n);
 }
 
 void bench_unpack3_x8_11_11_10(void *out, const void *in0, const void *in1, size_t n) {
@@ -68,13 +68,13 @@ void bench_unpack3_x8_11_11_10(void *out, const void *in0, const void *in1, size
     (void)in1;
     for (b = 0; b < n; b += 8) {
         const size_t m = n - b < 8 ? n - b : 8;
-        shz_dce_unpack3_gather(o + b, (const uint32_t *)in0, 11, 11, 10, bench_ax, bench_ay, bench_az, bench_idx + b, m);
+        ksma_unpack3_gather(o + b, (const uint32_t *)in0, 11, 11, 10, bench_ax, bench_ay, bench_az, bench_idx + b, m);
     }
 }
 
 void bench_unpack3_nopf_11_11_10(void *out, const void *in0, const void *in1, size_t n) {
     (void)in1;
-    shz_dce_gather_unpack3_core((float (*)[3])out, (const uint32_t *)in0, 11, 11, 10, bench_ax, bench_ay, bench_az, bench_idx, n, 0);
+    ksma_gather_unpack3_core((float (*)[3])out, (const uint32_t *)in0, 11, 11, 10, bench_ax, bench_ay, bench_az, bench_idx, n, 0);
 }
 
 void bench_unpack3_bytes_11_11_10(void *out, const void *in0, const void *in1, size_t n) {
@@ -95,7 +95,7 @@ void bench_unpack3_bytes_11_11_10(void *out, const void *in0, const void *in1, s
 
 void bench_unpack3_12_10_10(void *out, const void *in0, const void *in1, size_t n) {
     (void)in1;
-    shz_dce_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 12, 10, 10, bench_ax, bench_ay, bench_az, bench_idx, n);
+    ksma_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 12, 10, 10, bench_ax, bench_ay, bench_az, bench_idx, n);
 }
 
 void bench_unpack3_x8_12_10_10(void *out, const void *in0, const void *in1, size_t n) {
@@ -104,13 +104,13 @@ void bench_unpack3_x8_12_10_10(void *out, const void *in0, const void *in1, size
     (void)in1;
     for (b = 0; b < n; b += 8) {
         const size_t m = n - b < 8 ? n - b : 8;
-        shz_dce_unpack3_gather(o + b, (const uint32_t *)in0, 12, 10, 10, bench_ax, bench_ay, bench_az, bench_idx + b, m);
+        ksma_unpack3_gather(o + b, (const uint32_t *)in0, 12, 10, 10, bench_ax, bench_ay, bench_az, bench_idx + b, m);
     }
 }
 
 void bench_unpack3_nopf_12_10_10(void *out, const void *in0, const void *in1, size_t n) {
     (void)in1;
-    shz_dce_gather_unpack3_core((float (*)[3])out, (const uint32_t *)in0, 12, 10, 10, bench_ax, bench_ay, bench_az, bench_idx, n, 0);
+    ksma_gather_unpack3_core((float (*)[3])out, (const uint32_t *)in0, 12, 10, 10, bench_ax, bench_ay, bench_az, bench_idx, n, 0);
 }
 
 void bench_unpack3_bytes_12_10_10(void *out, const void *in0, const void *in1, size_t n) {
@@ -131,7 +131,7 @@ void bench_unpack3_bytes_12_10_10(void *out, const void *in0, const void *in1, s
 
 void bench_unpack3_11_10_9(void *out, const void *in0, const void *in1, size_t n) {
     (void)in1;
-    shz_dce_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 11, 10, 9, bench_ax, bench_ay, bench_az, bench_idx, n);
+    ksma_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 11, 10, 9, bench_ax, bench_ay, bench_az, bench_idx, n);
 }
 
 void bench_unpack3_bytes_11_10_9(void *out, const void *in0, const void *in1, size_t n) {
@@ -153,7 +153,7 @@ void bench_unpack3_bytes_11_10_9(void *out, const void *in0, const void *in1, si
 void bench_copy3(void *out, const void *in0, const void *in1, size_t n) {
     (void)in0;
     (void)in1;
-    shz_dce_copy3_gather((float (*)[3])out, bench_tab, bench_idx, n);
+    ksma_copy3_gather((float (*)[3])out, bench_tab, bench_idx, n);
 }
 
 /* the scalar copy the unpacked gather replaces: three float moves an entry, in a plain loop */
@@ -177,7 +177,7 @@ void bench_copy3_x8(void *out, const void *in0, const void *in1, size_t n) {
     (void)in1;
     for (b = 0; b < n; b += 8) {
         const size_t m = n - b < 8 ? n - b : 8;
-        shz_dce_copy3_gather(o + b, bench_tab, bench_idx + b, m);
+        ksma_copy3_gather(o + b, bench_tab, bench_idx + b, m);
     }
 }
 
@@ -186,12 +186,12 @@ void bench_copy3_x8(void *out, const void *in0, const void *in1, size_t n) {
 void bench_prefetch_gather_11_11_10(void *out, const void *in0, const void *in1, size_t n) {
     (void)out;
     (void)in1;
-    shz_dce_prefetch_gather((const uint32_t *)in0, 32u, bench_idx, n);
+    ksma_prefetch_gather((const uint32_t *)in0, 32u, bench_idx, n);
 }
 
 void bench_prefetch_copy3(void *out, const void *in0, const void *in1, size_t n) {
     (void)out;
     (void)in0;
     (void)in1;
-    shz_dce_prefetch_copy3_gather(bench_tab, bench_idx, n);
+    ksma_prefetch_copy3_gather(bench_tab, bench_idx, n);
 }

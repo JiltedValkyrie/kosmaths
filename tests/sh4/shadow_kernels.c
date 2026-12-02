@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_shadow.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_shadow.h, the SH-4 side
 
    shadow_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -14,7 +14,7 @@
    This file is also the compile check of the header: it instantiates every public routine, so every asm block is assembled.
 */
 
-#include <sh4zam_dce/shz_dce_shadow.h>
+#include <kosmaths/ksma_shadow.h>
 
 #include "shadow_jobs.h"
 
@@ -34,19 +34,19 @@ static void before_plain(const float m[16], const float p[3], float w, float out
     for (c = 0; c < 4; c++) out[c] = p[0] * m[c] + p[1] * m[4 + c] + p[2] * m[8 + c] + w * m[12 + c];
 }
 
-static int before_tap_lit(const shz_dce_shadow_map_t *m, int x, int y, unsigned ref) {
+static int before_tap_lit(const ksma_shadow_map_t *m, int x, int y, unsigned ref) {
     if (x < 0 || y < 0 || x >= (int)m->size || y >= (int)m->size) return 1;
     return m->depth[(size_t)y * m->size + (unsigned)x] <= ref;
 }
 
 /* the point-only compare, for a degenerate solve: the library's lit read, with the plain transform of the point */
-static float before_lit(const shz_dce_shadow_map_t *m, const float M[16], const float x[3], float bias) {
+static float before_lit(const ksma_shadow_map_t *m, const float M[16], const float x[3], float bias) {
     float h[4], iw, tx, ty, fx, fy, k;
     unsigned ref;
     int ix, iy;
 
     before_plain(M, x, 1.0f, h);
-    if (!shz_dce_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1.0f;
+    if (!ksma_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1.0f;
     iw = shz_divf(1.0f, h[3]);
     tx = (h[0] * iw + 1.0f) * 0.5f * (float)m->size;
     ty = (h[1] * iw + 1.0f) * 0.5f * (float)m->size;
@@ -62,14 +62,14 @@ static float before_lit(const shz_dce_shadow_map_t *m, const float M[16], const 
                      shz_lerpf((float)before_tap_lit(m, ix, iy + 1, ref), (float)before_tap_lit(m, ix + 1, iy + 1, ref), fx), fy);
 }
 
-static float before_texel(const shz_dce_shadow_map_t *m, const float h[4], float iw, const float g1[4], const float g2[4], float delta) {
+static float before_texel(const ksma_shadow_map_t *m, const float h[4], float iw, const float g1[4], const float g2[4], float delta) {
     const float half = 0.5f * (float)m->size, u0 = h[0] * iw, v0 = h[1] * iw;
     const float a3 = h[3] + delta * g1[3], b3 = h[3] + delta * g2[3];
     float ia, ib, u1, v1, u2, v2, area;
 
-    if (!shz_dce_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1e30f;
-    if (!shz_dce_shadow_finite_(a3) || !(a3 > m->w_eps || a3 < -m->w_eps)) return 1e30f;
-    if (!shz_dce_shadow_finite_(b3) || !(b3 > m->w_eps || b3 < -m->w_eps)) return 1e30f;
+    if (!ksma_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1e30f;
+    if (!ksma_shadow_finite_(a3) || !(a3 > m->w_eps || a3 < -m->w_eps)) return 1e30f;
+    if (!ksma_shadow_finite_(b3) || !(b3 > m->w_eps || b3 < -m->w_eps)) return 1e30f;
     ia = shz_divf(1.0f, a3);
     ib = shz_divf(1.0f, b3);
     u1 = ((h[0] + delta * g1[0]) * ia - u0) * half; v1 = ((h[1] + delta * g1[1]) * ia - v0) * half;
@@ -80,7 +80,7 @@ static float before_texel(const shz_dce_shadow_map_t *m, const float h[4], float
     return shz_sqrtf(shz_divf(delta * delta, area));
 }
 
-static float before_plane(const shz_dce_shadow_map_t *m, const float M[16], const float x[3], const float h[4], float iw,
+static float before_plane(const ksma_shadow_map_t *m, const float M[16], const float x[3], const float h[4], float iw,
                           const float g1[4], const float g2[4], float bias) {
     const float half = 0.5f * (float)m->size, cap = m->slope_max * m->key_scale;
     float s[3][3], det, kx, ky, tx, ty, fx, fy, k0, tap[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -95,7 +95,7 @@ static float before_plane(const shz_dce_shadow_map_t *m, const float M[16], cons
         s[i][2] = g[2];
     }
     det = s[1][0] * s[2][1] - s[1][1] * s[2][0];
-    if (!shz_dce_shadow_finite_(det) || !(det > 1e-12f || det < -1e-12f)) return before_lit(m, M, x, bias);
+    if (!ksma_shadow_finite_(det) || !(det > 1e-12f || det < -1e-12f)) return before_lit(m, M, x, bias);
     det = shz_divf(1.0f, det);
     kx = (s[1][2] * s[2][1] - s[2][2] * s[1][1]) * det;
     ky = (s[2][2] * s[1][0] - s[1][2] * s[2][0]) * det;
@@ -125,7 +125,7 @@ static float before_plane(const shz_dce_shadow_map_t *m, const float M[16], cons
 }
 
 static void before_batch(uint8_t *out, size_t out_stride, const float *pos, size_t stride, size_t n, const float M[16], const float t1[3],
-                         const float t2[3], const shz_dce_shadow_map_t *m) {
+                         const float t2[3], const ksma_shadow_map_t *m) {
     size_t i;
 
     shz_xmtrx_load_unaligned_4x4(M);
@@ -136,7 +136,7 @@ static void before_batch(uint8_t *out, size_t out_stride, const float *pos, size
         before_fwd(x, 1.0f, h);
         before_fwd(t1, 0.0f, g1);
         before_fwd(t2, 0.0f, g2);
-        if (!shz_dce_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) {
+        if (!ksma_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) {
             v = 1.0f;
         } else {
             float bias = m->bias_a;
@@ -157,7 +157,7 @@ static void before_batch(uint8_t *out, size_t out_stride, const float *pos, size
 /* ---- the job ---- */
 
 void t_shadow(job_shadow_t *j) {
-    const shz_dce_shadow_map_t *map = P(const shz_dce_shadow_map_t *, j->map);
+    const ksma_shadow_map_t *map = P(const ksma_shadow_map_t *, j->map);
     const float *M = P(const float *, j->matrix), *t1 = P(const float *, j->t1), *t2 = P(const float *, j->t2);
     const float *pts = P(const float *, j->points);
     float g1[4], g2[4];
@@ -168,8 +168,8 @@ void t_shadow(job_shadow_t *j) {
     b = shz_xmtrx_transform_vec4(shz_vec4_init(t2[0], t2[1], t2[2], 0.0f));
     g1[0] = a.x; g1[1] = a.y; g1[2] = a.z; g1[3] = a.w;
     g2[0] = b.x; g2[1] = b.y; g2[2] = b.z; g2[3] = b.w;
-    shz_dce_shadow_compare_batch(P(uint8_t *, j->out_asm), j->out_stride, pts, j->stride, j->count, map, g1, g2);
-    shz_dce_shadow_compare_batch_sh4(P(uint8_t *, j->out_sh4), j->out_stride, pts, j->stride, j->count, map, g1, g2);
-    shz_dce_shadow_compare_batch_c(P(uint8_t *, j->out_c), j->out_stride, pts, j->stride, j->count, map, g1, g2);
+    ksma_shadow_compare_batch(P(uint8_t *, j->out_asm), j->out_stride, pts, j->stride, j->count, map, g1, g2);
+    ksma_shadow_compare_batch_sh4(P(uint8_t *, j->out_sh4), j->out_stride, pts, j->stride, j->count, map, g1, g2);
+    ksma_shadow_compare_batch_c(P(uint8_t *, j->out_c), j->out_stride, pts, j->stride, j->count, map, g1, g2);
     before_batch(P(uint8_t *, j->out_before), j->out_stride, pts, j->stride, j->count, M, t1, t2, map);
 }

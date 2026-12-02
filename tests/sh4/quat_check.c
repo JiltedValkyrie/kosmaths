@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_quat.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_quat.h as the SH-4 runs it
 
    quat_check.c
    Copyright (c) 2026 Jilted Valkyrie

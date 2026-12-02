@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_vector.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_vector.h, the SH-4 side
 
    vector_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -12,8 +12,8 @@
 */
 
 /* the FIPR bodies of the length and of the 4-vector normalisation are tested here: by default they are SH4ZAM's routines, called underneath */
-/* SHZ_DCE_REWORK_FIPR is gone (shz_dce_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
-#include <sh4zam_dce/shz_dce_vector.h>
+/* KSMA_REWORK_FIPR is gone (ksma_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
+#include <kosmaths/ksma_vector.h>
 
 #include "vector_jobs.h"
 
@@ -25,17 +25,17 @@ void t_dot_batch(job_dot_t *j) {
     float *one = P(float *, j->out_one);
     uint32_t i;
 
-    shz_dce_vec3_dot_batch(P(float *, j->out_asm), a, b, j->count);
-    shz_dce_vec3_dot_batch_c(P(float *, j->out_c), a, b, j->count);
+    ksma_vec3_dot_batch(P(float *, j->out_asm), a, b, j->count);
+    ksma_vec3_dot_batch_c(P(float *, j->out_c), a, b, j->count);
     for (i = 0; i < j->count; i++)   /* one element at a time, by the single-element FIPR the batch's odd tail uses */
-        one[i] = shz_dce_vec3_dot_fipr_one_sh4(a + i, b + i);
+        one[i] = ksma_vec3_dot_fipr_one_sh4(a + i, b + i);
 }
 
 void t_dot4(job_dot4_t *j) {
     const shz_vec3_t *a = P(const shz_vec3_t *, j->a);
     const shz_vec3_t *b = P(const shz_vec3_t *, j->b);
     float *ref = P(float *, j->out_ref);
-    shz_vec4_t r = shz_dce_vec3_dot4(a, b);
+    shz_vec4_t r = ksma_vec3_dot4(a, b);
     int k;
 
     *P(shz_vec4_t *, j->out_c) = r;
@@ -50,7 +50,7 @@ void t_cross_batch(job_cross_t *j) {
 
     for (i = 0; i < j->count; i++)   /* before the batch: its out may be a (in place) */
         ref[i] = shz_vec3_cross(a[i], b[i]);
-    shz_dce_vec3_cross_batch(P(shz_vec3_t *, j->out_asm), a, b, j->count);
+    ksma_vec3_cross_batch(P(shz_vec3_t *, j->out_asm), a, b, j->count);
 }
 
 void t_normalize_batch(job_norm_t *j) {
@@ -60,7 +60,7 @@ void t_normalize_batch(job_norm_t *j) {
 
     for (i = 0; i < j->count; i++)   /* before the batch: its out may be in (in place) */
         ref[i] = shz_vec3_normalize(in[i]);
-    shz_dce_vec3_normalize_batch(P(shz_vec3_t *, j->out_c), in, j->count);
+    ksma_vec3_normalize_batch(P(shz_vec3_t *, j->out_c), in, j->count);
 }
 
 void t_one(job_one_t *j) {
@@ -69,7 +69,7 @@ void t_one(job_one_t *j) {
     uint32_t i;
 
     for (i = 0; i < j->count; i++) {
-        om[i] = shz_dce_vec3_magnitude_fipr(a[i]);
+        om[i] = ksma_vec3_magnitude_fipr(a[i]);
         rm[i] = shz_vec3_magnitude(a[i]);
     }
 }
@@ -80,7 +80,7 @@ void t_one4(job_one4_t *j) {
     uint32_t i;
 
     for (i = 0; i < j->count; i++) {
-        o[i] = shz_dce_vec4_normalize(in[i]);
+        o[i] = ksma_vec4_normalize(in[i]);
         r[i] = shz_vec4_normalize(in[i]);
     }
 }

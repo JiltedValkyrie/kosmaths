@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqsend.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_sqsend.h, the loops its cycle ESTIMATES are made from
 
    sqsend_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -15,9 +15,9 @@
 */
 
 #define _arch_dreamcast 1
-#define SHZ_DCE_SQSEND_NO_QACR_CHECK 1
+#define KSMA_SQSEND_NO_QACR_CHECK 1
 
-#include <sh4zam_dce/shz_dce_sqsend.h>
+#include <kosmaths/ksma_sqsend.h>
 
 #define R SHZ_RESTRICT
 #define SQ 0xe0000000u
@@ -28,31 +28,31 @@ static const uint16_t bench_idx[3u * 256u];   /* zero: every index names vertex 
 void bench_fp_enter_leave(void *R out, const void *R in0, const void *R in1, size_t n) {
     uint32_t t, u;
     (void)out; (void)in0; (void)in1;
-    while (n--) __asm__ __volatile__(SHZ_DCE_SQSEND_FP_ENTER_("%0", "%1") "fschg\n\t" "fschg\n\t" SHZ_DCE_SQSEND_FP_LEAVE_ : "=&r" (t), "=&r" (u) : : "memory");
+    while (n--) __asm__ __volatile__(KSMA_SQSEND_FP_ENTER_("%0", "%1") "fschg\n\t" "fschg\n\t" KSMA_SQSEND_FP_LEAVE_ : "=&r" (t), "=&r" (u) : : "memory");
 }
 void bench_fp_fschg2(void *R out, const void *R in0, const void *R in1, size_t n) {
     (void)out; (void)in0; (void)in1;
     while (n--) __asm__ __volatile__("fschg\n\t" "fschg\n\t" : : : "memory");
 }
 
-#define G(in) ((const shz_dce_sqsend_rec_t *)(in))
-void bench_ground_pass(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)shz_dce_sqsend_ground_fmovd_swp(SQ, G(in0), G(in1), n); }
-void bench_ground_stamp(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)shz_dce_sqsend_ground_fmovd_swp_stamp(SQ, G(in0), G(in1), n); }
-void bench_ground_xmtrx(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)shz_dce_sqsend_ground_fmovd_swp_xmtrx(SQ, G(in0), G(in1), n); }
-void bench_ground_v1(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)shz_dce_sqsend_ground_fmovd(SQ, G(in0), G(in1), n); }
-void bench_ground_c(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)shz_dce_sqsend_ground_rec_c(SQ, G(in0), G(in1), n, 0); }
+#define G(in) ((const ksma_sqsend_rec_t *)(in))
+void bench_ground_pass(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)ksma_sqsend_ground_fmovd_swp(SQ, G(in0), G(in1), n); }
+void bench_ground_stamp(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)ksma_sqsend_ground_fmovd_swp_stamp(SQ, G(in0), G(in1), n); }
+void bench_ground_xmtrx(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)ksma_sqsend_ground_fmovd_swp_xmtrx(SQ, G(in0), G(in1), n); }
+void bench_ground_v1(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)ksma_sqsend_ground_fmovd(SQ, G(in0), G(in1), n); }
+void bench_ground_c(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)ksma_sqsend_ground_rec_c(SQ, G(in0), G(in1), n, 0); }
 
-void bench_batch_pass(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)in1; (void)shz_dce_sqsend_model_batch_fmovd_swp(SQ, G(in0), bench_idx, n, 3); }
-void bench_batch_stamp(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)in1; (void)shz_dce_sqsend_model_batch_fmovd_swp_stamp(SQ, G(in0), bench_idx, n, 3); }
-void bench_batch_c(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)in1; (void)shz_dce_sqsend_model_batch_rec_c(SQ, G(in0), bench_idx, n, 3, 0); }
+void bench_batch_pass(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)in1; (void)ksma_sqsend_model_batch_fmovd_swp(SQ, G(in0), bench_idx, n, 3); }
+void bench_batch_stamp(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)in1; (void)ksma_sqsend_model_batch_fmovd_swp_stamp(SQ, G(in0), bench_idx, n, 3); }
+void bench_batch_c(void *R out, const void *R in0, const void *R in1, size_t n) { (void)out; (void)in1; (void)ksma_sqsend_model_batch_rec_c(SQ, G(in0), bench_idx, n, 3, 0); }
 
 void bench_call2_pass(void *R out, const void *R in0, const void *R in1, size_t n) {
     uint32_t sq = SQ;
     (void)out;
-    while (n--) sq = shz_dce_sqsend_ground_fmovd_swp(sq, G(in0), G(in1), 2);
+    while (n--) sq = ksma_sqsend_ground_fmovd_swp(sq, G(in0), G(in1), 2);
 }
 void bench_call2_stamp(void *R out, const void *R in0, const void *R in1, size_t n) {
     uint32_t sq = SQ;
     (void)out;
-    while (n--) sq = shz_dce_sqsend_ground_fmovd_swp_stamp(sq, G(in0), G(in1), 2);
+    while (n--) sq = ksma_sqsend_ground_fmovd_swp_stamp(sq, G(in0), G(in1), 2);
 }

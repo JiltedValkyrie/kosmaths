@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_trig.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_trig.h, the loops its cycle ESTIMATES are made from
 
    trig_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -11,21 +11,21 @@
    the variant that was tried, so its "no gain" is a figure. An ESTIMATE from the interpreter's pipeline model, not a console's.
 */
 
-#include <sh4zam_dce/shz_dce_trig.h>
+#include <kosmaths/ksma_trig.h>
 
 #define R SHZ_RESTRICT
 #define F1(name, expr) void name(float *R out, const float *R a, const float *R b, size_t n) { (void)b; for (size_t i = 0; i < n; i++) { const float x = a[i]; out[i] = (expr); } }
 #define F2(name, expr) void name(float *R out, const float *R a, const float *R b, size_t n) { for (size_t i = 0; i < n; i++) { const float x = a[i], y = b[i]; out[i] = (expr); } }
 
 F1(bench_asinf_shz, shz_asinf(x))
-F1(bench_asinf, shz_dce_asinf(x))
+F1(bench_asinf, ksma_asinf(x))
 F1(bench_acosf_shz, shz_acosf(x))
-F1(bench_acosf, shz_dce_acosf(x))
+F1(bench_acosf, ksma_acosf(x))
 
 /* every argument past 1 (x + 2: the range test's other side; the add is the same in every row). The wrappers are SH4ZAM's routines
    (master ff39547), so the _shz rows and the plain rows must cost the same */
-F1(bench_asinf_past1, shz_dce_asinf(x + 2.0f))
-F1(bench_acosf_past1, shz_dce_acosf(x + 2.0f))
+F1(bench_asinf_past1, ksma_asinf(x + 2.0f))
+F1(bench_acosf_past1, ksma_acosf(x + 2.0f))
 
 /* ---- not reworked: the figures behind the header's list ---- */
 

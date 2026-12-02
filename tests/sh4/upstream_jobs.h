@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the record upstream_check.c hands to upstream_kernels.c
+/* KOSMOS Maths tests: the record upstream_check.c hands to upstream_kernels.c
 
    upstream_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

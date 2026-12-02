@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_trig.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_trig.h as the SH-4 runs it
 
    trig_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,14 +10,14 @@
    bits when the bit-exact model is present).
    Pinned to SH4ZAM master ff39547 (2026-11-22): every "SH4ZAM ff39547 claim" below is a promise of that commit, so a later SH4ZAM
    change that breaks one fails here by name. What is checked:
-   - the wrappers: shz_dce_asinf / shz_dce_acosf give shz_asinf / shz_acosf bit for bit, every element
+   - the wrappers: ksma_asinf / ksma_acosf give shz_asinf / shz_acosf bit for bit, every element
    - SH4ZAM's routines against the true angle (the host's asin / acos in double), inside SHZ_ASINF_ERROR_MAX (8e-6 rad), over a sweep
      of [-1, 1] that is dense near 0 and near +-1, and past +-1
    - their special cases: 0, the ends, arguments past +-1, the sign and the odd symmetry of the arcsine
    - every call twice, the scratch registers seeded differently: the results must not change
 */
 
-#include <sh4zam_dce/shz_dce_trig.h>
+#include <kosmaths/ksma_trig.h>
 
 #include "trig_jobs.h"
 #include "sh4_check.h"
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
     if (rc) return rc;
     for (kind = 0; kind < 5; kind++)
         for (rep = 0; rep < (kind == 0 ? 1 : 6); rep++) run(kind);
-    printf("wrapper: shz_dce_asinf / shz_dce_acosf == SH4ZAM's bit for bit, %u elements (%s build); SH4ZAM ff39547's routines: worst error asinf %.3g, acosf %.3g rad, bound %.3g\n",
+    printf("wrapper: ksma_asinf / ksma_acosf == SH4ZAM's bit for bit, %u elements (%s build); SH4ZAM ff39547's routines: worst error asinf %.3g, acosf %.3g rad, bound %.3g\n",
            elements, (built & TRIG_BUILT_FAST) ? "-ffast-math" : "strict", worst_as, worst_ac, (double)SHZ_ASINF_ERROR_MAX);
     return t_done("trig_check");
 }

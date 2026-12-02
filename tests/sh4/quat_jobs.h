@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records quat_check.c hands to quat_kernels.c
+/* KOSMOS Maths tests: the records quat_check.c hands to quat_kernels.c
 
    quat_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

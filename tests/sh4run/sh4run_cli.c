@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE test tool: sh4run from the command line
+/* KOSMOS Maths test tool: sh4run from the command line
 
    sh4run_cli.c
    Copyright (c) 2026 Jilted Valkyrie

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: SH4ZAM's shz_asinf and shz_acosf, the SH-4 side
+/* KOSMOS Maths tests: SH4ZAM's shz_asinf and shz_acosf, the SH-4 side
 
    upstream_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -6,7 +6,7 @@
    Needs: SH4ZAM
 
    Built by sh-elf-gcc (-ml -m4-single; -O2 and -O3; the strict flags and the -ffast-math flags) and run by upstream_check.c through
-   the interpreter (tests/sh4run). This file includes SH4ZAM, nothing of SH4ZAM-DCE: it runs SH4ZAM's own routines.
+   the interpreter (tests/sh4run). This file includes SH4ZAM, nothing of KOSMOS Maths: it runs SH4ZAM's own routines.
 */
 
 #include <sh4zam/shz_sh4zam.h>

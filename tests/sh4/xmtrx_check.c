@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xmtrx.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_xmtrx.h as the SH-4 runs it
 
    xmtrx_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -17,7 +17,7 @@
    - every array sits on a multiple of 4 that is not one of 8
 */
 
-#include <sh4zam_dce/shz_dce_xmtrx.h>
+#include <kosmaths/ksma_xmtrx.h>
 
 #include "sh4_check.h"
 #include "xmtrx_jobs.h"

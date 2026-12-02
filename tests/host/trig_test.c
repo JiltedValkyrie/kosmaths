@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_trig.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_trig.h on the host (SH4ZAM's software back end)
 
    trig_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -7,7 +7,7 @@
 
    Pinned to SH4ZAM master ff39547 (2026-11-22): every "SH4ZAM ff39547 claim" below is a promise of that commit, so a later SH4ZAM
    change that breaks one fails here by name. What is checked:
-   - the wrappers: shz_dce_asinf / shz_dce_acosf give shz_asinf / shz_acosf bit for bit (each from its own function that is never
+   - the wrappers: ksma_asinf / ksma_acosf give shz_asinf / shz_acosf bit for bit (each from its own function that is never
      inlined)
    - the fit SH4ZAM's routines are built on, in double: sqrt(1 - t) (pi/2 + b1 t + .. + b4 t^4) against acos(t) on [0, 1], inside
      5.6e-6 (the coefficients are SH4ZAM's, copied into this test only to check that number)
@@ -16,18 +16,18 @@
    - their special cases: past +-1 they give +-pi/2, 0 or pi; asin is odd and has the sign of x; acos(x) + acos(-x) = pi; asin(0) = +0
 */
 
-#include <sh4zam_dce/shz_dce_trig.h>
+#include <kosmaths/ksma_trig.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define PI_D 3.14159265358979323846
 #define NOINLINE __attribute__((noinline))
 
 static volatile float vx;   /* run-time values: a constant argument takes SH4ZAM's compile-time path */
 
-static NOINLINE float d_asinf(float x) { return shz_dce_asinf(x); }
+static NOINLINE float d_asinf(float x) { return ksma_asinf(x); }
 static NOINLINE float s_asinf(float x) { return shz_asinf(x); }
-static NOINLINE float d_acosf(float x) { return shz_dce_acosf(x); }
+static NOINLINE float d_acosf(float x) { return ksma_acosf(x); }
 static NOINLINE float s_acosf(float x) { return shz_acosf(x); }
 
 int main(void) {
@@ -80,7 +80,7 @@ int main(void) {
     vx = 0.0f;
     T_CHECK(t_bits(s_asinf(vx)) == 0u, "SH4ZAM ff39547 claim: asinf(0) is +0");
     T_CHECK(fabs(s_acosf(vx) - PI_D / 2) <= 1.2e-7, "SH4ZAM ff39547 claim: acosf(0) is pi/2");
-    printf("wrapper: shz_dce_asinf / shz_dce_acosf == SH4ZAM's bit for bit, 2000000 arguments; fit %.3g; SH4ZAM ff39547's routines: worst error asinf %.3g, acosf %.3g rad, bound %.3g\n",
+    printf("wrapper: ksma_asinf / ksma_acosf == SH4ZAM's bit for bit, 2000000 arguments; fit %.3g; SH4ZAM ff39547's routines: worst error asinf %.3g, acosf %.3g rad, bound %.3g\n",
            worst_fit, worst_as, worst_ac, (double)SHZ_ASINF_ERROR_MAX);
     return t_done("trig_test");
 }

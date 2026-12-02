@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_shadow.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_shadow.h as the SH-4 runs it
 
    shadow_check.c
    Copyright (c) 2026 Jilted Valkyrie

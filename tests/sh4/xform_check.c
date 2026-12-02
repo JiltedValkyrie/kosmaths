@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xform.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_xform.h as the SH-4 runs it
 
    xform_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -15,7 +15,7 @@
    - the input sits on a multiple of 4 that is not one of 8; the output on a multiple of 32, and once on a multiple of 4 only
 */
 
-#include <sh4zam_dce/shz_dce_xform.h>
+#include <kosmaths/ksma_xform.h>
 
 #include "sh4_check.h"
 #include "xform_jobs.h"
@@ -29,17 +29,17 @@ static void fill_matrix(float m[16]) {   /* a rotation-like 3 x 4 with a transla
             m[4 * c + r] = r == 3 ? (c == 3 ? 1.0f : 0.0f) : c == 3 ? t_frand(-20, 20) : t_frand(-1, 1);
 }
 
-static unsigned code_of(const float p[3], int mode, const shz_dce_clip_t *clip) {
-    return mode == SHZ_DCE_XFORM_NONE ? 0u : mode == SHZ_DCE_XFORM_SIDES ? shz_dce_clip_sides(p[0], p[1], p[2], clip->kx, clip->ky) : shz_dce_clip_full(p[0], p[1], p[2], clip);
+static unsigned code_of(const float p[3], int mode, const ksma_clip_t *clip) {
+    return mode == KSMA_XFORM_NONE ? 0u : mode == KSMA_XFORM_SIDES ? ksma_clip_sides(p[0], p[1], p[2], clip->kx, clip->ky) : ksma_clip_full(p[0], p[1], p[2], clip);
 }
 
 static void run(uint32_t count, int mode, int out_align32) {
-    const uint32_t aj = ram(sizeof(job_xform_t), 4, 0), am = ram(64, 8, 0), acl = ram(sizeof(shz_dce_clip_t), 4, 0), ain = ram(count * 32 + 8, 8, 4);
+    const uint32_t aj = ram(sizeof(job_xform_t), 4, 0), am = ram(64, 8, 0), acl = ram(sizeof(ksma_clip_t), 4, 0), ain = ram(count * 32 + 8, 8, 4);
     const uint32_t ao1 = ram(count * 32 + 64, 32, out_align32 ? 0 : 4), ao2 = ram(count * 32 + 64, 32, out_align32 ? 0 : 4);
     const uint32_t ac1 = ram(count + 4, 1, 0), ac2 = ram(count + 4, 1, 0);
     job_xform_t *j = (job_xform_t *)host(aj, sizeof *j);
     float *m = (float *)host(am, 64), *in = (float *)host(ain, count * 32 + 8), x[16];
-    shz_dce_clip_t *clip = (shz_dce_clip_t *)host(acl, sizeof *clip);
+    ksma_clip_t *clip = (ksma_clip_t *)host(acl, sizeof *clip);
     uint8_t *o1 = (uint8_t *)host(ao1, count * 32 + 64), *o2 = (uint8_t *)host(ao2, count * 32 + 64), *c1 = (uint8_t *)host(ac1, count + 4), *c2 = (uint8_t *)host(ac2, count + 4);
     uint8_t *keep = (uint8_t *)malloc(count * 32 + 1), *keepc = (uint8_t *)malloc(count + 1);
     uint32_t k, any = 0u, ret1;
@@ -96,7 +96,7 @@ static void boundary(int mode, uint32_t extra) {
     static const float zs[] = { 0.0625f, 0.7f, 3.3f, 29.999f, 30.0f, 123.456f };
     float pts[6 * 5 * 5 * 3 + 16 * 3];
     uint32_t n = 0, k, zi;
-    shz_dce_clip_t c;
+    ksma_clip_t c;
     c.kx = 1.1f; c.ky = 0.9f; c.gkx = 2.3f; c.gky = 1.7f; c.near_z = 0.0625f; c.far_z = 30.0f;
     for (zi = 0; zi < 6; zi++) {
         const float z = zs[zi];
@@ -141,7 +141,7 @@ static void boundary(int mode, uint32_t extra) {
                     (double)p[1], (double)p[2], c1[k], code_of(p, mode, &c));
             seen |= c1[k];
         }
-        T_CHECK(mode == SHZ_DCE_XFORM_NONE ? seen == 0u : mode == SHZ_DCE_XFORM_SIDES ? seen == 0x3cu : seen == 0x7fu, "boundary mode %d: the points only reached bits %02x", mode, seen);
+        T_CHECK(mode == KSMA_XFORM_NONE ? seen == 0u : mode == KSMA_XFORM_SIDES ? seen == 0x3cu : seen == 0x7fu, "boundary mode %d: the points only reached bits %02x", mode, seen);
         sh4_alloc_reset(S);
     }
 }

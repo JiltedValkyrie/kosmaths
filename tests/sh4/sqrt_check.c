@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqrt.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_sqrt.h as the SH-4 runs it
 
    sqrt_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -16,7 +16,7 @@
    its zero path; the two "SH4ZAM ff39547 claim" lines below fail by name if a later SH4ZAM changes either.
 */
 
-#include <sh4zam_dce/shz_dce_sqrt.h>
+#include <kosmaths/ksma_sqrt.h>
 
 #include "sqrt_jobs.h"
 #include "sh4_check.h"
@@ -77,7 +77,7 @@ static void test(const char *fn, uint32_t per, int vector) {
         T_CHECK(!memcmp(o + count * per, d + count * per, 8) && t_bits(o[count * per]) == 0xeeeeeeeeu, "%s: a write past the last result", fn);
         for (k = 0; k < count * per; k++) {
             values++;
-            T_CHECK(t_bits(o[k]) == t_bits(d[k]), "wrapper: %s element %u value %u: SH4ZAM %08x, shz_dce_ %08x", fn, (unsigned)(k / per), (unsigned)(k % per),
+            T_CHECK(t_bits(o[k]) == t_bits(d[k]), "wrapper: %s element %u value %u: SH4ZAM %08x, ksma_ %08x", fn, (unsigned)(k / per), (unsigned)(k % per),
                     (unsigned)t_bits(o[k]), (unsigned)t_bits(d[k]));
         }
         memcpy(keep[0], o, count * per * 4); memcpy(keep[1], d, count * per * 4);
@@ -139,7 +139,7 @@ int main(int argc, char **argv) {
     }
     test("_t_sqrt_scalar", SQRT_SCALAR_OUT, 0);
     test("_t_sqrt_vector", SQRT_VECTOR_OUT, 1);
-    printf("wrapper: every shz_dce_ root and length == SH4ZAM's bit for bit on the SH-4, %lu values (%s build); sqrtf(+inf) seen %d times, inv_sqrtf(+0) %d times\n",
+    printf("wrapper: every ksma_ root and length == SH4ZAM's bit for bit on the SH-4, %lu values (%s build); sqrtf(+inf) seen %d times, inv_sqrtf(+0) %d times\n",
            values, (built & SQRT_BUILT_FAST) ? "-ffast-math" : "strict", sqrt_inf_seen, inv_zero_seen);
     T_CHECK(sqrt_inf_seen > 0 && inv_zero_seen > 0, "the special inputs were reached");
     return t_done("sqrt_check");

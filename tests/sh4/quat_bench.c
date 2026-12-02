@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_quat.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_quat.h, the loops its cycle ESTIMATES are made from
 
    quat_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -12,18 +12,18 @@
    cache hits assumed), not a console's.
 */
 
-#include <sh4zam_dce/shz_dce_quat.h>
+#include <kosmaths/ksma_quat.h>
 
 #define R SHZ_RESTRICT
 
 /* ---- normalised lerp (one element: a quaternion pair and a weight) ---- */
 
 void bench_nlerp_batch(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *R b, size_t n, float t) {
-    shz_dce_quat_nlerp_batch(out, a, b, t, n);
+    ksma_quat_nlerp_batch(out, a, b, t, n);
 }
 
 void bench_nlerp_batch_c(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *R b, size_t n, float t) {
-    shz_dce_quat_nlerp_batch_c(out, a, b, t, n);
+    ksma_quat_nlerp_batch_c(out, a, b, t, n);
 }
 
 void bench_nlerp_shz(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *R b, size_t n, float t) {
@@ -36,12 +36,12 @@ void bench_nlerp_shz(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t 
 
 void bench_mult_batch(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *R b, size_t n, float t) {
     (void)t;
-    shz_dce_quat_mult_batch(out, a, b, n);
+    ksma_quat_mult_batch(out, a, b, n);
 }
 
 void bench_mult_batch_c(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *R b, size_t n, float t) {
     (void)t;
-    shz_dce_quat_mult_batch_c(out, a, b, n);
+    ksma_quat_mult_batch_c(out, a, b, n);
 }
 
 void bench_mult_shz(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *R b, size_t n, float t) {
@@ -56,13 +56,13 @@ void bench_mult_shz(shz_quat_t *R out, const shz_quat_t *R a, const shz_quat_t *
 void bench_normalize_batch(shz_quat_t *R out, const shz_quat_t *R in, const void *unused, size_t n, float t) {
     (void)unused;
     (void)t;
-    shz_dce_quat_normalize_batch(out, in, n);
+    ksma_quat_normalize_batch(out, in, n);
 }
 
 void bench_normalize_batch_c(shz_quat_t *R out, const shz_quat_t *R in, const void *unused, size_t n, float t) {
     (void)unused;
     (void)t;
-    shz_dce_quat_normalize_batch_c(out, in, n);
+    ksma_quat_normalize_batch_c(out, in, n);
 }
 
 void bench_normalize_shz(shz_quat_t *R out, const shz_quat_t *R in, const void *unused, size_t n, float t) {
@@ -78,19 +78,19 @@ void bench_normalize_shz(shz_quat_t *R out, const shz_quat_t *R in, const void *
 
 static shz_quat_t nlerp_one(shz_quat_t a, shz_quat_t b, float t) {
     shz_quat_t o;
-    shz_dce_quat_nlerp_batch(&o, &a, &b, t, 1);
+    ksma_quat_nlerp_batch(&o, &a, &b, t, 1);
     return o;
 }
 
 static shz_quat_t mult_one(shz_quat_t a, shz_quat_t b) {
     shz_quat_t o;
-    shz_dce_quat_mult_batch(&o, &a, &b, 1);
+    ksma_quat_mult_batch(&o, &a, &b, 1);
     return o;
 }
 
 static shz_quat_t normalize_one(shz_quat_t a) {
     shz_quat_t o;
-    shz_dce_quat_normalize_batch(&o, &a, 1);
+    ksma_quat_normalize_batch(&o, &a, 1);
     return o;
 }
 

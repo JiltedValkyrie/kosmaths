@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: SH4ZAM's shz_asinf and shz_acosf as the SH-4 runs them
+/* KOSMOS Maths tests: SH4ZAM's shz_asinf and shz_acosf as the SH-4 runs them
 
    upstream_check.c
    Copyright (c) 2026 Jilted Valkyrie

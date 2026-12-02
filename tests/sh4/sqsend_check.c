@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqsend.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_sqsend.h as the SH-4 runs it
 
    sqsend_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -12,14 +12,14 @@
    - the 32-byte senders write all eight longwords of every transfer (none is left from the queue's last use)
    - entered with FPSCR.PR = 1 (a double just before), every asm sender gives the same words and hands back the caller's FPSCR
    - the defaults: records off a multiple of 8 go through the plain C path (no fault), a flags word that is not
-     PVR_CMD_VERTEX stops a debug build (SHZ_DCE_SQSEND_STAMP 0), the stamp kernels send PVR_CMD_VERTEX whatever the record holds
+     PVR_CMD_VERTEX stops a debug build (KSMA_SQSEND_STAMP 0), the stamp kernels send PVR_CMD_VERTEX whatever the record holds
    - the aliasing case (t_alias_*): a buffer filled through uint64_t is sent as it was filled, both times
    --alias-only runs the last part alone, for an ELF built from an older header that has no other sender of this file.
    The 16-byte senders leave words 4, 5 and 7 of the queue from an earlier vertex: they are checked with queues that keep their
    contents (the SH7750's behaviour) and reported, not failed, with queues that do not.
 */
 
-#include <sh4zam_dce/shz_dce_sqsend.h>
+#include <kosmaths/ksma_sqsend.h>
 
 #include "sh4_check.h"
 #include "sqsend_jobs.h"
@@ -34,20 +34,20 @@
 #define MAXREC  1024u
 #define NV      64u
 
-static shz_dce_sqsend_rec_t want_buf[MAXREC], recs[2u * NV];
-static shz_dce_sqsend_mvtx_t mv[2u * NV];
-static shz_dce_sqsend_gvtx_t gv[2u * NV];
+static ksma_sqsend_rec_t want_buf[MAXREC], recs[2u * NV];
+static ksma_sqsend_mvtx_t mv[2u * NV];
+static ksma_sqsend_gvtx_t gv[2u * NV];
 static uint16_t idx[MAXREC];
-static shz_dce_sqsend_ref_t want;
+static ksma_sqsend_ref_t want;
 
-static void want_reset(void) { shz_dce_sqsend_ref_init(&want, want_buf, MAXREC); }
+static void want_reset(void) { ksma_sqsend_ref_init(&want, want_buf, MAXREC); }
 
 static void fill_recs(int flags_kind) {   /* 0: PVR_CMD_VERTEX; 1: any word; 2: PVR_CMD_VERTEX, the odd ones PVR_CMD_VERTEX_EOL */
     uint32_t k, w;
     for (k = 0; k < 2u * NV; k++) {
         uint32_t *p = (uint32_t *)(void *)&recs[k];
         for (w = 0; w < 8u; w++) p[w] = t_rand();
-        p[0] = flags_kind == 1 ? t_rand() : flags_kind == 2 && (k & 1u) ? SHZ_DCE_SQSEND_CMD_EOL : SHZ_DCE_SQSEND_CMD_VTX;
+        p[0] = flags_kind == 1 ? t_rand() : flags_kind == 2 && (k & 1u) ? KSMA_SQSEND_CMD_EOL : KSMA_SQSEND_CMD_VTX;
     }
 }
 static void fill_small(void) {
@@ -136,8 +136,8 @@ static void ground_recs(uint32_t cols, uint32_t off) {
         sh4_xmtrx_set(S, x0);
         j->a = put(recs, 2u * cols * 32u, off); j->n0 = cols;
         want_reset();
-        if (k[i].stamp) shz_dce_sqsend_ground_fmovd_ref(&want, recs, recs + cols, cols);
-        else shz_dce_sqsend_ground_pass_ref(&want, recs, recs + cols, cols);
+        if (k[i].stamp) ksma_sqsend_ground_fmovd_ref(&want, recs, recs + cols, cols);
+        else ksma_sqsend_ground_pass_ref(&want, recs, recs + cols, cols);
         snprintf(what, sizeof what, "%s cols %u", k[i].name, (unsigned)cols);
         run_cmp(what, k[i].name, aj, 1);
         if (!strncmp(k[i].name, "_t_pr1_", 7))
@@ -164,8 +164,8 @@ static void model_recs(uint32_t nstrips, uint32_t slen, uint32_t off) {
         j = job(&aj);
         j->a = put(recs, NV * 32u, off); j->b = put(idx, nstrips * slen * 2u + 2u, 2); j->n0 = k[i].one ? slen : nstrips; j->n1 = slen;
         want_reset();
-        if (k[i].stamp) shz_dce_sqsend_model_batch_fmovd_ref(&want, recs, idx, nstrips, slen);
-        else shz_dce_sqsend_model_batch_pass_ref(&want, recs, idx, nstrips, slen);
+        if (k[i].stamp) ksma_sqsend_model_batch_fmovd_ref(&want, recs, idx, nstrips, slen);
+        else ksma_sqsend_model_batch_pass_ref(&want, recs, idx, nstrips, slen);
         snprintf(what, sizeof what, "%s %u x %u", k[i].name, (unsigned)nstrips, (unsigned)slen);
         run_cmp(what, k[i].name, aj, 1);
         if (!strncmp(k[i].name, "_t_pr1_", 7))
@@ -174,7 +174,7 @@ static void model_recs(uint32_t nstrips, uint32_t slen, uint32_t off) {
     }
 }
 
-/* the C paths: the aos senders through shz_dce_sqsend_vtx, the record senders the defaults fall back to */
+/* the C paths: the aos senders through ksma_sqsend_vtx, the record senders the defaults fall back to */
 static void c_paths(uint32_t cols, uint32_t nstrips, uint32_t slen) {
     uint32_t aj, stamp;
     job_sq_t *j;
@@ -182,14 +182,14 @@ static void c_paths(uint32_t cols, uint32_t nstrips, uint32_t slen) {
 
     fill_small();
     j = job(&aj); j->a = put(gv, cols * 32u, 0); j->b = put(gv + cols, cols * 32u, 0); j->n0 = cols;
-    want_reset(); shz_dce_sqsend_ground_aos_c(&want, gv, gv + cols, cols);
+    want_reset(); ksma_sqsend_ground_aos_c(&want, gv, gv + cols, cols);
     snprintf(what, sizeof what, "ground_aos cols %u", (unsigned)cols);
     run_cmp(what, "_t_ground_aos", aj, 1);
     sh4_alloc_reset(S);
 
     fill_idx(slen);
     j = job(&aj); j->a = put(mv, NV * 16u, 0); j->b = put(idx, slen * 2u + 2u, 2); j->n0 = slen;
-    want_reset(); shz_dce_sqsend_model_aos_c(&want, mv, idx, slen);
+    want_reset(); ksma_sqsend_model_aos_c(&want, mv, idx, slen);
     snprintf(what, sizeof what, "model_aos %u", (unsigned)slen);
     run_cmp(what, "_t_model_aos", aj, 1);
     sh4_alloc_reset(S);
@@ -198,8 +198,8 @@ static void c_paths(uint32_t cols, uint32_t nstrips, uint32_t slen) {
         fill_recs(1);
         j = job(&aj); j->a = put(recs, 2u * cols * 32u, 4); j->n0 = cols; j->n1 = stamp;
         want_reset();
-        if (stamp) shz_dce_sqsend_ground_fmovd_ref(&want, recs, recs + cols, cols);
-        else shz_dce_sqsend_ground_pass_ref(&want, recs, recs + cols, cols);
+        if (stamp) ksma_sqsend_ground_fmovd_ref(&want, recs, recs + cols, cols);
+        else ksma_sqsend_ground_pass_ref(&want, recs, recs + cols, cols);
         snprintf(what, sizeof what, "ground_rec_c stamp %u cols %u", (unsigned)stamp, (unsigned)cols);
         run_cmp(what, "_t_ground_rec_c", aj, 1);
         sh4_alloc_reset(S);
@@ -207,8 +207,8 @@ static void c_paths(uint32_t cols, uint32_t nstrips, uint32_t slen) {
         fill_idx(nstrips * slen);
         j = job(&aj); j->a = put(recs, NV * 32u, 4); j->b = put(idx, nstrips * slen * 2u + 2u, 2); j->n0 = nstrips; j->n1 = slen | stamp << 16;
         want_reset();
-        if (stamp) shz_dce_sqsend_model_batch_fmovd_ref(&want, recs, idx, nstrips, slen);
-        else shz_dce_sqsend_model_batch_pass_ref(&want, recs, idx, nstrips, slen);
+        if (stamp) ksma_sqsend_model_batch_fmovd_ref(&want, recs, idx, nstrips, slen);
+        else ksma_sqsend_model_batch_pass_ref(&want, recs, idx, nstrips, slen);
         snprintf(what, sizeof what, "model_batch_rec_c stamp %u %u x %u", (unsigned)stamp, (unsigned)nstrips, (unsigned)slen);
         run_cmp(what, "_t_batch_rec_c", aj, 1);
         sh4_alloc_reset(S);
@@ -234,11 +234,11 @@ static int small_senders(uint32_t cols, uint32_t nstrips, uint32_t slen, int rep
             j->a = put(mv, 2u * cols * 16u, 0); j->n0 = cols;
             j->u0 = t_frand(-8, 8); j->du = t_frand(-1, 1); j->v0 = t_frand(0, 1); j->v1 = t_frand(0, 1);
             ax = ram(4, 4, 0); j->x = ax; j->qa = t_rand();
-            want_reset(); shz_dce_sqsend_ground_16b_ref(&want, mv, mv + cols, cols, j->u0, j->du, j->v0, j->v1);
+            want_reset(); ksma_sqsend_ground_16b_ref(&want, mv, mv + cols, cols, j->u0, j->du, j->v0, j->v1);
             snprintf(what, sizeof what, "%s cols %u%s", names[i], (unsigned)cols, report_only ? " (queues that do not keep)" : "");
         } else {
             j->a = put(mv, NV * 16u, 0); j->b = put(idx, nstrips * slen * 2u + 2u, 2); j->n0 = nstrips; j->n1 = slen;
-            want_reset(); shz_dce_sqsend_model_batch_16b_ref(&want, mv, idx, nstrips, slen);
+            want_reset(); ksma_sqsend_model_batch_16b_ref(&want, mv, idx, nstrips, slen);
             snprintf(what, sizeof what, "%s %u x %u%s", names[i], (unsigned)nstrips, (unsigned)slen, report_only ? " (queues that do not keep)" : "");
         }
         if (report_only) {   /* reported by the caller, not counted */
@@ -271,7 +271,7 @@ static int small_senders(uint32_t cols, uint32_t nstrips, uint32_t slen, int rep
     return t_fails == fails0;
 }
 
-/* the defaults, as this ELF was built (SHZ_DCE_SQSEND_STAMP 0: the pass-through kernels) */
+/* the defaults, as this ELF was built (KSMA_SQSEND_STAMP 0: the pass-through kernels) */
 static void defaults(uint32_t cols, uint32_t nstrips, uint32_t slen) {
     uint32_t aj, off;
     job_sq_t *j;
@@ -279,15 +279,15 @@ static void defaults(uint32_t cols, uint32_t nstrips, uint32_t slen) {
 
     for (off = 0; off <= 4u; off += 4u) {
         fill_recs(0);
-        recs[2u * cols - 1u].flags = SHZ_DCE_SQSEND_CMD_EOL;   /* the strip's last may hold either word */
+        recs[2u * cols - 1u].flags = KSMA_SQSEND_CMD_EOL;   /* the strip's last may hold either word */
         j = job(&aj); j->a = put(recs, 2u * cols * 32u, off); j->n0 = cols;
-        want_reset(); shz_dce_sqsend_ground_ref(&want, recs, recs + cols, cols);
+        want_reset(); ksma_sqsend_ground_ref(&want, recs, recs + cols, cols);
         snprintf(what, sizeof what, "default ground cols %u, records at 32k + %u", (unsigned)cols, (unsigned)off);
         run_cmp(what, "_t_def_ground", aj, 1);
         sh4_alloc_reset(S);
 
         j = job(&aj); j->a = put(recs, 2u * cols * 32u, off); j->n0 = cols; j->x = ram(4, 4, 0); j->qa = t_rand();
-        want_reset(); shz_dce_sqsend_ground_ref(&want, recs, recs + cols, cols);
+        want_reset(); ksma_sqsend_ground_ref(&want, recs, recs + cols, cols);
         snprintf(what, sizeof what, "conversion then default ground cols %u at 32k + %u", (unsigned)cols, (unsigned)off);
         run_cmp(what, "_t_conv_ground", aj, 1);
         T_CHECK(*(const float *)host(j->x, 4) == (float)j->qa, "%s: the conversion", what);
@@ -296,13 +296,13 @@ static void defaults(uint32_t cols, uint32_t nstrips, uint32_t slen) {
         fill_recs(0);
         fill_idx(nstrips * slen);
         j = job(&aj); j->a = put(recs, NV * 32u, off); j->b = put(idx, nstrips * slen * 2u + 2u, 2); j->n0 = nstrips; j->n1 = slen;
-        want_reset(); shz_dce_sqsend_model_batch_ref(&want, recs, idx, nstrips, slen);
+        want_reset(); ksma_sqsend_model_batch_ref(&want, recs, idx, nstrips, slen);
         snprintf(what, sizeof what, "default batch %u x %u at 32k + %u", (unsigned)nstrips, (unsigned)slen, (unsigned)off);
         run_cmp(what, "_t_def_batch", aj, 1);
         sh4_alloc_reset(S);
 
         j = job(&aj); j->a = put(recs, NV * 32u, off); j->b = put(idx, slen * 2u + 2u, 2); j->n0 = slen;
-        want_reset(); shz_dce_sqsend_model_ref(&want, recs, idx, slen);
+        want_reset(); ksma_sqsend_model_ref(&want, recs, idx, slen);
         snprintf(what, sizeof what, "default model %u at 32k + %u", (unsigned)slen, (unsigned)off);
         run_cmp(what, "_t_def_model", aj, 1);
         sh4_alloc_reset(S);
@@ -318,7 +318,7 @@ static void zero_flags(void) {
     (void)slen; (void)run_assert;
     fill_recs(0);
     recs[3].flags = 0u;
-#if !SHZ_DCE_SQSEND_STAMP && !defined(SQSEND_CHECK_NDEBUG)
+#if !KSMA_SQSEND_STAMP && !defined(SQSEND_CHECK_NDEBUG)
     j = job(&aj); j->a = put(recs, 2u * cols * 32u, 0); j->n0 = cols;
     run_assert("default ground, a flags word of 0", "_t_def_ground", aj);
     sh4_alloc_reset(S);
@@ -334,12 +334,12 @@ static void zero_flags(void) {
     }
 #endif
     j = job(&aj); j->a = put(recs, 2u * cols * 32u, 0); j->n0 = cols;
-    want_reset(); shz_dce_sqsend_ground_pass_ref(&want, recs, recs + cols, cols);
+    want_reset(); ksma_sqsend_ground_pass_ref(&want, recs, recs + cols, cols);
     run_cmp("_t_ground_swp, a flags word of 0 passed on", "_t_ground_swp", aj, 1);
     T_CHECK(want.out[6].flags == 0u, "the pass-through reference should hold the 0 (row0[3]: the strip's 7th vertex)");
     sh4_alloc_reset(S);
     j = job(&aj); j->a = put(recs, 2u * cols * 32u, 0); j->n0 = cols;
-    want_reset(); shz_dce_sqsend_ground_fmovd_ref(&want, recs, recs + cols, cols);
+    want_reset(); ksma_sqsend_ground_fmovd_ref(&want, recs, recs + cols, cols);
     run_cmp("_t_ground_swp_stamp, a flags word of 0 stamped", "_t_ground_swp_stamp", aj, 1);
     sh4_alloc_reset(S);
 }
@@ -349,21 +349,21 @@ static void aliasing(void) {
     uint32_t aj, k;
     job_sq_t *j;
     uint64_t qa[16], qb[16], old[16];
-    shz_dce_sqsend_rec_t ra[4], rb[4];
+    ksma_sqsend_rec_t ra[4], rb[4];
 
     for (k = 0; k < 16u; k++) {
         qa[k] = (uint64_t)t_rand() << 32 | t_rand();
         qb[k] = (uint64_t)t_rand() << 32 | t_rand();
         old[k] = (uint64_t)t_rand() << 32 | t_rand();
         if (!(k & 3u)) {   /* the flags word of each record (the low half, little endian) */
-            qa[k] = (qa[k] & ~0xffffffffull) | SHZ_DCE_SQSEND_CMD_VTX;
-            qb[k] = (qb[k] & ~0xffffffffull) | SHZ_DCE_SQSEND_CMD_VTX;
-            old[k] = (old[k] & ~0xffffffffull) | SHZ_DCE_SQSEND_CMD_VTX;
+            qa[k] = (qa[k] & ~0xffffffffull) | KSMA_SQSEND_CMD_VTX;
+            qb[k] = (qb[k] & ~0xffffffffull) | KSMA_SQSEND_CMD_VTX;
+            old[k] = (old[k] & ~0xffffffffull) | KSMA_SQSEND_CMD_VTX;
         }
     }
     memcpy(ra, qa, 128); memcpy(rb, qb, 128);
     j = job(&aj); j->x = put(old, 128, 0); j->qa = put(qa, 128, 0); j->qb = put(qb, 128, 0);
-    want_reset(); shz_dce_sqsend_ground_ref(&want, ra, ra + 2, 2); shz_dce_sqsend_ground_ref(&want, rb, rb + 2, 2);
+    want_reset(); ksma_sqsend_ground_ref(&want, ra, ra + 2, 2); ksma_sqsend_ground_ref(&want, rb, rb + 2, 2);
     run_cmp("alias: ground from a uint64_t-filled buffer, twice", "_t_alias_stage", aj, 1);
     sh4_alloc_reset(S);
 
@@ -373,7 +373,7 @@ static void aliasing(void) {
         fill_recs(0);
         memcpy(&ix[0], ia, 8); memcpy(&ix[1], ib, 8); memcpy(&ixold, io, 8);
         j = job(&aj); j->a = put(recs, 8u * 32u, 0); j->x = put(&ixold, 8, 0); j->qa = put(ix, 16, 0);
-        want_reset(); shz_dce_sqsend_model_batch_ref(&want, recs, ia, 1, 4); shz_dce_sqsend_model_batch_ref(&want, recs, ib, 1, 4);
+        want_reset(); ksma_sqsend_model_batch_ref(&want, recs, ia, 1, 4); ksma_sqsend_model_batch_ref(&want, recs, ib, 1, 4);
         run_cmp("alias: model batch from a uint64_t-filled index, twice", "_t_alias_idx", aj, 1);
         sh4_alloc_reset(S);
     }
@@ -386,7 +386,7 @@ static void stack_rec(void) {
     fill_recs(0);
     for (k = 0; k < 4u; k++) idx[k] = (uint16_t)(3u - k);
     j = job(&aj); j->a = put(recs, 4u * 32u, 4); j->b = put(idx, 10, 2);
-    want_reset(); shz_dce_sqsend_model_ref(&want, recs, idx, 4);
+    want_reset(); ksma_sqsend_model_ref(&want, recs, idx, 4);
     run_cmp("records on the stack", "_t_stack_rec", aj, 1);
     T_CHECK(j->x % 32u == 0u, "a stack array of the record type at %08x, not a multiple of 32", (unsigned)j->x);
     sh4_alloc_reset(S);

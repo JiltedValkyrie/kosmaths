@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: what every <topic>_check.c shares
+/* KOSMOS Maths tests: what every <topic>_check.c shares
 
    sh4_check.h
    Copyright (c) 2026 Jilted Valkyrie
@@ -15,7 +15,7 @@
 #include <stdlib.h>
 
 #include "sh4run.h"
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 static sh4_t *S;
 

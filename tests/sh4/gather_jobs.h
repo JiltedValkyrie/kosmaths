@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records gather_check.c hands to gather_kernels.c
+/* KOSMOS Maths tests: the records gather_check.c hands to gather_kernels.c
 
    gather_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

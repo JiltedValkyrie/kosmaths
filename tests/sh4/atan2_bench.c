@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_atan2.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_atan2.h, the loops its cycle ESTIMATES are made from
 
    atan2_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -11,10 +11,10 @@
    An ESTIMATE from the interpreter's pipeline model, not a console's.
 */
 
-#include <sh4zam_dce/shz_dce_atan2.h>
+#include <kosmaths/ksma_atan2.h>
 
 #define R SHZ_RESTRICT
 #define F2(name, expr) void name(float *R out, const float *R a, const float *R b, size_t n) { for (size_t i = 0; i < n; i++) { const float x = a[i], y = b[i]; out[i] = (expr); } }
 
 F2(bench_atan2f_shz, shz_atan2f(y, x))
-F2(bench_atan2f, shz_dce_atan2f(y, x))
+F2(bench_atan2f, ksma_atan2f(y, x))

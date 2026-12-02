@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_project.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_project.h as the SH-4 runs it
 
    project_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -20,7 +20,7 @@
      multiple of 32, and for a few counts on a multiple of 4 only
 */
 
-#include <sh4zam_dce/shz_dce_project.h>
+#include <kosmaths/ksma_project.h>
 
 #include "sh4_check.h"
 #include "project_jobs.h"
@@ -36,14 +36,14 @@ static void fill_matrix(float m[16]) {   /* a rotation-like 3 x 4 with a transla
             m[4 * c + r] = r == 3 ? (c == 3 ? 1.0f : 0.0f) : c == 3 ? t_frand(-20, 20) : t_frand(-1, 1);
 }
 
-static unsigned code_of(const float p[3], const shz_dce_view4_t *v, int clip) {
+static unsigned code_of(const float p[3], const ksma_view4_t *v, int clip) {
     unsigned c = 0u;
     if (!clip) return 0u;
-    if (p[2] < v->near_z) return SHZ_DCE_PROJECT_NEAR;
-    if (p[0] < v->x_lo * p[2]) c |= SHZ_DCE_PROJECT_X_LO;
-    if (p[0] > v->x_hi * p[2]) c |= SHZ_DCE_PROJECT_X_HI;
-    if (p[1] < v->y_lo * p[2]) c |= SHZ_DCE_PROJECT_Y_LO;
-    if (p[1] > v->y_hi * p[2]) c |= SHZ_DCE_PROJECT_Y_HI;
+    if (p[2] < v->near_z) return KSMA_PROJECT_NEAR;
+    if (p[0] < v->x_lo * p[2]) c |= KSMA_PROJECT_X_LO;
+    if (p[0] > v->x_hi * p[2]) c |= KSMA_PROJECT_X_HI;
+    if (p[1] < v->y_lo * p[2]) c |= KSMA_PROJECT_Y_LO;
+    if (p[1] > v->y_hi * p[2]) c |= KSMA_PROJECT_Y_HI;
     return c;
 }
 
@@ -53,18 +53,18 @@ typedef struct {
     job_project_t *j;
     uint8_t *o[3], *c[3], *w[3];   /* 0: the routine, 1: the C form, 2: the loop written the plain way */
     uint8_t *in;
-    shz_dce_view4_t *view;
+    ksma_view4_t *view;
     float *m;
 } bufs_t;
 
 static void bufs_make(bufs_t *b, uint32_t count, uint32_t stride, int out_align32) {
     int r;
-    b->aj = ram(sizeof(job_project_t), 4, 0); b->am = ram(64, 8, 0); b->av = ram(sizeof(shz_dce_view4_t), 8, 4); b->ain = ram(count * stride + 8, 8, 4);
+    b->aj = ram(sizeof(job_project_t), 4, 0); b->am = ram(64, 8, 0); b->av = ram(sizeof(ksma_view4_t), 8, 4); b->ain = ram(count * stride + 8, 8, 4);
     for (r = 0; r < 3; r++) {
         b->ao[r] = ram(count * 32 + 64, 32, out_align32 ? 0 : 4); b->ac[r] = ram(count + 5, 2, 1); b->aw[r] = ram(count * 4 + 8, 8, 4);
         b->o[r] = (uint8_t *)host(b->ao[r], count * 32 + 64); b->c[r] = (uint8_t *)host(b->ac[r], count + 5); b->w[r] = (uint8_t *)host(b->aw[r], count * 4 + 8);
     }
-    b->j = (job_project_t *)host(b->aj, sizeof *b->j); b->m = (float *)host(b->am, 64); b->view = (shz_dce_view4_t *)host(b->av, sizeof *b->view);
+    b->j = (job_project_t *)host(b->aj, sizeof *b->j); b->m = (float *)host(b->am, 64); b->view = (ksma_view4_t *)host(b->av, sizeof *b->view);
     b->in = (uint8_t *)host(b->ain, count * stride + 8);
 }
 
@@ -90,7 +90,7 @@ static void compare(bufs_t *b, uint32_t count, uint32_t stride, int clip, int la
     uint32_t k, want_done = 0;
     int r;
 
-    for (k = 0; k < count; k++) want_done += !(lazy && codes0[k] == SHZ_DCE_PROJECT_SKIP);
+    for (k = 0; k < count; k++) want_done += !(lazy && codes0[k] == KSMA_PROJECT_SKIP);
     T_CHECK(j->ret_asm == want_done && j->ret_c == want_done, "%s count %u: returned %u, C form %u, processed %u", what, (unsigned)count, (unsigned)j->ret_asm,
             (unsigned)j->ret_c, (unsigned)want_done);
     if (j->plain) { T_CHECK(j->ret_p == want_done, "%s count %u: the plain loop returned %u of %u", what, (unsigned)count, (unsigned)j->ret_p, (unsigned)want_done); plain_runs++; }
@@ -101,7 +101,7 @@ static void compare(bufs_t *b, uint32_t count, uint32_t stride, int clip, int la
     }
     for (k = 0; k < count; k++) {
         const uint8_t *s = b->in + k * stride, *o = b->o[0] + 32 * k;
-        const int skipped = lazy && codes0[k] == SHZ_DCE_PROJECT_SKIP;
+        const int skipped = lazy && codes0[k] == KSMA_PROJECT_SKIP;
         float p[3], src[3];
         unsigned code;
         int i, c;
@@ -109,7 +109,7 @@ static void compare(bufs_t *b, uint32_t count, uint32_t stride, int clip, int la
         if (skipped) {
             for (r = 0; r < runs; r++) {
                 for (i = 0; i < 32; i++) T_CHECK(b->o[r][32 * k + i] == 0x5a, "%s count %u run %d: the record of skipped vertex %u was written", what, (unsigned)count, r, (unsigned)k);
-                T_CHECK(b->c[r][k] == SHZ_DCE_PROJECT_SKIP, "%s count %u run %d: the code of skipped vertex %u is %02x", what, (unsigned)count, r, (unsigned)k, b->c[r][k]);
+                T_CHECK(b->c[r][k] == KSMA_PROJECT_SKIP, "%s count %u run %d: the code of skipped vertex %u is %02x", what, (unsigned)count, r, (unsigned)k, b->c[r][k]);
                 T_CHECK(b->w[r][4 * k] == 0xee && b->w[r][4 * k + 3] == 0xee, "%s count %u run %d: the word of skipped vertex %u was written", what, (unsigned)count, r, (unsigned)k);
             }
             continue;
@@ -125,7 +125,7 @@ static void compare(bufs_t *b, uint32_t count, uint32_t stride, int clip, int la
             T_CHECK(!memcmp(o, b->o[r] + 32 * k, 20), "%s count %u: record %u differs from %s", what, (unsigned)count, (unsigned)k, who);
             T_CHECK(b->c[r][k] == code, "%s count %u: vertex %u: code %02x, %s %02x", what, (unsigned)count, (unsigned)k, code, who, b->c[r][k]);
             T_CHECK(!memcmp(b->w[0] + 4 * k, b->w[r] + 4 * k, 4), "%s count %u: vertex %u: the third word differs from %s", what, (unsigned)count, (unsigned)k, who);
-            if (!(code & SHZ_DCE_PROJECT_NEAR)) {
+            if (!(code & KSMA_PROJECT_NEAR)) {
                 T_CHECK(!memcmp(o + 20, b->o[r] + 32 * k + 20, 12), "%s count %u: the screen point of vertex %u differs from %s: %08x %08x %08x against %08x %08x %08x", what,
                         (unsigned)count, (unsigned)k, who, (unsigned)t_bits(((const float *)(const void *)o)[5]), (unsigned)t_bits(((const float *)(const void *)o)[6]),
                         (unsigned)t_bits(((const float *)(const void *)o)[7]), (unsigned)t_bits(((const float *)(const void *)(b->o[r] + 32 * k))[5]),
@@ -138,15 +138,15 @@ static void compare(bufs_t *b, uint32_t count, uint32_t stride, int clip, int la
             for (c = 0; c < 3; c++) { const double t = (double)b->m[4 * c + i] * (double)src[c]; e += t; if (fabs(t) > pm) pm = fabs(t); }
             T_CHECK(fabs((double)p[i] - e) <= (pm + fabs(e)) * BOUND, "%s count %u: vertex %u axis %d: %.9g, exact %.9g", what, (unsigned)count, (unsigned)k, i, (double)p[i], e);
         }
-        if (code & SHZ_DCE_PROJECT_NEAR) {
-            T_CHECK(code == SHZ_DCE_PROJECT_NEAR, "%s count %u: vertex %u: near with other bits (%02x)", what, (unsigned)count, (unsigned)k, code);
+        if (code & KSMA_PROJECT_NEAR) {
+            T_CHECK(code == KSMA_PROJECT_NEAR, "%s count %u: vertex %u: near with other bits (%02x)", what, (unsigned)count, (unsigned)k, code);
             if (out_align32) {   /* the 12 bytes not written: what the line allocation left (the interpreter's poison), not the old contents */
                 T_CHECK(o[20] == 0xa5 && o[31] == 0xa5, "%s count %u: vertex %u: the unwritten 12 bytes are not what a line allocation leaves", what, (unsigned)count, (unsigned)k);
             } else {
                 T_CHECK(o[20] == 0x5a && o[31] == 0x5a, "%s count %u: vertex %u: a screen point was written behind the near plane", what, (unsigned)count, (unsigned)k);
             }
         } else if (fabs((double)p[2]) > 1e-3) {   /* the screen point against the quotient in double: the formula, not the last bits */
-            const shz_dce_view4_t *v = b->view;
+            const ksma_view4_t *v = b->view;
             float sp[3];
             const double q = 1.0 / fabs((double)p[2]);
             const double tx = (double)v->focal * (double)p[0] * q, ty = (double)v->focal * (double)p[1] * q, tz = (double)v->depth_scale * q;
@@ -166,7 +166,7 @@ static void fill_codes(uint8_t *codes0, uint32_t count, int mode) {
     uint32_t k;
     for (k = 0; k < count; k++) {
         const uint32_t r = t_rand() >> 8;
-        codes0[k] = mode == 1 ? SHZ_DCE_PROJECT_SKIP : (mode == 0 && (r & 7u) < 3u) ? SHZ_DCE_PROJECT_SKIP : (uint8_t)((r >> 3) & 0x7fu);
+        codes0[k] = mode == 1 ? KSMA_PROJECT_SKIP : (mode == 0 && (r & 7u) < 3u) ? KSMA_PROJECT_SKIP : (uint8_t)((r >> 3) & 0x7fu);
     }
 }
 
@@ -198,7 +198,7 @@ static void run(uint32_t count, uint32_t stride, int clip, int lazy, int out_ali
     bufs_reset(&b, count, codes0);
     call("_t_project", b.aj);   /* again, other garbage in the scratch registers */
     for (k = 0; k < count; k++) {
-        const int near = (keepc[k] & SHZ_DCE_PROJECT_NEAR) && !(lazy && codes0[k] == SHZ_DCE_PROJECT_SKIP);
+        const int near = (keepc[k] & KSMA_PROJECT_NEAR) && !(lazy && codes0[k] == KSMA_PROJECT_SKIP);
         T_CHECK(!memcmp(keep + 32 * k, b.o[0] + 32 * k, near ? 20 : 32), "count %u: a second run gave other bytes in record %u", (unsigned)count, (unsigned)k);
     }
     T_CHECK(!memcmp(keepc, b.c[0], count) && !memcmp(keepw, b.w[0], count * 4) && ret1 == b.j->ret_asm, "count %u: a second run gave other codes, words or count", (unsigned)count);
@@ -212,7 +212,7 @@ static void run(uint32_t count, uint32_t stride, int clip, int lazy, int out_ali
 static void boundary(int lazy, uint32_t extra) {
     static const float zs[] = { 0.0625f, 0.7f, 3.3f, 29.999f, 123.456f };
     float pts[5 * 5 * 5 * 3 + 16 * 3];
-    shz_dce_view4_t v;
+    ksma_view4_t v;
     uint32_t n = 0, k, zi;
 
     v.x_lo = -1.1f; v.x_hi = 1.3f; v.y_lo = -0.7f; v.y_hi = 0.9f; v.near_z = 0.0625f; v.focal = 300.0f; v.centre_x = 320.0f; v.centre_y = 240.0f;
@@ -256,7 +256,7 @@ static void boundary(int lazy, uint32_t extra) {
         for (k = 0; k < n; k++) {
             T_CHECK(!memcmp(b.o[0] + 32 * k, pts + 3 * k, 12), "boundary: an identity matrix changed point %u", (unsigned)k);
             seen |= b.c[0][k];
-            near_alone += b.c[0][k] == SHZ_DCE_PROJECT_NEAR;
+            near_alone += b.c[0][k] == KSMA_PROJECT_NEAR;
         }
         T_CHECK(seen == 0x1fu, "boundary: the points only reached bits %02x", seen);
         T_CHECK(near_alone >= 8u, "boundary: only %u points behind the near plane", near_alone);

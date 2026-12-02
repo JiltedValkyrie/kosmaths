@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_vertex.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_vertex.h, the loops its cycle ESTIMATES are made from
 
    vertex_bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -13,13 +13,13 @@
    The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <sh4zam_dce/shz_dce_vertex.h>
+#include <kosmaths/ksma_vertex.h>
 
 /* the grid from the input block: origins masked into +-2^22, shift 0..3, the scales as they come */
-static shz_dce_vertex20_grid_t grid_from(const void *in1) {
+static ksma_vertex20_grid_t grid_from(const void *in1) {
     const uint32_t *w = (const uint32_t *)in1;
     const float *f = (const float *)in1;
-    shz_dce_vertex20_grid_t g;
+    ksma_vertex20_grid_t g;
     g.origin[0] = (int32_t)(w[0] & 0x7fffffu) - 4194304;
     g.origin[1] = (int32_t)(w[1] & 0x7fffffu) - 4194304;
     g.origin[2] = (int32_t)(w[2] & 0x7fffffu) - 4194304;
@@ -36,32 +36,32 @@ static shz_dce_vertex20_grid_t grid_from(const void *in1) {
 /* ---- the dispatching routine: on the cache-line output (32-aligned), and on outputs of 8 and of 4 mod 32 ---- */
 
 void bench_vertex20_unpack(void *out, const void *in0, const void *in1, size_t n) {
-    const shz_dce_vertex20_grid_t g = grid_from(in1);
-    shz_dce_vertex20_unpack((shz_dce_vertex32_t *)out, (const shz_dce_vertex20_t *)in0, n, &g);
+    const ksma_vertex20_grid_t g = grid_from(in1);
+    ksma_vertex20_unpack((ksma_vertex32_t *)out, (const ksma_vertex20_t *)in0, n, &g);
 }
 
 void bench_vertex20_unpack_out8(void *out, const void *in0, const void *in1, size_t n) {
-    const shz_dce_vertex20_grid_t g = grid_from(in1);
-    shz_dce_vertex20_unpack((shz_dce_vertex32_t *)((char *)out + 8), (const shz_dce_vertex20_t *)in0, n, &g);
+    const ksma_vertex20_grid_t g = grid_from(in1);
+    ksma_vertex20_unpack((ksma_vertex32_t *)((char *)out + 8), (const ksma_vertex20_t *)in0, n, &g);
 }
 
 void bench_vertex20_unpack_out4(void *out, const void *in0, const void *in1, size_t n) {
-    const shz_dce_vertex20_grid_t g = grid_from(in1);
-    shz_dce_vertex20_unpack((shz_dce_vertex32_t *)((char *)out + 4), (const shz_dce_vertex20_t *)in0, n, &g);
+    const ksma_vertex20_grid_t g = grid_from(in1);
+    ksma_vertex20_unpack((ksma_vertex32_t *)((char *)out + 4), (const ksma_vertex20_t *)in0, n, &g);
 }
 
 /* ---- the plain C form on the cache-line output ---- */
 
 void bench_vertex20_unpack_c(void *out, const void *in0, const void *in1, size_t n) {
-    const shz_dce_vertex20_grid_t g = grid_from(in1);
-    shz_dce_vertex20_unpack_c((shz_dce_vertex32_t *)out, (const shz_dce_vertex20_t *)in0, n, &g);
+    const ksma_vertex20_grid_t g = grid_from(in1);
+    ksma_vertex20_unpack_c((ksma_vertex32_t *)out, (const ksma_vertex20_t *)in0, n, &g);
 }
 
 /* ---- the scalar code it replaces: the obvious loop, each 16-bit field read on its own, the plain expression for u and v ---- */
 
 void bench_vertex20_scalar(void *out, const void *in0, const void *in1, size_t n) {
-    const shz_dce_vertex20_grid_t g = grid_from(in1);
-    shz_dce_vertex32_t *o = (shz_dce_vertex32_t *)out;
+    const ksma_vertex20_grid_t g = grid_from(in1);
+    ksma_vertex32_t *o = (ksma_vertex32_t *)out;
     const uint16_t *r = (const uint16_t *)in0;
     size_t i;
 

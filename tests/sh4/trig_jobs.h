@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the record trig_check.c hands to trig_kernels.c
+/* KOSMOS Maths tests: the record trig_check.c hands to trig_kernels.c
 
    trig_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

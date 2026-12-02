@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the record project_check.c hands to project_kernels.c, and the loop written the plain way
+/* KOSMOS Maths tests: the record project_check.c hands to project_kernels.c, and the loop written the plain way
 
    project_jobs.h
    Copyright (c) 2026 Jilted Valkyrie
@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-/* matrix: a shz_mat4x4_t to load into XMTRX first; view: a shz_dce_view4_t; in: records of `stride` bytes; out_*: 32-byte records;
+/* matrix: a shz_mat4x4_t to load into XMTRX first; view: a ksma_view4_t; in: records of `stride` bytes; out_*: 32-byte records;
    codes_*: count bytes, read and written; words_*: count 32-bit words. The three runs: the routine, its plain C form, and (plain = 1:
    the kernels were built with -ffp-contract=fast) the loop written the plain way below. */
 typedef struct {
@@ -29,10 +29,10 @@ typedef struct { float x, y, z, a, b; uint32_t w; } SHZ_ALIASING project_plain_r
    fused step spelled out and nothing hidden from the optimiser. Built with -ffast-math -ffp-contract=fast the compiler fuses the
    three sums the way the routine does, and the two must then give the same bytes (project_check.c compares them). */
 static inline size_t project_plain_loop(float *SHZ_RESTRICT out, uint8_t *SHZ_RESTRICT codes, uint32_t *SHZ_RESTRICT words, const void *SHZ_RESTRICT in,
-                                        size_t stride, size_t count, const shz_dce_view4_t *view, int clip, int lazy) {
+                                        size_t stride, size_t count, const ksma_view4_t *view, int clip, int lazy) {
     const float xl = view->x_lo, xh = view->x_hi, yl = view->y_lo, yh = view->y_hi, nz = view->near_z;
     const float f = view->focal, cx = view->centre_x, cy = view->centre_y, zb = view->depth_base, zs = view->depth_scale;
-    const int alloc = SHZ_DCE_IS_ALIGNED(out, 32);
+    const int alloc = KSMA_IS_ALIGNED(out, 32);
     size_t done = 0, i;
 
     for (i = 0; i < count; i++) {

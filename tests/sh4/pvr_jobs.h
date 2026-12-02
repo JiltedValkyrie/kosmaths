@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records pvr_check.c hands to pvr_kernels.c
+/* KOSMOS Maths tests: the records pvr_check.c hands to pvr_kernels.c
 
    pvr_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: the records xmtrx_check.c hands to xmtrx_kernels.c
+/* KOSMOS Maths tests: the records xmtrx_check.c hands to xmtrx_kernels.c
 
    xmtrx_jobs.h
    Copyright (c) 2026 Jilted Valkyrie

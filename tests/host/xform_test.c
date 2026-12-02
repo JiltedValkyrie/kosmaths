@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xform.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_xform.h on the host (SH4ZAM's software back end)
 
    xform_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -12,9 +12,9 @@
    - the returned value is the OR of the codes; count 0 writes nothing
 */
 
-#include <sh4zam_dce/shz_dce_xform.h>
+#include <kosmaths/ksma_xform.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 #define N 67
@@ -23,23 +23,23 @@ int main(void) {
     static float in[N * 8], out[(N + 1) * 8 + 8];   /* out is deliberately used off a multiple of 32: no line allocation on the host anyway */
     static uint8_t codes[N + 4];
     static shz_mat4x4_t m;
-    shz_dce_clip_t clip;
+    ksma_clip_t clip;
     int trial, mode;
 
-    T_CHECK(SHZ_DCE_CLIP_NEAR == 1u && SHZ_DCE_CLIP_FAR == 2u && SHZ_DCE_CLIP_LEFT == 4u && SHZ_DCE_CLIP_RIGHT == 8u && SHZ_DCE_CLIP_BOTTOM == 16u &&
-            SHZ_DCE_CLIP_TOP == 32u && SHZ_DCE_CLIP_GUARD == 64u, "clip bit values");
+    T_CHECK(KSMA_CLIP_NEAR == 1u && KSMA_CLIP_FAR == 2u && KSMA_CLIP_LEFT == 4u && KSMA_CLIP_RIGHT == 8u && KSMA_CLIP_BOTTOM == 16u &&
+            KSMA_CLIP_TOP == 32u && KSMA_CLIP_GUARD == 64u, "clip bit values");
     clip.kx = 1.25f; clip.ky = 0.75f; clip.gkx = 2.5f; clip.gky = 1.5f; clip.near_z = 0.5f; clip.far_z = 100.0f;
     /* one point per bit, by hand */
-    T_CHECK(shz_dce_clip_full(0.0f, 0.0f, 1.0f, &clip) == 0u, "a point on the axis is inside");
-    T_CHECK(shz_dce_clip_full(0.0f, 0.0f, 0.25f, &clip) == SHZ_DCE_CLIP_NEAR, "near");
-    T_CHECK(shz_dce_clip_full(0.0f, 0.0f, 200.0f, &clip) == SHZ_DCE_CLIP_FAR, "far");
-    T_CHECK(shz_dce_clip_full(-2.0f, 0.0f, 1.0f, &clip) == SHZ_DCE_CLIP_LEFT, "left (inside the guard band)");
-    T_CHECK(shz_dce_clip_full(2.0f, 0.0f, 1.0f, &clip) == SHZ_DCE_CLIP_RIGHT, "right");
-    T_CHECK(shz_dce_clip_full(0.0f, -1.0f, 1.0f, &clip) == SHZ_DCE_CLIP_BOTTOM, "bottom");
-    T_CHECK(shz_dce_clip_full(0.0f, 1.0f, 1.0f, &clip) == SHZ_DCE_CLIP_TOP, "top");
-    T_CHECK(shz_dce_clip_full(3.0f, 0.0f, 1.0f, &clip) == (SHZ_DCE_CLIP_RIGHT | SHZ_DCE_CLIP_GUARD), "right and past the guard band");
-    T_CHECK(shz_dce_clip_full(0.0f, -2.0f, 1.0f, &clip) == (SHZ_DCE_CLIP_BOTTOM | SHZ_DCE_CLIP_GUARD), "bottom and past the guard band");
-    T_CHECK(shz_dce_clip_sides(3.0f, -2.0f, 1.0f, clip.kx, clip.ky) == (SHZ_DCE_CLIP_RIGHT | SHZ_DCE_CLIP_BOTTOM), "the side bits alone");
+    T_CHECK(ksma_clip_full(0.0f, 0.0f, 1.0f, &clip) == 0u, "a point on the axis is inside");
+    T_CHECK(ksma_clip_full(0.0f, 0.0f, 0.25f, &clip) == KSMA_CLIP_NEAR, "near");
+    T_CHECK(ksma_clip_full(0.0f, 0.0f, 200.0f, &clip) == KSMA_CLIP_FAR, "far");
+    T_CHECK(ksma_clip_full(-2.0f, 0.0f, 1.0f, &clip) == KSMA_CLIP_LEFT, "left (inside the guard band)");
+    T_CHECK(ksma_clip_full(2.0f, 0.0f, 1.0f, &clip) == KSMA_CLIP_RIGHT, "right");
+    T_CHECK(ksma_clip_full(0.0f, -1.0f, 1.0f, &clip) == KSMA_CLIP_BOTTOM, "bottom");
+    T_CHECK(ksma_clip_full(0.0f, 1.0f, 1.0f, &clip) == KSMA_CLIP_TOP, "top");
+    T_CHECK(ksma_clip_full(3.0f, 0.0f, 1.0f, &clip) == (KSMA_CLIP_RIGHT | KSMA_CLIP_GUARD), "right and past the guard band");
+    T_CHECK(ksma_clip_full(0.0f, -2.0f, 1.0f, &clip) == (KSMA_CLIP_BOTTOM | KSMA_CLIP_GUARD), "bottom and past the guard band");
+    T_CHECK(ksma_clip_sides(3.0f, -2.0f, 1.0f, clip.kx, clip.ky) == (KSMA_CLIP_RIGHT | KSMA_CLIP_BOTTOM), "the side bits alone");
 
     for (trial = 0; trial < 400; trial++) {
         const size_t count = (size_t)(trial % (N + 1));
@@ -56,12 +56,12 @@ int main(void) {
             float *o = out + 1;   /* a multiple of 4, not of 8 */
             unsigned any = 0u, ret;
             memset(out, 0x5a, sizeof out); memset(codes, 0xee, sizeof codes);
-            ret = shz_dce_xform_vertex32(o, codes, in, count, mode, &clip);
+            ret = ksma_xform_vertex32(o, codes, in, count, mode, &clip);
             for (k = 0; k < count; k++) {
                 const float *s = in + 8 * k, *p = o + 8 * k;
                 const shz_vec3_t want = shz_xmtrx_transform_point3(shz_vec3_init(s[0], s[1], s[2]));
-                const unsigned code = mode == SHZ_DCE_XFORM_NONE ? 0u : mode == SHZ_DCE_XFORM_SIDES ? shz_dce_clip_sides(p[0], p[1], p[2], clip.kx, clip.ky)
-                                                                                                      : shz_dce_clip_full(p[0], p[1], p[2], &clip);
+                const unsigned code = mode == KSMA_XFORM_NONE ? 0u : mode == KSMA_XFORM_SIDES ? ksma_clip_sides(p[0], p[1], p[2], clip.kx, clip.ky)
+                                                                                                      : ksma_clip_full(p[0], p[1], p[2], &clip);
                 T_CHECK(!memcmp(p, &want, 12), "record %u: not the plain transform's bits", (unsigned)k);
                 T_CHECK(!memcmp(p + 3, s + 3, 8), "record %u: the two words were not carried through", (unsigned)k);
                 T_CHECK(t_bits(p[5]) == 0x5a5a5a5au && t_bits(p[7]) == 0x5a5a5a5au, "record %u: bytes 20..31 were written", (unsigned)k);

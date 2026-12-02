@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_project.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_project.h on the host (SH4ZAM's software back end)
 
    project_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -16,23 +16,23 @@
      its screen point
 */
 
-#include <sh4zam_dce/shz_dce_project.h>
+#include <kosmaths/ksma_project.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 #define N 67
 #define MAX_STRIDE 40
 #define IN_BYTES (N * MAX_STRIDE + 8)
 
-static unsigned code_of(shz_vec3_t p, const shz_dce_view4_t *v, int clip) {
+static unsigned code_of(shz_vec3_t p, const ksma_view4_t *v, int clip) {
     unsigned c = 0u;
     if (!clip) return 0u;
-    if (p.z < v->near_z) return SHZ_DCE_PROJECT_NEAR;
-    if (p.x < v->x_lo * p.z) c |= SHZ_DCE_PROJECT_X_LO;
-    if (p.x > v->x_hi * p.z) c |= SHZ_DCE_PROJECT_X_HI;
-    if (p.y < v->y_lo * p.z) c |= SHZ_DCE_PROJECT_Y_LO;
-    if (p.y > v->y_hi * p.z) c |= SHZ_DCE_PROJECT_Y_HI;
+    if (p.z < v->near_z) return KSMA_PROJECT_NEAR;
+    if (p.x < v->x_lo * p.z) c |= KSMA_PROJECT_X_LO;
+    if (p.x > v->x_hi * p.z) c |= KSMA_PROJECT_X_HI;
+    if (p.y < v->y_lo * p.z) c |= KSMA_PROJECT_Y_LO;
+    if (p.y > v->y_hi * p.z) c |= KSMA_PROJECT_Y_HI;
     return c;
 }
 
@@ -40,19 +40,19 @@ static unsigned code_of(shz_vec3_t p, const shz_dce_view4_t *v, int clip) {
    an optimiser allowed to regroup must not), then one fused multiply-add each. The fused step is the library's, which
    vertex_test.c checks against an exact integer reference; the C library's fmaf is no reference (the one of the host compiler
    used here, x86_64-w64-mingw32, returns a neighbour of the correctly rounded result in a quarter of all cases). */
-static void screen_of(shz_vec3_t p, const shz_dce_view4_t *v, float s[3]) {
+static void screen_of(shz_vec3_t p, const ksma_view4_t *v, float s[3]) {
     const float inv = shz_invf_fsrra(p.z);
     volatile float fx = v->focal * p.x, fy = v->focal * p.y;
-    s[0] = shz_dce_vertex_fmaf(fx, inv, v->centre_x);
-    s[1] = shz_dce_vertex_fmaf(-fy, inv, v->centre_y);
-    s[2] = shz_dce_vertex_fmaf(v->depth_scale, inv, v->depth_base);
+    s[0] = ksma_vertex_fmaf(fx, inv, v->centre_x);
+    s[1] = ksma_vertex_fmaf(-fy, inv, v->centre_y);
+    s[2] = ksma_vertex_fmaf(v->depth_scale, inv, v->depth_base);
 }
 
-static unsigned one(float x, float y, float z, const shz_dce_view4_t *v, float rec[8]) {
+static unsigned one(float x, float y, float z, const ksma_view4_t *v, float rec[8]) {
     float in[6] = { x, y, z, 0.0f, 0.0f, 0.0f };
     uint8_t code = 0xee;
     uint32_t word;
-    const size_t done = shz_dce_project_vertices(rec, &code, &word, in, 24, 1, v, 1, 0);
+    const size_t done = ksma_project_vertices(rec, &code, &word, in, 24, 1, v, 1, 0);
     T_CHECK(done == 1u, "one vertex: returned %u", (unsigned)done);
     return code;
 }
@@ -65,16 +65,16 @@ int main(void) {
     static uint32_t words[N + 2];
     static shz_mat4x4_t m;
     static const uint32_t strides[3] = { 24, 28, 40 };
-    shz_dce_view4_t v;
+    ksma_view4_t v;
     float rec[8];
     int trial;
 
-    T_CHECK(SHZ_DCE_PROJECT_NEAR == 1u && SHZ_DCE_PROJECT_X_LO == 2u && SHZ_DCE_PROJECT_X_HI == 4u && SHZ_DCE_PROJECT_Y_LO == 8u && SHZ_DCE_PROJECT_Y_HI == 16u &&
-            SHZ_DCE_PROJECT_SKIP == 0x80u, "clip bit values");
-    T_CHECK(sizeof(shz_dce_view4_t) == 40u && offsetof(shz_dce_view4_t, y_hi) == 0u && offsetof(shz_dce_view4_t, y_lo) == 4u && offsetof(shz_dce_view4_t, x_hi) == 8u &&
-            offsetof(shz_dce_view4_t, x_lo) == 12u && offsetof(shz_dce_view4_t, depth_base) == 16u && offsetof(shz_dce_view4_t, centre_y) == 20u &&
-            offsetof(shz_dce_view4_t, centre_x) == 24u && offsetof(shz_dce_view4_t, near_z) == 28u && offsetof(shz_dce_view4_t, focal) == 32u &&
-            offsetof(shz_dce_view4_t, depth_scale) == 36u, "the view's layout");
+    T_CHECK(KSMA_PROJECT_NEAR == 1u && KSMA_PROJECT_X_LO == 2u && KSMA_PROJECT_X_HI == 4u && KSMA_PROJECT_Y_LO == 8u && KSMA_PROJECT_Y_HI == 16u &&
+            KSMA_PROJECT_SKIP == 0x80u, "clip bit values");
+    T_CHECK(sizeof(ksma_view4_t) == 40u && offsetof(ksma_view4_t, y_hi) == 0u && offsetof(ksma_view4_t, y_lo) == 4u && offsetof(ksma_view4_t, x_hi) == 8u &&
+            offsetof(ksma_view4_t, x_lo) == 12u && offsetof(ksma_view4_t, depth_base) == 16u && offsetof(ksma_view4_t, centre_y) == 20u &&
+            offsetof(ksma_view4_t, centre_x) == 24u && offsetof(ksma_view4_t, near_z) == 28u && offsetof(ksma_view4_t, focal) == 32u &&
+            offsetof(ksma_view4_t, depth_scale) == 36u, "the view's layout");
 
     /* one point per bit, by hand, through an identity matrix */
     memset(&m, 0, sizeof m); m.elem[0] = m.elem[5] = m.elem[10] = m.elem[15] = 1.0f;
@@ -87,15 +87,15 @@ int main(void) {
     T_CHECK(one(1.0f, 0.5f, 2.0f, &v, rec) == 0u, "inside");
     T_CHECK(fabsf(rec[5] - 370.0f) < 1e-3f && fabsf(rec[6] - 215.0f) < 1e-3f && fabsf(rec[7] - 0.625f) < 1e-5f, "x to the right, y up the screen (smaller sy): %g %g %g",
             (double)rec[5], (double)rec[6], (double)rec[7]);
-    T_CHECK(one(0.0f, 0.0f, 0.25f, &v, rec) == SHZ_DCE_PROJECT_NEAR, "near");
-    T_CHECK(one(-30.0f, 50.0f, 0.25f, &v, rec) == SHZ_DCE_PROJECT_NEAR, "near alone, however far outside");
-    T_CHECK(one(0.0f, 0.0f, -1.0f, &v, rec) == SHZ_DCE_PROJECT_NEAR, "behind the eye is near");
-    T_CHECK(one(-1.5f, 0.0f, 1.0f, &v, rec) == SHZ_DCE_PROJECT_X_LO, "x low");
-    T_CHECK(one(2.5f, 0.0f, 1.0f, &v, rec) == SHZ_DCE_PROJECT_X_HI, "x high");
-    T_CHECK(one(0.0f, -1.0f, 1.0f, &v, rec) == SHZ_DCE_PROJECT_Y_LO, "y low");
-    T_CHECK(one(0.0f, 1.0f, 1.0f, &v, rec) == SHZ_DCE_PROJECT_Y_HI, "y high");
-    T_CHECK(one(3.0f, 1.0f, 1.0f, &v, rec) == (SHZ_DCE_PROJECT_X_HI | SHZ_DCE_PROJECT_Y_HI), "a corner");
-    T_CHECK(one(-4.0f, -2.0f, 2.0f, &v, rec) == (SHZ_DCE_PROJECT_X_LO | SHZ_DCE_PROJECT_Y_LO), "the other corner");
+    T_CHECK(one(0.0f, 0.0f, 0.25f, &v, rec) == KSMA_PROJECT_NEAR, "near");
+    T_CHECK(one(-30.0f, 50.0f, 0.25f, &v, rec) == KSMA_PROJECT_NEAR, "near alone, however far outside");
+    T_CHECK(one(0.0f, 0.0f, -1.0f, &v, rec) == KSMA_PROJECT_NEAR, "behind the eye is near");
+    T_CHECK(one(-1.5f, 0.0f, 1.0f, &v, rec) == KSMA_PROJECT_X_LO, "x low");
+    T_CHECK(one(2.5f, 0.0f, 1.0f, &v, rec) == KSMA_PROJECT_X_HI, "x high");
+    T_CHECK(one(0.0f, -1.0f, 1.0f, &v, rec) == KSMA_PROJECT_Y_LO, "y low");
+    T_CHECK(one(0.0f, 1.0f, 1.0f, &v, rec) == KSMA_PROJECT_Y_HI, "y high");
+    T_CHECK(one(3.0f, 1.0f, 1.0f, &v, rec) == (KSMA_PROJECT_X_HI | KSMA_PROJECT_Y_HI), "a corner");
+    T_CHECK(one(-4.0f, -2.0f, 2.0f, &v, rec) == (KSMA_PROJECT_X_LO | KSMA_PROJECT_Y_LO), "the other corner");
     T_CHECK(one(-1.0f, 0.75f, 1.0f, &v, rec) == 0u && one(2.0f, -0.5f, 1.0f, &v, rec) == 0u && one(0.0f, 0.0f, 0.5f, &v, rec) == 0u, "a point exactly on a plane is inside");
 
     for (trial = 0; trial < 600; trial++) {
@@ -116,12 +116,12 @@ int main(void) {
         for (k = 0; k < count; k++) {
             const float pos[3] = { t_frand(-25, 25), t_frand(-25, 25), t_frand(-25, 25) };
             memcpy(in + k * stride, pos, 12);
-            codes0[k] = (t_rand() >> 9) % 8u < 3u ? SHZ_DCE_PROJECT_SKIP : (uint8_t)((t_rand() >> 9) & 0x7fu);
-            want += !(lazy && codes0[k] == SHZ_DCE_PROJECT_SKIP);
+            codes0[k] = (t_rand() >> 9) % 8u < 3u ? KSMA_PROJECT_SKIP : (uint8_t)((t_rand() >> 9) & 0x7fu);
+            want += !(lazy && codes0[k] == KSMA_PROJECT_SKIP);
         }
         shz_xmtrx_load_4x4(&m);
         memset(out, 0x5a, sizeof out); memset(codes, 0xee, sizeof codes); memcpy(codes, codes0, count); memset(words, 0xee, sizeof words);
-        done = shz_dce_project_vertices(o, codes, words, in, stride, count, &v, clip, lazy);
+        done = ksma_project_vertices(o, codes, words, in, stride, count, &v, clip, lazy);
         T_CHECK(done == want, "trial %d: returned %u, processed %u", trial, (unsigned)done, (unsigned)want);
         T_CHECK(codes[count] == 0xee && words[count] == 0xeeeeeeeeu && t_bits(o[8 * count]) == 0x5a5a5a5au, "trial %d: written past the end", trial);
         for (k = 0; k < count; k++) {
@@ -130,10 +130,10 @@ int main(void) {
             shz_vec3_t wantp;
             unsigned code;
 
-            if (lazy && codes0[k] == SHZ_DCE_PROJECT_SKIP) {
+            if (lazy && codes0[k] == KSMA_PROJECT_SKIP) {
                 int i, clean = 1;
                 for (i = 0; i < 8; i++) clean &= t_bits(p[i]) == 0x5a5a5a5au;
-                T_CHECK(clean && codes[k] == SHZ_DCE_PROJECT_SKIP && words[k] == 0xeeeeeeeeu, "trial %d: skipped vertex %u was touched", trial, (unsigned)k);
+                T_CHECK(clean && codes[k] == KSMA_PROJECT_SKIP && words[k] == 0xeeeeeeeeu, "trial %d: skipped vertex %u was touched", trial, (unsigned)k);
                 continue;
             }
             memcpy(s, in + k * stride, 12);
@@ -148,7 +148,7 @@ int main(void) {
                 for (c = 0; c < 3; c++) { const double t = (double)m.elem[4 * c + r] * (double)s[c]; e += t; if (fabs(t) > pm) pm = fabs(t); }
                 T_CHECK(fabs((double)p[r] - e) <= (pm + fabs(e)) * BOUND, "trial %d: record %u axis %d: %.9g, exact %.9g", trial, (unsigned)k, r, (double)p[r], e);
             }
-            if (code & SHZ_DCE_PROJECT_NEAR) {
+            if (code & KSMA_PROJECT_NEAR) {
                 T_CHECK(t_bits(p[5]) == 0x5a5a5a5au && t_bits(p[6]) == 0x5a5a5a5au && t_bits(p[7]) == 0x5a5a5a5au, "trial %d: record %u: a screen point behind the near plane",
                         trial, (unsigned)k);
                 continue;

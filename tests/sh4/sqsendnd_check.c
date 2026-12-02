@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_sqsend.h as the SH-4 runs it in a release build (NDEBUG)
+/* KOSMOS Maths tests: ksma_sqsend.h as the SH-4 runs it in a release build (NDEBUG)
 
    sqsendnd_check.c
    Copyright (c) 2026 Jilted Valkyrie

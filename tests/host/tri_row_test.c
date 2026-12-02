@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_tri_row.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_tri_row.h on the host (SH4ZAM's software back end)
 
    tri_row_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -7,20 +7,20 @@
 
    What is checked (the header's claims, on random triangles: slivers, triangles far outside the map that the bounding box clips, both
    windings, flat and perspective maps, maps of 64, 128 and 256 texels):
-   - shz_dce_tri_row_step_c is BIT-IDENTICAL to the running-add row it replaces, texel by texel, for every count from 0 up and on
+   - ksma_tri_row_step_c is BIT-IDENTICAL to the running-add row it replaces, texel by texel, for every count from 0 up and on
      whole triangles (the reference is a copy of that row, here, with the same setup)
    - the coverage bound: a texel whose exact edge value is clearly inside or outside the tolerance (by more than the running sums'
      bound, count x 2^-24 x M) is covered or not, as it should be
    - the guard (tri->iw[3]): a 1 / w at or below it stores depth 1; a flat map does not read 1 / w
    - a count of 0 writes nothing; a row's store stays inside its row; the dispatch name gives the C form bit for bit on the host
-   - the SH4ZAM floor for the guard is a normal float's square root (SHZ_DCE_TRI_ROW_IW_FLOOR >= 1.1e-19)
+   - the SH4ZAM floor for the guard is a normal float's square root (KSMA_TRI_ROW_IW_FLOOR >= 1.1e-19)
    The depth error against the exact value is measured and printed, not asserted: the running sums have no tight bound (the header
    says so); the SH-4 loop's FIPR bound is checked on the SH-4 by tri_row_check.c.
 */
 
-#include <sh4zam_dce/shz_dce_tri_row.h>
+#include <kosmaths/ksma_tri_row.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define EDGE_TOL 1.0e-3f
 #define ROW_MAX 256u
@@ -52,7 +52,7 @@ static int setup(const float in[3][4], const float **s0, const float **s1, const
 }
 
 /* The constants of the row walk for a triangle (what the caller builds once per triangle). */
-static int build_tri(const float in[3][4], unsigned size, shz_dce_tri_row_t *tri, int *x0, int *x1, int *y0, int *y1, int *flat,
+static int build_tri(const float in[3][4], unsigned size, ksma_tri_row_t *tri, int *x0, int *x1, int *y0, int *y1, int *flat,
                      const float **s0, const float **s1, const float **s2) {
     float area, inv, e0x, e1x, e2x;
 
@@ -74,13 +74,13 @@ static int build_tri(const float in[3][4], unsigned size, shz_dce_tri_row_t *tri
         tri->kw[0] = (*s0)[3] * inv; tri->kw[1] = (*s1)[3] * inv; tri->kw[2] = (*s2)[3] * inv;
     }
     tri->kw[3] = 0.0f;
-    tri->iw[3] = SHZ_DCE_TRI_ROW_IW_FLOOR;
+    tri->iw[3] = KSMA_TRI_ROW_IW_FLOOR;
     return 1;
 }
 
 /* The row exactly as it stands in the shadow raster's fill loop before the kernel existed: the reference that _c must match. The
    row start (the three edges, iw and kw) is computed per row from the triangle's constants, the five running adds a texel. */
-static void reference_row(uint16_t *row, unsigned count, const float edge[3], const shz_dce_tri_row_t *tri, int perspective) {
+static void reference_row(uint16_t *row, unsigned count, const float edge[3], const ksma_tri_row_t *tri, int perspective) {
     const float e0x = tri->step[0], e1x = tri->step[1], e2x = tri->step[2], lo = tri->step[3];
     const float a0 = tri->iw[0], a1 = tri->iw[1], a2 = tri->iw[2], k0 = tri->kw[0], k1 = tri->kw[1], k2 = tri->kw[2];
     const float dwx = e0x * a0 + e1x * a1 + e2x * a2, dkx = e0x * k0 + e1x * k1 + e2x * k2;
@@ -103,7 +103,7 @@ static void reference_row(uint16_t *row, unsigned count, const float edge[3], co
 /* A whole triangle, the reference way: the setup and one reference_row() per row. */
 static void reference_tri(uint16_t *depth, unsigned size, const float in[3][4]) {
     const float *s0, *s1, *s2;
-    shz_dce_tri_row_t tri;
+    ksma_tri_row_t tri;
     int x0, x1, y0, y1, y, flat;
 
     if (!build_tri(in, size, &tri, &x0, &x1, &y0, &y1, &flat, &s0, &s1, &s2)) return;
@@ -118,10 +118,10 @@ static void reference_tri(uint16_t *depth, unsigned size, const float in[3][4]) 
     }
 }
 
-/* The same triangle through shz_dce_tri_row_step (the dispatch name, the C form on the host). */
+/* The same triangle through ksma_tri_row_step (the dispatch name, the C form on the host). */
 static void kernel_tri(uint16_t *depth, unsigned size, const float in[3][4]) {
     const float *s0, *s1, *s2;
-    shz_dce_tri_row_t tri;
+    ksma_tri_row_t tri;
     int x0, x1, y0, y1, y, flat;
 
     if (!build_tri(in, size, &tri, &x0, &x1, &y0, &y1, &flat, &s0, &s1, &s2)) return;
@@ -132,7 +132,7 @@ static void kernel_tri(uint16_t *depth, unsigned size, const float in[3][4]) {
         edge[0] = (s1[0] - px) * (s2[1] - py) - (s2[0] - px) * (s1[1] - py);
         edge[1] = (s2[0] - px) * (s0[1] - py) - (s0[0] - px) * (s2[1] - py);
         edge[2] = (s0[0] - px) * (s1[1] - py) - (s1[0] - px) * (s0[1] - py);
-        shz_dce_tri_row_step(depth + (size_t)y * size + x0, (unsigned)(x1 - x0), edge, &tri, !flat);
+        ksma_tri_row_step(depth + (size_t)y * size + x0, (unsigned)(x1 - x0), edge, &tri, !flat);
     }
 }
 
@@ -187,7 +187,7 @@ int main(void) {
     unsigned max_diff = 0;
     double dep_max = 0.0;
 
-    T_CHECK(SHZ_DCE_TRI_ROW_IW_FLOOR >= 1.1e-19f, "the guard floor %g is below the smallest iw whose square is normal", (double)SHZ_DCE_TRI_ROW_IW_FLOOR);
+    T_CHECK(KSMA_TRI_ROW_IW_FLOOR >= 1.1e-19f, "the guard floor %g is below the smallest iw whose square is normal", (double)KSMA_TRI_ROW_IW_FLOOR);
 
     /* -- whole triangles: the C routine against the reference row, bit for bit -- */
     for (trial = 0; trial < 20000; trial++) {
@@ -232,7 +232,7 @@ int main(void) {
         const int flat = (trial / 3) % 4 == 0;
         float s[3][4];
         const float *s0, *s1, *s2;
-        shz_dce_tri_row_t tri;
+        ksma_tri_row_t tri;
         int x0, x1, y0, y1, y, x, fl;
 
         random_tri(s, size, flat, 0, trial % 7 == 3);
@@ -289,18 +289,18 @@ int main(void) {
     /* -- a count of 0 writes nothing; a store stays inside its row -- */
     {
         const float edge[3] = { 0.5f, 0.5f, 0.5f };
-        shz_dce_tri_row_t tri;
+        ksma_tri_row_t tri;
         int j;
 
         memset(&tri, 0, sizeof tri);
         tri.step[3] = -EDGE_TOL;
         tri.kw[0] = tri.kw[1] = tri.kw[2] = 100.0f;
         tri.iw[0] = tri.iw[1] = tri.iw[2] = 1.0f;
-        tri.iw[3] = SHZ_DCE_TRI_ROW_IW_FLOOR;
+        tri.iw[3] = KSMA_TRI_ROW_IW_FLOOR;
         for (j = 0; j < (int)(ROW_MAX + 8); j++) row_a[j] = 0;
-        shz_dce_tri_row_step(row_a + 4, 0u, edge, &tri, 1);
+        ksma_tri_row_step(row_a + 4, 0u, edge, &tri, 1);
         for (j = 0; j < (int)(ROW_MAX + 8); j++) T_CHECK(row_a[j] == 0, "a count of 0 wrote texel %d", j);
-        shz_dce_tri_row_step(row_a + 4, 16u, edge, &tri, 1);
+        ksma_tri_row_step(row_a + 4, 16u, edge, &tri, 1);
         for (j = 0; j < 4; j++) T_CHECK(row_a[j] == 0, "a store before the row, texel %d", j);
         for (j = 4 + 16; j < (int)(ROW_MAX + 8); j++) T_CHECK(row_a[j] == 0, "a store past the row, texel %d", j);
         /* kw 150 over iw 1.5 (three edges at 0.5, weights 1): 100 */
@@ -310,40 +310,40 @@ int main(void) {
     /* -- the guard: iw at or below iw[3] stores depth 1; a flat map does not read iw -- */
     {
         const float edge[3] = { 0.5f, 0.5f, 0.5f };
-        shz_dce_tri_row_t tri;
+        ksma_tri_row_t tri;
         int j;
 
         memset(&tri, 0, sizeof tri);
         tri.step[3] = -EDGE_TOL;
         tri.kw[0] = tri.kw[1] = tri.kw[2] = 1000.0f;
         tri.iw[0] = tri.iw[1] = tri.iw[2] = 0.0f;
-        tri.iw[3] = SHZ_DCE_TRI_ROW_IW_FLOOR;
+        tri.iw[3] = KSMA_TRI_ROW_IW_FLOOR;
         for (j = 0; j < 8; j++) row_a[j] = 0;
-        shz_dce_tri_row_step(row_a, 8u, edge, &tri, 1);
+        ksma_tri_row_step(row_a, 8u, edge, &tri, 1);
         for (j = 0; j < 8; j++) T_CHECK(row_a[j] == 1u, "guard: texel %d stored %u, expected 1", j, row_a[j]);
         tri.iw[0] = tri.iw[1] = tri.iw[2] = 1.0f;     /* iw is 1.5 now: above the guard, so the depth is kw / iw */
         for (j = 0; j < 8; j++) row_a[j] = 0;
-        shz_dce_tri_row_step(row_a, 8u, edge, &tri, 1);
+        ksma_tri_row_step(row_a, 8u, edge, &tri, 1);
         for (j = 0; j < 8; j++) T_CHECK(row_a[j] == 1000u, "guard: texel %d stored %u, expected 1000 (kw 1500 over iw 1.5)", j, row_a[j]);
         for (j = 0; j < 8; j++) row_a[j] = 0;
-        shz_dce_tri_row_step(row_a, 8u, edge, &tri, 0);
+        ksma_tri_row_step(row_a, 8u, edge, &tri, 0);
         for (j = 0; j < 8; j++) T_CHECK(row_a[j] == 1500u, "flat: texel %d stored %u, expected 1500 (kw 3 x 0.5 x 1000; iw is not read)", j, row_a[j]);
     }
 
     /* -- the dispatch name is the C routine on the host, bit for bit, both kinds of map -- */
     {
         const float edge[3] = { -0.25f, 0.5f, 0.5f };
-        shz_dce_tri_row_t tri;
+        ksma_tri_row_t tri;
         int p, j;
 
         for (p = 0; p < 2; p++) {
             memset(&tri, 0, sizeof tri);
             tri.step[0] = 0.02f; tri.step[1] = -0.01f; tri.step[2] = -0.01f; tri.step[3] = -EDGE_TOL;
             tri.kw[0] = 3000.0f; tri.kw[1] = 9000.0f; tri.kw[2] = 1200.0f;
-            tri.iw[0] = 0.5f; tri.iw[1] = 0.7f; tri.iw[2] = 0.6f; tri.iw[3] = SHZ_DCE_TRI_ROW_IW_FLOOR;
+            tri.iw[0] = 0.5f; tri.iw[1] = 0.7f; tri.iw[2] = 0.6f; tri.iw[3] = KSMA_TRI_ROW_IW_FLOOR;
             for (j = 0; j < (int)(ROW_MAX + 8); j++) row_a[j] = row_b[j] = 0;
-            shz_dce_tri_row_step(row_a, 64u, edge, &tri, p);
-            shz_dce_tri_row_step_c(row_b, 64u, edge, &tri, p);
+            ksma_tri_row_step(row_a, 64u, edge, &tri, p);
+            ksma_tri_row_step_c(row_b, 64u, edge, &tri, p);
             T_CHECK(!memcmp(row_a, row_b, 64 * sizeof(uint16_t)), "dispatch %d differs from the C routine", p);
         }
     }
@@ -352,7 +352,7 @@ int main(void) {
     {
         int c;
         for (c = 0; c <= (int)ROW_MAX; c++) {
-            shz_dce_tri_row_t tri;
+            ksma_tri_row_t tri;
             float edge[3];
             int p, j;
 
@@ -361,10 +361,10 @@ int main(void) {
                 tri.step[0] = t_frand(-0.05f, 0.05f); tri.step[1] = t_frand(-0.05f, 0.05f); tri.step[2] = -(tri.step[0] + tri.step[1]);
                 tri.step[3] = -EDGE_TOL;
                 for (j = 0; j < 3; j++) { tri.kw[j] = t_frand(0.0f, 900.0f); tri.iw[j] = t_frand(0.1f, 2.0f); }
-                tri.kw[3] = 0.0f; tri.iw[3] = SHZ_DCE_TRI_ROW_IW_FLOOR;
+                tri.kw[3] = 0.0f; tri.iw[3] = KSMA_TRI_ROW_IW_FLOOR;
                 for (j = 0; j < (int)(ROW_MAX + 8); j++) row_a[j] = row_b[j] = (uint16_t)(j % 3 == 0 ? 30000u : 0u);
                 reference_row(row_a, (unsigned)c, edge, &tri, p);
-                shz_dce_tri_row_step_c(row_b, (unsigned)c, edge, &tri, p);
+                ksma_tri_row_step_c(row_b, (unsigned)c, edge, &tri, p);
                 T_CHECK(!memcmp(row_a, row_b, (ROW_MAX + 8) * sizeof(uint16_t)), "count %d kind %d: the C routine differs from the reference row or wrote past it", c, p);
             }
         }

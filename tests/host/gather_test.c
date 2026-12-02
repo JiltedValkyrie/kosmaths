@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_gather.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_gather.h on the host (SH4ZAM's software back end)
 
    gather_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -21,9 +21,9 @@
    - the prefetch routines change nothing (a snapshot of the stream, tables and indices before and after).
 */
 
-#include <sh4zam_dce/shz_dce_gather.h>
+#include <kosmaths/ksma_gather.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #include <stdlib.h>
 
@@ -156,7 +156,7 @@ static void unpack_case(unsigned bx, unsigned by, unsigned bz, const uint32_t *s
         }
 
         memset(out, 0xa5, out_bytes + GUARD);
-        shz_dce_unpack3_gather((float (*)[3])out, words, bx, by, bz, (const float *)ax, (const float *)ay, (const float *)az, idx, count);
+        ksma_unpack3_gather((float (*)[3])out, words, bx, by, bz, (const float *)ax, (const float *)ay, (const float *)az, idx, count);
         T_CHECK(memcmp(ref, out, out_bytes) == 0, "unpack3 width %u (%u,%u,%u) count %u, run %d: bits differ from the byte reader",
                 (unsigned)w, bx, by, bz, (unsigned)count, pass);
         for (i = 0; i < GUARD; i++)
@@ -223,7 +223,7 @@ int main(void) {
 
     /* -- the far index: width 3, the largest index allowed, a stream of about 48 MB -- */
     {
-        static const uint32_t far_idx[3] = { SHZ_DCE_GATHER_INDEX_LIMIT - 1u, 0u, 4000001u };
+        static const uint32_t far_idx[3] = { KSMA_GATHER_INDEX_LIMIT - 1u, 0u, 4000001u };
         const unsigned w = 3u;
         const size_t nw = words_needed(far_idx, 3u, w);
         uint32_t *stream = (uint32_t *)malloc(4u * nw + 8u);
@@ -237,9 +237,9 @@ int main(void) {
         az[0] = t_rand(); az[1] = t_rand();
         ref_unpack3(ref, (const uint8_t *)stream, 1u, 1u, 1u, ax, ay, az, far_idx, 3u);
         memset(out, 0xa5, sizeof out);
-        shz_dce_unpack3_gather((float (*)[3])out, stream, 1u, 1u, 1u, (const float *)ax, (const float *)ay, (const float *)az, far_idx, 3u);
+        ksma_unpack3_gather((float (*)[3])out, stream, 1u, 1u, 1u, (const float *)ax, (const float *)ay, (const float *)az, far_idx, 3u);
         T_CHECK(memcmp(ref, out, sizeof ref) == 0, "far index: unpack differs from the byte reader");
-        T_CHECK((uint64_t)(SHZ_DCE_GATHER_INDEX_LIMIT - 1u) * 32u + 31u <= 0xffffffffu,
+        T_CHECK((uint64_t)(KSMA_GATHER_INDEX_LIMIT - 1u) * 32u + 31u <= 0xffffffffu,
                 "index limit: the last bit of the largest vertex of 32 bits must fit in 32 bits");
         vertices += 3;
         free(stream);
@@ -270,7 +270,7 @@ int main(void) {
                     ref[3 * k + 2] = table[3 * idx[k] + 2];
                 }
                 memset(out, 0xa5, sizeof out);
-                shz_dce_copy3_gather((float (*)[3])out, (const float *)table, idx, count);
+                ksma_copy3_gather((float (*)[3])out, (const float *)table, idx, count);
                 T_CHECK(memcmp(ref, out, 4u * 3u * count) == 0, "copy3: entries %u count %u differ from the scalar copy", (unsigned)entries, (unsigned)count);
                 {
                     const uint8_t *ob = (const uint8_t *)out;
@@ -298,10 +298,10 @@ int main(void) {
         memcpy(snap_s, stream, sizeof stream);
         memcpy(snap_t, table, sizeof table);
         memcpy(snap_i, idx, sizeof idx);
-        shz_dce_prefetch_gather(stream, 29u, idx, 40u);
-        shz_dce_prefetch_gather(stream, 32u, idx, 0u);
-        shz_dce_prefetch_copy3_gather((const float *)table, idx, 40u);
-        shz_dce_prefetch_copy3_gather((const float *)table, idx, 0u);
+        ksma_prefetch_gather(stream, 29u, idx, 40u);
+        ksma_prefetch_gather(stream, 32u, idx, 0u);
+        ksma_prefetch_copy3_gather((const float *)table, idx, 40u);
+        ksma_prefetch_copy3_gather((const float *)table, idx, 0u);
         prefetch_calls = 4;
         T_CHECK(memcmp(snap_s, stream, sizeof stream) == 0, "prefetch changed the stream");
         T_CHECK(memcmp(snap_t, table, sizeof table) == 0, "prefetch changed the table");

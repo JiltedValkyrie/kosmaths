@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_trig.h, the SH-4 side
+/* KOSMOS Maths tests: ksma_trig.h, the SH-4 side
 
    trig_kernels.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -10,7 +10,7 @@
    own function that is never inlined. This file is also the compile check of the header: it calls every public routine.
 */
 
-#include <sh4zam_dce/shz_dce_trig.h>
+#include <kosmaths/ksma_trig.h>
 
 #include "trig_jobs.h"
 
@@ -18,7 +18,7 @@
 #define NOINLINE __attribute__((noinline))
 
 static NOINLINE void run_dce(float *SHZ_RESTRICT s, float *SHZ_RESTRICT c, const float *SHZ_RESTRICT in, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++) { s[i] = shz_dce_asinf(in[i]); c[i] = shz_dce_acosf(in[i]); }
+    for (uint32_t i = 0; i < n; i++) { s[i] = ksma_asinf(in[i]); c[i] = ksma_acosf(in[i]); }
 }
 
 static NOINLINE void run_shz(float *SHZ_RESTRICT s, float *SHZ_RESTRICT c, const float *SHZ_RESTRICT in, uint32_t n) {

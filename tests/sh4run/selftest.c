@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE test tool: sh4run's own test, the host side
+/* KOSMOS Maths test tool: sh4run's own test, the host side
 
    selftest.c
    Copyright (c) 2026 Jilted Valkyrie

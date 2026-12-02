@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_tri_row.h as the SH-4 runs it
+/* KOSMOS Maths tests: ksma_tri_row.h as the SH-4 runs it
 
    tri_row_check.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -21,7 +21,7 @@
    multiple of 4 that is not of 8), so the interpreter also proves the loops need no more.
 */
 
-#include <sh4zam_dce/shz_dce_tri_row.h>
+#include <kosmaths/ksma_tri_row.h>
 
 #include "tri_row_jobs.h"
 #include "sh4_check.h"
@@ -31,7 +31,7 @@
 
 /* a random triangle's constants, the way a real triangle's are: the three edge functions sum to the area A (their weights are
    barycentric, one may be negative), their steps sum to zero, the depths are K_i and 1 / w_i, and the constants carry 1 / A */
-static void random_case(shz_dce_tri_row_t *t, float e0[3], int persp) {
+static void random_case(ksma_tri_row_t *t, float e0[3], int persp) {
     const float A = t_frand(5.0f, 300.0f);
     float b[3], K[3], iwc[3];
     int i;
@@ -56,11 +56,11 @@ static void random_case(shz_dce_tri_row_t *t, float e0[3], int persp) {
         }
     }
     t->kw[3] = t_frand(-5.0f, 5.0f);            /* the fourth element is never read */
-    t->iw[3] = SHZ_DCE_TRI_ROW_IW_FLOOR;
+    t->iw[3] = KSMA_TRI_ROW_IW_FLOOR;
 }
 
 /* the exact value at texel x, in double, from the edges as exact arithmetic gives them (the barycentric form) */
-static double exact_q(const shz_dce_tri_row_t *t, const float e0[3], int persp, uint32_t x, double e_out[3]) {
+static double exact_q(const ksma_tri_row_t *t, const float e0[3], int persp, uint32_t x, double e_out[3]) {
     double kw = 0.0, iw = 0.0;
     int i;
 
@@ -81,7 +81,7 @@ static double stored_of(double q) {
 }
 
 /* Judges one row's coverage and depth against the exact answer (the SH-4 loop's bound). prefill: the value the row starts at. */
-static int judge(const uint16_t *got, const shz_dce_tri_row_t *t, const float e0[3], int persp, uint32_t count, uint16_t prefill,
+static int judge(const uint16_t *got, const ksma_tri_row_t *t, const float e0[3], int persp, uint32_t count, uint16_t prefill,
                  unsigned long *n_in, unsigned long *n_out) {
     const double lo = (double)t->step[3];
     uint32_t x;
@@ -122,7 +122,7 @@ static int judge(const uint16_t *got, const shz_dce_tri_row_t *t, const float e0
 }
 
 /* the C form's coverage against the SH-4 loop's, on the texels both judge clearly: the same texels pass */
-static int same_coverage(const uint16_t *c, const uint16_t *a, const shz_dce_tri_row_t *t, const float e0[3], uint32_t count, uint16_t prefill) {
+static int same_coverage(const uint16_t *c, const uint16_t *a, const ksma_tri_row_t *t, const float e0[3], uint32_t count, uint16_t prefill) {
     const double lo = (double)t->step[3];
     uint32_t x;
     int bad = 0;
@@ -152,7 +152,7 @@ static void test_rows(void) {
         const uint32_t ra = ram(bytes, 2, 2), rc = ram(bytes, 2, 2), rd = ram(bytes, 2, 2), rr = ram(bytes, 2, 2);
         job_tri_row_t *j = (job_tri_row_t *)host(aj, sizeof *j);
         float *ep = (float *)host(ae, 12);
-        shz_dce_tri_row_t t;
+        ksma_tri_row_t t;
         float e0[3];
         uint16_t *a = (uint16_t *)host(ra, bytes), *c = (uint16_t *)host(rc, bytes), *d = (uint16_t *)host(rd, bytes),
                  *r = (uint16_t *)host(rr, bytes);

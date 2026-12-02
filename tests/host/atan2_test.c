@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_atan2.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_atan2.h on the host (SH4ZAM's software back end)
 
    atan2_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -7,8 +7,8 @@
 
    Pinned to SH4ZAM master ff39547 (2026-11-22): every "SH4ZAM ff39547 claim" below is a promise of that commit's shz_trig.h, so a
    later SH4ZAM change that breaks one fails here by name. What is checked:
-   - the wrapper: shz_dce_atan2f gives shz_atan2f bit for bit (each from its own function that is never inlined)
-   - SHZ_DCE_ATAN2_TERMS follows SHZ_ATAN2F_TERMS, and the default is 5
+   - the wrapper: ksma_atan2f gives shz_atan2f bit for bit (each from its own function that is never inlined)
+   - KSMA_ATAN2_TERMS follows SHZ_ATAN2F_TERMS, and the default is 5
    - the polynomial of the default form, in double: r P(r r) against atan(r) on [-1, 1], inside 1.26e-5 (the fit SHZ_ATAN2F_ERROR_MAX
      is built on; the coefficients are SH4ZAM's, copied into this test only to check that number)
    - SH4ZAM's routine against the true angle (atan2 in double) inside SHZ_ATAN2F_ERROR_MAX over four million points: directions
@@ -16,16 +16,16 @@
    - its special cases: two zeros of every sign give a zero, the sign of y (a zero y counts as positive), the axes
 */
 
-#include <sh4zam_dce/shz_dce_atan2.h>
+#include <kosmaths/ksma_atan2.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define PI_D 3.14159265358979323846
 #define NOINLINE __attribute__((noinline))
 
 static volatile float vx, vy;   /* run-time values: constant arguments take the compile-time path */
 
-static NOINLINE float d_atan2f(float y, float x) { return shz_dce_atan2f(y, x); }
+static NOINLINE float d_atan2f(float y, float x) { return ksma_atan2f(y, x); }
 static NOINLINE float s_atan2f(float y, float x) { return shz_atan2f(y, x); }
 
 static double angle_err(float got, double want) {
@@ -38,7 +38,7 @@ int main(void) {
     double worst = 0.0;
     int i, k;
 
-    T_CHECK(SHZ_DCE_ATAN2_TERMS == SHZ_ATAN2F_TERMS, "SHZ_DCE_ATAN2_TERMS follows SHZ_ATAN2F_TERMS");
+    T_CHECK(KSMA_ATAN2_TERMS == SHZ_ATAN2F_TERMS, "KSMA_ATAN2_TERMS follows SHZ_ATAN2F_TERMS");
     T_CHECK(SHZ_ATAN2F_TERMS == 5, "SH4ZAM ff39547 claim: the default number of terms is 5");
     T_CHECK(SHZ_ATAN2F_ERROR_MAX == 1.4e-5, "SH4ZAM ff39547 claim: SHZ_ATAN2F_ERROR_MAX is 1.4e-5 for 5 terms");
 
@@ -77,8 +77,8 @@ int main(void) {
         vy = 0.0f; vx = 5.0f;
         T_CHECK(fabs((double)s_atan2f(vy, vx)) <= 4e-7, "SH4ZAM ff39547 claim: the positive x axis gives %.9g", (double)s_atan2f(vy, vx));
     }
-    T_CHECK(fabs(shz_dce_atan2f(1.0f, 1.0f) - PI_D / 4) <= 1.2e-7, "constant arguments take the compile-time path");
-    printf("wrapper: shz_dce_atan2f == shz_atan2f bit for bit, 4000000 points; SH4ZAM ff39547's routine (%d terms): worst error %.3g rad, bound %.3g\n",
+    T_CHECK(fabs(ksma_atan2f(1.0f, 1.0f) - PI_D / 4) <= 1.2e-7, "constant arguments take the compile-time path");
+    printf("wrapper: ksma_atan2f == shz_atan2f bit for bit, 4000000 points; SH4ZAM ff39547's routine (%d terms): worst error %.3g rad, bound %.3g\n",
            SHZ_ATAN2F_TERMS, worst, (double)SHZ_ATAN2F_ERROR_MAX);
     return t_done("atan2_test");
 }

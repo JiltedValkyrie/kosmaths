@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_xmtrx.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_xmtrx.h on the host (SH4ZAM's software back end)
 
    xmtrx_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -14,9 +14,9 @@
    - strides: the smallest and larger ones, different for the two arrays; in place (the output is the input array)
 */
 
-#include <sh4zam_dce/shz_dce_xmtrx.h>
+#include <kosmaths/ksma_xmtrx.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 #define N 67
@@ -28,10 +28,10 @@ static const size_t kind_floats[KINDS] = { 4, 3, 3, 3 };
 
 static void batch(int kind, int c_form, void *out, size_t os, const void *in, size_t is, size_t n) {
     switch (kind) {
-    case VEC4:   if (c_form) shz_dce_xmtrx_transform_vec4_batch_c(out, os, in, is, n); else shz_dce_xmtrx_transform_vec4_batch(out, os, in, is, n); break;
-    case POINT3: if (c_form) shz_dce_xmtrx_transform_point3_batch_c(out, os, in, is, n); else shz_dce_xmtrx_transform_point3_batch(out, os, in, is, n); break;
-    case VEC3:   if (c_form) shz_dce_xmtrx_transform_vec3_batch_c(out, os, in, is, n); else shz_dce_xmtrx_transform_vec3_batch(out, os, in, is, n); break;
-    default:     if (c_form) shz_dce_xmtrx_project_point3_batch_c(out, os, in, is, n); else shz_dce_xmtrx_project_point3_batch(out, os, in, is, n); break;
+    case VEC4:   if (c_form) ksma_xmtrx_transform_vec4_batch_c(out, os, in, is, n); else ksma_xmtrx_transform_vec4_batch(out, os, in, is, n); break;
+    case POINT3: if (c_form) ksma_xmtrx_transform_point3_batch_c(out, os, in, is, n); else ksma_xmtrx_transform_point3_batch(out, os, in, is, n); break;
+    case VEC3:   if (c_form) ksma_xmtrx_transform_vec3_batch_c(out, os, in, is, n); else ksma_xmtrx_transform_vec3_batch(out, os, in, is, n); break;
+    default:     if (c_form) ksma_xmtrx_project_point3_batch_c(out, os, in, is, n); else ksma_xmtrx_project_point3_batch(out, os, in, is, n); break;
     }
 }
 

@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_vector.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_vector.h on the host (SH4ZAM's software back end)
 
    vector_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -21,10 +21,10 @@
 */
 
 /* the FIPR bodies of the length and of the 4-vector normalisation are tested here: by default they are SH4ZAM's routines, called underneath */
-/* SHZ_DCE_REWORK_FIPR is gone (shz_dce_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
-#include <sh4zam_dce/shz_dce_vector.h>
+/* KSMA_REWORK_FIPR is gone (ksma_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
+#include <kosmaths/ksma_vector.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 #define REL_NORM 1.9073486328125e-06 /* 2^-19 */
@@ -82,14 +82,14 @@ static void host_scales(void) {
                 random_vec(&va[i], -6.0f * sc, 6.0f * sc);
                 random_vec(&vb[i], -6.0f * sc, 6.0f * sc);
             }
-            shz_dce_vec3_dot_batch(fout, va, vb, (size_t)count);
+            ksma_vec3_dot_batch(fout, va, vb, (size_t)count);
             for (i = 0; i < count; i++) {
                 double pm;
                 const double e = exact_dot(&va[i], &vb[i], &pm), bound = (pm + fabs(e)) * BOUND;
                 T_CHECK(fabs((double)fout[i] - e) <= bound, "dot batch at scale %g, count %d element %d: %.9g, exact %.9g", (double)sc, count, i, (double)fout[i], e);
             }
             for (i = 0; i < 64; i++) random_vec(&va[i], -50.0f * sc, 50.0f * sc);
-            shz_dce_vec3_normalize_batch(vout, va, (size_t)count);
+            ksma_vec3_normalize_batch(vout, va, (size_t)count);
             check_unit(va, vout, count, "normalize batch at a scale", NULL);
         }
     }
@@ -103,7 +103,7 @@ static void host_inplace_normalize(void) {
         int i;
         for (i = 0; i < 64; i++) random_vec(&va[i], -50.0f, 50.0f);
         for (i = 0; i < 64; i++) vout[i] = va[i];
-        shz_dce_vec3_normalize_batch(vout, vout, (size_t)count);
+        ksma_vec3_normalize_batch(vout, vout, (size_t)count);
         check_unit(va, vout, count, "normalize batch in place", &worst);
     }
     printf("normalize batch in place: worst relative error against the exact unit vector %.3g\n", worst);
@@ -161,7 +161,7 @@ static void host_specials(void) {
             const int p = (int)(t_rand() % (uint32_t)count);
             shz_vec3_t *v = (t_rand() & 1u) ? &va[p] : &vb[p];
             v->e[t_rand() % 3u] = t_float(planted[t_rand() % 3u]);
-            shz_dce_vec3_dot_batch(fout, va, vb, (size_t)count);
+            ksma_vec3_dot_batch(fout, va, vb, (size_t)count);
             for (i = 0; i < count; i++) {
                 const float ref = shz_vec3_dot(va[i], vb[i]);
                 dot_cases++;
@@ -183,7 +183,7 @@ static void host_specials(void) {
             kind[i] = (int)(t_rand() % 6u);
             special_vec(&va[i], kind[i]);
         }
-        shz_dce_vec3_normalize_batch(vout, va, (size_t)count);
+        ksma_vec3_normalize_batch(vout, va, (size_t)count);
         for (i = 0; i < count; i++) {
             const shz_vec3_t ref = shz_vec3_normalize(va[i]);
             const float got[3] = { vout[i].x, vout[i].y, vout[i].z };
@@ -212,9 +212,9 @@ static void host_specials(void) {
             int k;
             special_vec(&v, kind);
             m_cases++;
-            if (kind != 5 && !agree_f(shz_dce_vec3_magnitude_fipr(v), shz_vec3_magnitude(v))) m_mismatch++;
+            if (kind != 5 && !agree_f(ksma_vec3_magnitude_fipr(v), shz_vec3_magnitude(v))) m_mismatch++;
             special_vec4(&v4, kind);
-            n4 = shz_dce_vec4_normalize(v4);
+            n4 = ksma_vec4_normalize(v4);
             o4 = shz_vec4_normalize(v4);
             if (kind != 5) {
                 for (k = 0; k < 4; k++) {
@@ -243,7 +243,7 @@ static void host_dot4_zero(void) {
             default: random_vec(&a[k], -8.0f, 8.0f); random_vec(&b[k], -8.0f, 8.0f); break;
             }
         }
-        r = shz_dce_vec3_dot4(a, b);
+        r = ksma_vec3_dot4(a, b);
         {
             const float got[4] = { r.x, r.y, r.z, r.w };
             for (k = 0; k < 4; k++) {
@@ -272,7 +272,7 @@ int main(void) {
             random_vec(&vb[i], -6.0f, 6.0f);
         }
         for (i = 0; i < 70; i++) fout[i] = sentinel;
-        shz_dce_vec3_dot_batch(fout, va, vb, (size_t)count);
+        ksma_vec3_dot_batch(fout, va, vb, (size_t)count);
         T_CHECK(fout[count] == sentinel, "dot batch count %d wrote past its last result", count);
         for (i = 0; i < count; i++) {
             double pm;
@@ -283,7 +283,7 @@ int main(void) {
             T_CHECK(from_shz <= 2.0 * bound, "dot batch count %d element %d: %.3g from shz_vec3_dot(), over %.3g", count, i, from_shz, 2.0 * bound);
         }
         /* the plain C form is the same expression as shz_vec3_dot(): counted here, and required to match under strict flags */
-        shz_dce_vec3_dot_batch_c(fout, va, vb, (size_t)count);
+        ksma_vec3_dot_batch_c(fout, va, vb, (size_t)count);
         for (i = 0; i < count; i++)
             if (t_bits(fout[i]) != t_bits(shz_vec3_dot(va[i], vb[i]))) cdiff++;
     }
@@ -294,7 +294,7 @@ int main(void) {
         shz_vec4_t r;
         int k;
         for (k = 0; k < 4; k++) { random_vec(&a[k], -8.0f, 8.0f); random_vec(&b[k], -8.0f, 8.0f); }
-        r = shz_dce_vec3_dot4(a, b);
+        r = ksma_vec3_dot4(a, b);
         for (k = 0; k < 4; k++) {
             double pm;
             const double e = exact_dot(&a[k], &b[k], &pm), bound = (pm + fabs(e)) * BOUND;
@@ -316,12 +316,12 @@ int main(void) {
         }
         for (i = 0; i < count; i++) vref[i] = shz_vec3_cross(va[i], vb[i]);
         for (i = 0; i < 64; i++) vout[i] = sent3;
-        shz_dce_vec3_cross_batch(vout, va, vb, (size_t)count);
+        ksma_vec3_cross_batch(vout, va, vb, (size_t)count);
         for (i = 0; i < count; i++)
             T_CHECK(same_bits3(&vout[i], &vref[i]), "cross batch count %d element %d differs from shz_vec3_cross()", count, i);
         T_CHECK(same_bits3(&vout[count], &sent3), "cross batch count %d wrote past its last element", count);
         for (i = 0; i < count; i++) vout[i] = va[i];   /* in place: out = a */
-        shz_dce_vec3_cross_batch(vout, vout, vb, (size_t)count);
+        ksma_vec3_cross_batch(vout, vout, vb, (size_t)count);
         for (i = 0; i < count; i++)
             T_CHECK(same_bits3(&vout[i], &vref[i]), "cross batch in place, count %d element %d differs", count, i);
     }
@@ -332,7 +332,7 @@ int main(void) {
         for (i = 0; i < 64; i++) random_vec(&va[i], -50.0f, 50.0f);
         for (i = 0; i < count; i++) vref[i] = shz_vec3_normalize(va[i]);
         for (i = 0; i < 64; i++) vout[i] = sent3;
-        shz_dce_vec3_normalize_batch(vout, va, (size_t)count);
+        ksma_vec3_normalize_batch(vout, va, (size_t)count);
         T_CHECK(same_bits3(&vout[count], &sent3), "normalize batch count %d wrote past its last element", count);
         for (i = 0; i < count; i++) {
             const double n2 = (double)va[i].x * va[i].x + (double)va[i].y * va[i].y + (double)va[i].z * va[i].z;
@@ -370,19 +370,19 @@ int main(void) {
         if (trial % 9 == 0) a = shz_vec3_init(0.0f, 0.0f, 0.0f);
         len = sqrt((double)a.x * a.x + (double)a.y * a.y + (double)a.z * a.z);
         if (len == 0.0) {
-            T_CHECK(shz_dce_vec3_magnitude_fipr(a) == 0.0f, "magnitude of a zero vector is not zero");
+            T_CHECK(ksma_vec3_magnitude_fipr(a) == 0.0f, "magnitude of a zero vector is not zero");
         } else {
-            const double rel = fabs((double)shz_dce_vec3_magnitude_fipr(a) - len) / len;
-            T_CHECK(rel <= REL_NORM, "magnitude: %.9g, exact %.9g", (double)shz_dce_vec3_magnitude_fipr(a), len);
+            const double rel = fabs((double)ksma_vec3_magnitude_fipr(a) - len) / len;
+            T_CHECK(rel <= REL_NORM, "magnitude: %.9g, exact %.9g", (double)ksma_vec3_magnitude_fipr(a), len);
             if (rel > worst_mag_rel) worst_mag_rel = rel;
         }
         {
-            const uint32_t u = t_ulps(shz_dce_vec3_magnitude_fipr(a), shz_vec3_magnitude(a));
+            const uint32_t u = t_ulps(ksma_vec3_magnitude_fipr(a), shz_vec3_magnitude(a));
             if (u > max_ulps_mag) max_ulps_mag = u;
         }
         v4 = shz_vec4_init(a.x, a.y, a.z, t_frand(-4.0f, 4.0f));
         len4 = sqrt((double)v4.x * v4.x + (double)v4.y * v4.y + (double)v4.z * v4.z + (double)v4.w * v4.w);
-        n4 = shz_dce_vec4_normalize(v4);
+        n4 = ksma_vec4_normalize(v4);
         o4 = shz_vec4_normalize(v4);
         {
             const float got[4] = { n4.x, n4.y, n4.z, n4.w };

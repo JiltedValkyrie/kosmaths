@@ -1,4 +1,4 @@
-/* SH4ZAM-DCE tests: shz_dce_shadow.h on the host (SH4ZAM's software back end)
+/* KOSMOS Maths tests: ksma_shadow.h on the host (SH4ZAM's software back end)
 
    shadow_test.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -18,13 +18,13 @@
      zero bytes differ in strict builds; under -ffast-math the count is printed and not claimed (KERNEL_GUIDE.md section 8)
 */
 
-#include <sh4zam_dce/shz_dce_shadow.h>
+#include <kosmaths/ksma_shadow.h>
 
-#include "shz_dce_test.h"
+#include "ksma_test.h"
 
 static uint16_t depth_buf[64 * 64];
 
-static void random_map(shz_dce_shadow_map_t *m, float *key) {
+static void random_map(ksma_shadow_map_t *m, float *key) {
     static const unsigned sizes[] = { 2, 3, 4, 8, 16, 33, 64 };
     const unsigned n = sizes[t_rand() % 7u];
     unsigned i;
@@ -76,7 +76,7 @@ static void transform_axes(const float t1[3], const float t2[3], float g1[4], fl
 
 /* The exact answer for one point, in double, from the algorithm's own steps. *near is set when a decision lies inside the margin:
    the reference cannot tell whether the header's float answer falls the other way there. */
-static double reference(const shz_dce_shadow_map_t *m, const float M[16], const float p[3], const float t1[3], const float t2[3], int *near) {
+static double reference(const ksma_shadow_map_t *m, const float M[16], const float p[3], const float t1[3], const float t2[3], int *near) {
     const double half = 0.5 * (double)m->size, mk = (double)m->key_scale, cap = (double)m->slope_max * mk;
     double h[4], g1[4], g2[4], s[3][3], W, iw, tx, ty, k0, bias, texel, det, kx, ky, fx = 0.0, fy = 0.0, tap[4] = { 1.0, 1.0, 1.0, 1.0 }, v;
     int j, i, taps, ix = 0, iy = 0;
@@ -191,19 +191,19 @@ static void planar_plain(const float m[16], const float p[3], float w, float out
     for (c = 0; c < 4; c++) out[c] = p[0] * m[c] + p[1] * m[4 + c] + p[2] * m[8 + c] + w * m[12 + c];
 }
 
-static int planar_tap_lit(const shz_dce_shadow_map_t *m, int x, int y, unsigned ref) {
+static int planar_tap_lit(const ksma_shadow_map_t *m, int x, int y, unsigned ref) {
     if (x < 0 || y < 0 || x >= (int)m->size || y >= (int)m->size) return 1;
     return m->depth[(size_t)y * m->size + (unsigned)x] <= ref;
 }
 
 /* the point-only compare, for a degenerate solve: the library's lit read, with the plain transform of the point */
-static float planar_lit(const shz_dce_shadow_map_t *m, const float M[16], const float x[3], float bias) {
+static float planar_lit(const ksma_shadow_map_t *m, const float M[16], const float x[3], float bias) {
     float h[4], iw, tx, ty, fx, fy, k;
     unsigned ref;
     int ix, iy;
 
     planar_plain(M, x, 1.0f, h);
-    if (!shz_dce_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1.0f;
+    if (!ksma_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1.0f;
     iw = shz_divf(1.0f, h[3]);
     tx = (h[0] * iw + 1.0f) * 0.5f * (float)m->size;
     ty = (h[1] * iw + 1.0f) * 0.5f * (float)m->size;
@@ -219,14 +219,14 @@ static float planar_lit(const shz_dce_shadow_map_t *m, const float M[16], const 
                      shz_lerpf((float)planar_tap_lit(m, ix, iy + 1, ref), (float)planar_tap_lit(m, ix + 1, iy + 1, ref), fx), fy);
 }
 
-static float planar_texel(const shz_dce_shadow_map_t *m, const float h[4], float iw, const float g1[4], const float g2[4], float delta) {
+static float planar_texel(const ksma_shadow_map_t *m, const float h[4], float iw, const float g1[4], const float g2[4], float delta) {
     const float half = 0.5f * (float)m->size, u0 = h[0] * iw, v0 = h[1] * iw;
     const float a3 = h[3] + delta * g1[3], b3 = h[3] + delta * g2[3];
     float ia, ib, u1, v1, u2, v2, area;
 
-    if (!shz_dce_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1e30f;
-    if (!shz_dce_shadow_finite_(a3) || !(a3 > m->w_eps || a3 < -m->w_eps)) return 1e30f;
-    if (!shz_dce_shadow_finite_(b3) || !(b3 > m->w_eps || b3 < -m->w_eps)) return 1e30f;
+    if (!ksma_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) return 1e30f;
+    if (!ksma_shadow_finite_(a3) || !(a3 > m->w_eps || a3 < -m->w_eps)) return 1e30f;
+    if (!ksma_shadow_finite_(b3) || !(b3 > m->w_eps || b3 < -m->w_eps)) return 1e30f;
     ia = shz_divf(1.0f, a3);
     ib = shz_divf(1.0f, b3);
     u1 = ((h[0] + delta * g1[0]) * ia - u0) * half; v1 = ((h[1] + delta * g1[1]) * ia - v0) * half;
@@ -237,7 +237,7 @@ static float planar_texel(const shz_dce_shadow_map_t *m, const float h[4], float
     return shz_sqrtf(shz_divf(delta * delta, area));
 }
 
-static float planar_plane(const shz_dce_shadow_map_t *m, const float M[16], const float x[3], const float h[4], float iw,
+static float planar_plane(const ksma_shadow_map_t *m, const float M[16], const float x[3], const float h[4], float iw,
                           const float g1[4], const float g2[4], float bias) {
     const float half = 0.5f * (float)m->size, cap = m->slope_max * m->key_scale;
     float s[3][3], det, kx, ky, tx, ty, fx, fy, k0, tap[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -252,7 +252,7 @@ static float planar_plane(const shz_dce_shadow_map_t *m, const float M[16], cons
         s[i][2] = g[2];
     }
     det = s[1][0] * s[2][1] - s[1][1] * s[2][0];
-    if (!shz_dce_shadow_finite_(det) || !(det > 1e-12f || det < -1e-12f)) return planar_lit(m, M, x, bias);
+    if (!ksma_shadow_finite_(det) || !(det > 1e-12f || det < -1e-12f)) return planar_lit(m, M, x, bias);
     det = shz_divf(1.0f, det);
     kx = (s[1][2] * s[2][1] - s[2][2] * s[1][1]) * det;
     ky = (s[2][2] * s[1][0] - s[1][2] * s[2][0]) * det;
@@ -282,7 +282,7 @@ static float planar_plane(const shz_dce_shadow_map_t *m, const float M[16], cons
 }
 
 static void planar_batch(uint8_t *out, size_t out_stride, const float *pos, size_t stride, size_t n, const float M[16], const float t1[3],
-                         const float t2[3], const shz_dce_shadow_map_t *m) {
+                         const float t2[3], const ksma_shadow_map_t *m) {
     size_t i;
 
     shz_xmtrx_load_unaligned_4x4(M);
@@ -293,7 +293,7 @@ static void planar_batch(uint8_t *out, size_t out_stride, const float *pos, size
         planar_fwd(x, 1.0f, h);
         planar_fwd(t1, 0.0f, g1);
         planar_fwd(t2, 0.0f, g2);
-        if (!shz_dce_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) {
+        if (!ksma_shadow_finite_(h[3]) || !(h[3] > m->w_eps || h[3] < -m->w_eps)) {
             v = 1.0f;
         } else {
             float bias = m->bias_a;
@@ -316,7 +316,7 @@ int main(void) {
     static float pts[64 * 8];
     static float M[16], back[16], g1[4], g2[4], t1[3], t2[3];
     static uint8_t out_batch[64 * 4 + 8], out_one[64 * 4 + 8];
-    shz_dce_shadow_map_t map;
+    ksma_shadow_map_t map;
     float key;
     int trial, mismatches = 0, band = 0, lit_n = 0, shadow_n = 0, degenerate_n = 0, planar_diff = 0;
 
@@ -337,7 +337,7 @@ int main(void) {
             double v;
 
             pts[0] = t_frand(-2.0f, 2.0f); pts[1] = t_frand(-2.0f, 2.0f); pts[2] = t_frand(-2.0f, 2.0f);
-            shz_dce_shadow_compare_batch(&b_k, 1, pts, 12, 1, &map, g1, g2);
+            ksma_shadow_compare_batch(&b_k, 1, pts, 12, 1, &map, g1, g2);
             planar_batch(&p_k, 1, pts, 12, 1, M, t1, t2, &map);
             if (b_k != p_k) planar_diff++;
             v = reference(&map, M, pts, t1, t2, &near);
@@ -373,7 +373,7 @@ int main(void) {
         static const float I[16] = { 1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 0, 0,  0, 0, 0, 1 };   /* (x, y, z, 1) -> (x, y, 0, 1) */
         static const float ax[3] = { 1, 0, 0 }, az[3] = { 0, 1, 0 };
         static const float ay[3] = { 0, 0, 1 };
-        shz_dce_shadow_map_t m2;
+        ksma_shadow_map_t m2;
         float gx[4], gz[4], gy[4], Z[16];
         unsigned i;
 
@@ -387,7 +387,7 @@ int main(void) {
         {   /* the points: tx = (x + 1) x 2 for these (texel 0 .. 3 inside the map); -0.5 and 0.0 and 0.9 inside, 1.1 beyond the edge */
             static float q[4][3] = { { -0.5f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, { 0.9f, 0.0f, 0.0f }, { 1.1f, 0.0f, 0.0f } };
             uint8_t res[4];
-            shz_dce_shadow_compare_batch(res, 1, &q[0][0], 12, 4, &m2, gx, gz);
+            ksma_shadow_compare_batch(res, 1, &q[0][0], 12, 4, &m2, gx, gz);
             T_CHECK(res[0] == 0 && res[1] == 0 && res[2] == 0 && res[3] == 255, "inside shadowed, beyond the edge lit: got %u %u %u %u",
                     res[0], res[1], res[2], res[3]);
         }
@@ -397,7 +397,7 @@ int main(void) {
             memcpy(Z, I, sizeof Z);
             Z[3] = Z[7] = Z[11] = Z[15] = 0.0f;
             shz_xmtrx_load_unaligned_4x4(Z);
-            shz_dce_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
+            ksma_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
             T_CHECK(res[0] == 255 && res[1] == 255, "singular W lit: got %u %u", res[0], res[1]);
             shz_xmtrx_load_unaligned_4x4(I);
         }
@@ -407,7 +407,7 @@ int main(void) {
             q[0][0] = t_float(0x7fc00000u); q[0][1] = 0.0f; q[0][2] = 0.0f;
             q[1][0] = 0.0f; q[1][1] = t_float(0x7f800000u); q[1][2] = 0.0f;
             q[2][0] = 0.0f; q[2][1] = 0.0f; q[2][2] = t_float(0xff800000u);
-            shz_dce_shadow_compare_batch(res, 1, &q[0][0], 12, 3, &m2, gx, gz);
+            ksma_shadow_compare_batch(res, 1, &q[0][0], 12, 3, &m2, gx, gz);
             T_CHECK(res[0] == 255 && res[1] == 255 && res[2] == 255, "NaN and infinite points lit: got %u %u %u", res[0], res[1], res[2]);
         }
         {   /* uniform maps: every tap equal, so the four-tap blend gives that tap exactly, with pcf on and off */
@@ -416,13 +416,13 @@ int main(void) {
             uint8_t res[2];
             m2.pcf = 1;
             m2.depth = empty; m2.size = 4;   /* every stored depth 0: each tap is lit */
-            shz_dce_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
+            ksma_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
             T_CHECK(res[0] == 255 && res[1] == 255, "uniform empty map, pcf: got %u %u", res[0], res[1]);
             m2.depth = full;                 /* every stored depth 65535, reference 0: each tap is shadowed */
-            shz_dce_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
+            ksma_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
             T_CHECK(res[0] == 0 && res[1] == 0, "uniform full map, pcf: got %u %u", res[0], res[1]);
             m2.pcf = 0;
-            shz_dce_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
+            ksma_shadow_compare_batch(res, 1, &q[0][0], 12, 2, &m2, gx, gz);
             T_CHECK(res[0] == 0 && res[1] == 0, "uniform full map, one tap: got %u %u", res[0], res[1]);
         }
     }
@@ -431,7 +431,7 @@ int main(void) {
     {
         static const unsigned strides[] = { 12, 16, 20, 32 }, ostrides[] = { 1, 3 };
         static float Mb[16], gb1[4], gb2[4], tb1[3], tb2[3];
-        shz_dce_shadow_map_t mb;
+        ksma_shadow_map_t mb;
         float kb;
         size_t si, oi, count, k, j;
         int pass;
@@ -453,9 +453,9 @@ int main(void) {
                         memset(out_one, 0x5c, sizeof out_one);
                         for (k = 0; k < count * stride / 4 + 4; k++) pts[k] = t_frand(-2.5f, 2.5f);
                         if (pass) for (k = 0; k < count; k++) ((float *)((char *)pts + k * stride))[1] = -0.01f * (float)k;
-                        shz_dce_shadow_compare_batch(out_batch + first, os, pts, stride, count, &mb, gb1, gb2);
+                        ksma_shadow_compare_batch(out_batch + first, os, pts, stride, count, &mb, gb1, gb2);
                         for (k = 0; k < count; k++)
-                            shz_dce_shadow_compare_batch(out_one + first + k * os, 1, (const float *)((const char *)pts + k * stride), stride, 1,
+                            ksma_shadow_compare_batch(out_one + first + k * os, 1, (const float *)((const char *)pts + k * stride), stride, 1,
                                                          &mb, gb1, gb2);
                         for (k = 0; k < count; k++)
                             T_CHECK(out_batch[first + k * os] == out_one[first + k * os], "stride %u out %u count %u: point %u batch %u single %u",
@@ -471,16 +471,16 @@ int main(void) {
                     }
         /* count 0 touches nothing */
         memset(out_batch, 0x77, sizeof out_batch);
-        shz_dce_shadow_compare_batch(out_batch, 1, pts, 12, 0, &mb, gb1, gb2);
+        ksma_shadow_compare_batch(out_batch, 1, pts, 12, 0, &mb, gb1, gb2);
         T_CHECK(out_batch[0] == 0x77 && out_batch[sizeof out_batch - 1] == 0x77, "count 0 wrote something");
     }
 
-    /* -- uniform-map batch compare: shz_dce_shadow_compare_uniform vs double reference & batch -- */
+    /* -- uniform-map batch compare: ksma_shadow_compare_uniform vs double reference & batch -- */
     {
         static float Mu[16], gu1[4], gu2[4], tu1[3], tu2[3];
         static float upts[200 * 3];
         static uint8_t u_uni[200], u_bat[200];
-        shz_dce_shadow_map_t mu;
+        ksma_shadow_map_t mu;
         float ku;
         int trial, uni_near = 0, uni_agree = 0, uni_total = 0;
 
@@ -489,8 +489,8 @@ int main(void) {
         random_matrix(Mu, ku);
         Mu[3] = 0.25f;
         memset(u_uni, 0x6b, sizeof u_uni);
-        T_CHECK(shz_dce_shadow_is_uniform(Mu, mu.w_eps) == 0, "perspective reported uniform");
-        T_CHECK(shz_dce_shadow_compare_uniform(u_uni, 1, upts, 12, 10, &mu, Mu, tu1, tu2) == 0, "perspective not refused");
+        T_CHECK(ksma_shadow_is_uniform(Mu, mu.w_eps) == 0, "perspective reported uniform");
+        T_CHECK(ksma_shadow_compare_uniform(u_uni, 1, upts, 12, 10, &mu, Mu, tu1, tu2) == 0, "perspective not refused");
         T_CHECK(u_uni[0] == 0x6b && u_uni[9] == 0x6b, "refused uniform touched out");
 
         for (trial = 0; trial < 40; trial++) {
@@ -506,10 +506,10 @@ int main(void) {
 
             shz_xmtrx_load_unaligned_4x4(Mu);
             transform_axes(tu1, tu2, gu1, gu2);
-            shz_dce_shadow_compare_batch(u_bat, 1, upts, 12, 200, &mu, gu1, gu2);
+            ksma_shadow_compare_batch(u_bat, 1, upts, 12, 200, &mu, gu1, gu2);
 
-            T_CHECK(shz_dce_shadow_is_uniform(Mu, mu.w_eps) == 1, "uniform rejected trial %d", trial);
-            T_CHECK(shz_dce_shadow_compare_uniform(u_uni, 1, upts, 12, 200, &mu, Mu, tu1, tu2) == 1, "uniform failed trial %d", trial);
+            T_CHECK(ksma_shadow_is_uniform(Mu, mu.w_eps) == 1, "uniform rejected trial %d", trial);
+            T_CHECK(ksma_shadow_compare_uniform(u_uni, 1, upts, 12, 200, &mu, Mu, tu1, tu2) == 1, "uniform failed trial %d", trial);
 
             for (p = 0; p < 200; p++) {
                 int near = 0;
@@ -540,7 +540,7 @@ int main(void) {
             qnan[6] = t_float(0x7f800000u);
             mu.pcf = 0; mu.bias_b = 0.0f;
             memset(u_guard, 0x3a, sizeof u_guard);
-            T_CHECK(shz_dce_shadow_compare_uniform(u_guard + 4, 3, qnan, 12, 5, &mu, Mu, NULL, NULL) == 1, "non-planar uniform");
+            T_CHECK(ksma_shadow_compare_uniform(u_guard + 4, 3, qnan, 12, 5, &mu, Mu, NULL, NULL) == 1, "non-planar uniform");
             T_CHECK(u_guard[4] == 255 && u_guard[7] == 255 && u_guard[10] == 255, "uniform NaN/OOB/Inf lit: %u %u %u",
                     u_guard[4], u_guard[7], u_guard[10]);
             for (j = 0; j < sizeof u_guard; j++) {
@@ -548,7 +548,7 @@ int main(void) {
                     T_CHECK(u_guard[j] == 0x3a, "uniform guard clobbered at %zu", j);
             }
             memset(u_guard, 0x77, sizeof u_guard);
-            T_CHECK(shz_dce_shadow_compare_uniform(u_guard, 1, qnan, 12, 0, &mu, Mu, tu1, tu2) == 1, "uniform count 0");
+            T_CHECK(ksma_shadow_compare_uniform(u_guard, 1, qnan, 12, 0, &mu, Mu, tu1, tu2) == 1, "uniform count 0");
             T_CHECK(u_guard[0] == 0x77 && u_guard[127] == 0x77, "uniform count 0 wrote");
         }
         printf("shadow_test uniform: %d/%d exact match with batch (%d near boundary, 0 non-near diffs vs double)\n",
