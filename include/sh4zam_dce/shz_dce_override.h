@@ -29,6 +29,7 @@
         SHZ_DCE_USE_DISTANCE    default 0   shz_vec2/3/4_distance
         SHZ_DCE_USE_NORMALIZE   default 0   shz_vec2/3/4_normalize_safe
         SHZ_DCE_USE_FIPR        default 0   shz_vec4_normalize, shz_vec3_magnitude (shz_dce_vector.h)
+        SHZ_DCE_USE_EXP         default 0   shz_expf, shz_pow2f (shz_dce_exp.h: a polynomial, one code path, not SH4ZAM's routine)
         SHZ_DCE_OVERRIDE_ALL    default 0   1: every switch above that is not set by name is on.
 
     Every shz_dce_ name these switches rename to is now a wrapper over SH4ZAM's own routine of the
@@ -59,6 +60,7 @@
 #include "shz_dce_sqrt.h"
 #include "shz_dce_trig.h"
 #include "shz_dce_atan2.h"
+#include "shz_dce_exp.h"
 #include "shz_dce_vector.h"
 
 #ifndef SHZ_DCE_OVERRIDE_ALL
@@ -102,6 +104,10 @@
 #endif
 #endif
 
+#ifndef SHZ_DCE_USE_EXP
+#define SHZ_DCE_USE_EXP (SHZ_DCE_OVERRIDE_ALL)
+#endif
+
 #if SHZ_DCE_USE_ASIN_ACOS
 #define shz_asinf                shz_dce_asinf
 #define shz_acosf                shz_dce_acosf
@@ -109,6 +115,11 @@
 
 #if SHZ_DCE_USE_ATAN2
 #define shz_atan2f               shz_dce_atan2f
+#endif
+
+#if SHZ_DCE_USE_EXP
+#define shz_expf                 shz_dce_expf
+#define shz_pow2f                shz_dce_exp2f
 #endif
 
 #if SHZ_DCE_USE_SQRT
