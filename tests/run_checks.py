@@ -24,7 +24,7 @@ hidden (no console window), below normal priority, one at a time; its output goe
 models of FIPR / FTRV / FSRRA / FSCA, a third party's, MIT). With it the interpreter gives the console's own bits for those four
 instructions; without it, plain sums.
 
---repo defaults to the repository this folder sits in (third_party/sh4zam-dce/tests), --build to <repo>/build/kosmaths.
+--repo defaults to the repository this folder sits in (third_party/kosmaths/tests), --build to <repo>/build/kosmaths.
 """
 import argparse
 import os
