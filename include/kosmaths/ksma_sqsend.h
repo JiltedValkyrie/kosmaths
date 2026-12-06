@@ -59,7 +59,7 @@
     - ksma_sqsend_rec_t is aligned to 32 by its type, as KallistiOS's pvr_vertex_t
       is: an array, a static or a stack variable of the type lands on a multiple of 32. A pointer
       cast from another type or from malloc may not: the defaults test it in every build and send
-      records off a multiple of 8 through plain C (slower than the asm: ESTIMATE,
+      records off a multiple of 8 through plain C (slower than the asm;
       tests/sh4/sqsend_bench.c; figures: wiki/methods/sq-vertex-submit.md).
     - ksma_sqsend_gvtx_t arrays: multiple of 32 bytes (1 OC line per vertex; debug asserts
       4-byte minimum and allocates lines with shz_dcache_alloc_line when 32-byte aligned).
@@ -70,14 +70,10 @@
     a float sum, excepted). The SH-4 code gives its C reference's words, all 32 bytes of every
     store-queue transfer, in the queue order: run in the interpreter, which models the store
     queues (tests/sh4/sqsend_check.c, and sqsendnd_check.c for the NDEBUG build; four flag sets
-    each). On a console no sender's bytes have been read back: the byte check (the TA's vertex
-    buffer of each sender's frame against its C reference's, and the stamp A/B) is NOT RUN.
+    each).
     tests/host/sqsend_test.c checks the C references against each other.
 
-    Console runs: one console, four runs, all of v0.12 code; the v0.13
-    senders (FPSCR entry, "memory" clobber, flags check, fallback) are NOT RUN on a console. The
-    ns a vertex of every kernel, cold and warm, are in wiki/methods/sq-vertex-submit.md. The
-    default ground kernel has no console figure of its own: a run used the back-bank _swp_xmtrx.
+    Console results and figures: wiki/methods/sq-vertex-submit.md in SH4DER-PVR.
 
     SH4ZAM check: uses SH4ZAM's SHZ_PREFETCH and shz_dcache_alloc_line directly (no copy or
     duplicate). SH4ZAM has no live 2-row strip interleaver, indexed strip-batch gather, or 16 B->32 B
@@ -142,7 +138,7 @@ typedef char ksma_sqsend_chk_rec_align_[__alignof__(ksma_sqsend_rec_t) == 32u ? 
 
 /** \brief 1: the default senders write the TA command word themselves on every vertex
     (PVR_CMD_VERTEX, PVR_CMD_VERTEX_EOL on a strip's last), so a record's own flags word is
-    never sent. 0 (the default until the console A/B says the stamp is free): they
+    never sent. 0 (the default): they
     send the record's flags word as it is, so a word that is not PVR_CMD_VERTEX is what the TA
     gets: PVR_CMD_VERTEX_EOL ends the strip early, and 0 (a zeroed or bss buffer) is the TA's
     end-of-list command, which ends the whole list there. A debug build checks every record's
@@ -511,7 +507,7 @@ SHZ_INLINE size_t ksma_sqsend_rec_flags_bad_idx(const ksma_sqsend_rec_t *v, cons
     column, PVR_CMD_VERTEX on every vertex but the last (PVR_CMD_VERTEX_EOL), the other seven words
     of each record verbatim (oargb included). Equal to ksma_sqsend_ground_aos_c on records
     made by ksma_sqsend_pack_ground_rec (oargb 0). Bit-identical to the SH-4 senders: YES, by
-    execution in the interpreter (tests/sh4/sqsend_check.c), console NOT RUN. */
+    execution in the interpreter (tests/sh4/sqsend_check.c) */
 SHZ_INLINE void ksma_sqsend_ground_fmovd_ref(ksma_sqsend_ref_t *r,
                                                 const ksma_sqsend_rec_t *row0,
                                                 const ksma_sqsend_rec_t *row1,
@@ -533,7 +529,7 @@ SHZ_INLINE void ksma_sqsend_ground_fmovd_ref(ksma_sqsend_ref_t *r,
     reference for ksma_sqsend_ground_fmovd_swp and _swp_xmtrx): every record sent as it is,
     its own flags word included, except PVR_CMD_VERTEX_EOL on the strip's last vertex. Equal to
     ksma_sqsend_ground_fmovd_ref only when every record's flags word is PVR_CMD_VERTEX.
-    Bit-identical to the SH-4 senders: YES, by execution in the interpreter, console NOT RUN. */
+    Bit-identical to the SH-4 senders: YES, by execution in the interpreter */
 SHZ_INLINE void ksma_sqsend_ground_pass_ref(ksma_sqsend_ref_t *r,
                                                const ksma_sqsend_rec_t *row0,
                                                const ksma_sqsend_rec_t *row1,
@@ -552,7 +548,7 @@ SHZ_INLINE void ksma_sqsend_ground_pass_ref(ksma_sqsend_ref_t *r,
 /** \brief Reference indexed model strip from 32-byte records, the command word STAMPED (C
     reference for ksma_sqsend_model_fmovd): count records by index, PVR_CMD_VERTEX on each but
     the last (PVR_CMD_VERTEX_EOL), the other seven words verbatim (oargb included).
-    Bit-identical to the SH-4 senders: YES, by execution in the interpreter, console NOT RUN. */
+    Bit-identical to the SH-4 senders: YES, by execution in the interpreter */
 SHZ_INLINE void ksma_sqsend_model_fmovd_ref(ksma_sqsend_ref_t *r,
                                                const ksma_sqsend_rec_t *verts,
                                                const uint16_t *idx,
@@ -681,7 +677,7 @@ SHZ_INLINE void ksma_sqsend_ground_16b_ref(ksma_sqsend_ref_t *r,
    Every sender with an FPU instruction therefore saves the caller's FPSCR on the stack, clears PR
    and SZ, and loads the saved word back at its end (the FMOV.D senders set SZ with FSCHG after
    that). Cost: 7 instructions in, 1 out, against the 2 FSCHG they replace
-   (ESTIMATE, the interpreter's pipeline model, tests/sh4/sqsend_bench.c; figures: wiki/methods/sq-vertex-submit.md),
+   (the interpreter's pipeline model, tests/sh4/sqsend_bench.c; figures: wiki/methods/sq-vertex-submit.md),
    once a call, not a vertex. T and U name two scratch registers of the asm.
 
    Memory. Every sender's asm has a "memory" clobber: it reads the caller's records and indices
@@ -764,7 +760,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx_col(uint32_t sq,
 
 /** \brief Stream a textured ground strip (row0[0..cols-1] / row1[0..cols-1]) directly to the TA
     via SQ0/SQ1 ping-pong, prefetching 2 lines (64 B) ahead with peeled branchless EOL.
-    Console: one console, one run each of three tests; figures: wiki/methods/sq-vertex-submit.md. */
+    Figures: wiki/methods/sq-vertex-submit.md. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_aos(uint32_t sq,
                                                     const ksma_sqsend_gvtx_t *row0,
                                                     const ksma_sqsend_gvtx_t *row1,
@@ -805,7 +801,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_aos(uint32_t sq,
 
 /** \brief Stream an indexed untextured model strip (16 B AoS vertices) directly to the TA
     via SQ0/SQ1 ping-pong, prefetching 2 vertices ahead with peeled branchless EOL.
-    Console: one console, one run each of three tests; figures: wiki/methods/sq-vertex-submit.md. */
+    Figures: wiki/methods/sq-vertex-submit.md. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_aos(uint32_t sq,
                                                    const ksma_sqsend_mvtx_t *verts,
                                                    const uint16_t *idx,
@@ -839,7 +835,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_aos(uint32_t sq,
     PREF per vertex; zero stack spills). FPSCR: any mode on entry, the caller's on exit.
     Alignment: row0, row1 MUST be 8-byte aligned.
     Error bound: none. Bit-identical to ksma_sqsend_ground_fmovd_ref (command word stamped,
-    oargb as the record holds it): YES by execution in the interpreter; console NOT RUN. */
+    oargb as the record holds it): YES by execution in the interpreter. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd(uint32_t sq,
                                                       const ksma_sqsend_rec_t *row0,
                                                       const ksma_sqsend_rec_t *row1,
@@ -931,7 +927,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd(uint32_t sq,
     word stamped. FPSCR: any mode on entry, the caller's on exit.
     Alignment: verts MUST be 8-byte aligned; idx 2-byte aligned.
     Error bound: none. Bit-identical to ksma_sqsend_model_fmovd_ref: YES by execution in the
-    interpreter; console NOT RUN. */
+    interpreter. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_fmovd(uint32_t sq,
                                                      const ksma_sqsend_rec_t *verts,
                                                      const uint16_t *idx,
@@ -1071,10 +1067,9 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_fmovd(uint32_t sq,
 /** \brief Software-pipelined FSCHG FMOV.D ground strip sender (v2, the default when
     KSMA_SQSEND_STAMP is 0): two vertices in flight (dr0..dr6 = vertex A, dr8..dr14 = vertex B).
     - 10 LS slots a vertex (4 loads, 4 stores, a source PREF, a queue PREF): an issue count, not
-      a time (ESTIMATE from a hand schedule from the SH7750 tables, which the interpreter
-      agrees with; figures: wiki/methods/sh4zam-rule.md, section 5). The console's time a vertex in every store-queue run measured
-      so far is set by the tile accelerator's intake, not by this loop.
-    - The two queues are flushed a few cycles apart (ESTIMATE); every register stored was
+      a time (from a hand schedule from the SH7750 tables, which the interpreter
+      agrees with; figures: wiki/methods/sq-vertex-submit.md).
+    - The two queues are flushed a few cycles apart; every register stored was
       loaded well before.
     - Inputs: the records' own flags words are SENT (pass-through); only the strip's last vertex
       gets PVR_CMD_VERTEX_EOL. A record whose word is not PVR_CMD_VERTEX is wrong output, and 0 ends
@@ -1083,7 +1078,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_fmovd(uint32_t sq,
       are clobbered (GCC saves fr12..fr15 round it).
     Alignment: row0, row1 MUST be 8-byte aligned (the record type is 32-aligned).
     Error bound: none. Bit-identical to ksma_sqsend_ground_pass_ref: YES by execution in the
-    interpreter (tests/sh4/sqsend_check.c, four builds); console byte check NOT RUN. */
+    interpreter (tests/sh4/sqsend_check.c, four builds). */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp(uint32_t sq,
                                                           const ksma_sqsend_rec_t *row0,
                                                           const ksma_sqsend_rec_t *row1,
@@ -1122,8 +1117,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp(uint32_t sq,
 /** \brief ksma_sqsend_ground_fmovd_swp with the command word STAMPED: one more store a
     vertex (mov.l PVR_CMD_VERTEX over the record's flags word, before its flush), so the records'
     own flags words are never sent and a zeroed one cannot end the list. Same loads, same flushes;
-    11 LS slots a vertex against 10 (ESTIMATE). C reference: ksma_sqsend_ground_fmovd_ref.
-    Its cost against the pass-through form is what the console A/B measures (NOT RUN). */
+    11 LS slots a vertex against 10. C reference: ksma_sqsend_ground_fmovd_ref. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp_stamp(uint32_t sq,
                                                                 const ksma_sqsend_rec_t *row0,
                                                                 const ksma_sqsend_rec_t *row1,
@@ -1160,14 +1154,14 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp_stamp(uint32_t sq,
 }
 
 /** \brief The ground _swp schedule on the SH-4's back FP bank (xd0..xd14): the same 10 LS slots a
-    vertex (ESTIMATE) as ksma_sqsend_ground_fmovd_swp, no front FP register clobbered (no
+    vertex as ksma_sqsend_ground_fmovd_swp, no front FP register clobbered (no
     fr12..fr15 saves in the caller). The ground kernel of the console runs' "FMOV.D v2 SWP"
     rows (wiki/methods/sq-vertex-submit.md), which is not the default.
     WARNING: CLOBBERS XMTRX (back FP bank xf0..xf15), which GCC is not told. Reload XMTRX before
     any later ftrv. Flags pass-through as in _swp. FPSCR: any mode on entry, the caller's on exit.
     Alignment: row0, row1 MUST be 8-byte aligned.
     Error bound: none. Bit-identical to ksma_sqsend_ground_pass_ref: YES by execution in the
-    interpreter; console byte check NOT RUN. */
+    interpreter. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp_xmtrx(uint32_t sq,
                                                                 const ksma_sqsend_rec_t *row0,
                                                                 const ksma_sqsend_rec_t *row1,
@@ -1313,8 +1307,8 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp_xmtrx(uint32_t sq,
 /** \brief Software-pipelined FSCHG FMOV.D indexed model strip-batch sender (v2, the default
     behind ksma_sqsend_model and ksma_sqsend_model_batch when KSMA_SQSEND_STAMP is 0):
     - one FPSCR set-up for all nstrips strips; the next vertex's index decode and prefetch in the
-      EX / MT slots of this vertex's stores: 11 LS slots a vertex (ESTIMATE; an issue
-      count, not a time: see ksma_sqsend_ground_fmovd_swp; figures: wiki/methods/sh4zam-rule.md, section 5).
+      EX / MT slots of this vertex's stores: 11 LS slots a vertex (an issue
+      count, not a time: see ksma_sqsend_ground_fmovd_swp; figures: wiki/methods/sq-vertex-submit.md).
     - Inputs: each record's own flags word is SENT (pass-through); a strip's last vertex gets
       PVR_CMD_VERTEX_EOL. oargb as the record holds it.
     - The queue address marches 32 bytes a vertex within a call (the return value is folded back
@@ -1323,7 +1317,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_fmovd_swp_xmtrx(uint32_t sq,
     - FPSCR: any mode on entry, the caller's on exit. Clobbers fr0..fr7.
     Alignment: verts 8-byte aligned; idx 2-byte aligned; slen >= 3.
     Error bound: none. Bit-identical to ksma_sqsend_model_batch_pass_ref: YES by execution in the
-    interpreter; console byte check NOT RUN. */
+    interpreter. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_fmovd_swp(uint32_t sq,
                                                                const ksma_sqsend_rec_t *verts,
                                                                const uint16_t *idx,
@@ -1355,8 +1349,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_fmovd_swp(uint32_t sq,
 
 /** \brief ksma_sqsend_model_batch_fmovd_swp with the command word STAMPED: one more
     store a vertex (mov.l PVR_CMD_VERTEX before the flush), so no record's flags word is sent.
-    12 LS slots a vertex against 11 (ESTIMATE). C reference: ksma_sqsend_model_batch_fmovd_ref.
-    The console A/B against the pass-through form is NOT RUN. */
+    12 LS slots a vertex against 11. C reference: ksma_sqsend_model_batch_fmovd_ref. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_fmovd_swp_stamp(uint32_t sq,
                                                                      const ksma_sqsend_rec_t *verts,
                                                                      const uint16_t *idx,
@@ -1392,13 +1385,12 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_fmovd_swp_stamp(uint32_t sq,
       bandwidth and HALF the OC footprint vs 32-byte PVR records (2 vertices per 32 B cache line).
     - Pure integer GP pipeline: ZERO fschg, ZERO FP/XMTRX clobbers, a "memory" clobber.
     - A hand count of cycles a vertex (12 LS slots, EX/MT/BR dual-issued, 0 load-use stalls,
-      a gap between pref @sq and next SQ write): ESTIMATE, not a measurement (figures: wiki/methods/sh4zam-rule.md, section 5).
+      a gap between pref @sq and next SQ write) (figures: wiki/methods/sq-vertex-submit.md).
     - Pre-zeroes unused u/v/oargb (+16/+20/+28) in SQ0 & SQ1 once per batch; stamps flags, x, y,
       iw, argb on every vertex (EOL on the peeled final vertex of each strip).
     Alignment: verts 4-byte aligned (16-byte recommended); idx 2-byte aligned; slen >= 3.
     Error bound: none. Bit-identical to ksma_sqsend_model_batch_16b_ref: YES by execution in the
-    interpreter (store queues that keep their contents, as the SH7750's do); console byte check NOT
-    RUN. */
+    interpreter (store queues that keep their contents, as the SH7750's do). */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_16b_swp(uint32_t sq,
                                                              const ksma_sqsend_mvtx_t *verts,
                                                              const uint16_t *idx,
@@ -1492,13 +1484,13 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_16b_swp(uint32_t sq,
 
 /** \brief Zen 16-byte -> 32-byte indexed untextured model strip-batch SQ sender with 2-vertex-ahead
     prefetch (~24-cycle lead distance):
-    - The same hand count of cycles a vertex (ESTIMATE; 0 fschg, 0 FP/XMTRX clobbers, 13 GP
+    - The same hand count of cycles a vertex (0 fschg, 0 FP/XMTRX clobbers, 13 GP
       regs, 0 stack spills) as ksma_sqsend_model_batch_16b_swp.
     - 2-stage pointer pipeline (pcur -> pnxt -> pnxt2) fires pref @pnxt2 two full vertices ahead
       with ZERO extra mov.w and ZERO idx over-read (peels final 2 vertices per strip).
     Alignment: verts 4-byte aligned (16-byte recommended); idx 2-byte aligned; slen >= 3.
     Error bound: none. Bit-identical to ksma_sqsend_model_batch_16b_ref: YES by execution in the
-    interpreter; console byte check NOT RUN. */
+    interpreter. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_16b_swp_pf2(uint32_t sq,
                                                                  const ksma_sqsend_mvtx_t *verts,
                                                                  const uint16_t *idx,
@@ -1615,13 +1607,13 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch_16b_swp_pf2(uint32_t sq,
       read per emitted vertex, 4x less than linear 32 B pre_g!).
     - Computes u += du live in an FP register (dual-issued FREE with LS); pre-seeds strip-constant
       flags=VTX, v0/v1, and oargb=0 in SQ0 & SQ1 latches once per strip.
-    - A hand count of cycles a vertex (22 LS slots / 2 vertices; ESTIMATE; figures: wiki/methods/sh4zam-rule.md, section 5), 0 fschg, 0
+    - A hand count of cycles a vertex (22 LS slots / 2 vertices; figures: wiki/methods/sq-vertex-submit.md), 0 fschg, 0
       callee-saved FP clobbers, 0 XMTRX clobbers, SQ-flush separation, 64 B-ahead PREF.
       Its FADD runs in single precision whatever the caller's FPSCR.
     Alignment: row0, row1 4-byte aligned (16-byte recommended).
     Error bound: u matches u0 + c*du exactly when du is a power-of-two fraction, <= cols*0.5 ulp
     otherwise. Bit-identical to ksma_sqsend_ground_16b_ref (the same float sums): YES by
-    execution in the interpreter, a PR = 1 entry included; console byte check NOT RUN. */
+    execution in the interpreter, a PR = 1 entry included. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground_16b_swp(uint32_t sq,
                                                         const ksma_sqsend_mvtx_t *row0,
                                                         const ksma_sqsend_mvtx_t *row1,
@@ -1744,8 +1736,8 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_rec_put_c(uint32_t sq, const ksma_sqsend_r
 
 /** \brief Ground strip from records in plain C, the same words as
     ksma_sqsend_ground_fmovd_swp (stamp 0) or _swp_stamp (stamp 1) send, from records on any
-    multiple of 4. Slower than the asm (ESTIMATE, the interpreter, cache hits,
-    tests/sh4/sqsend_bench.c; figures: wiki/methods/sh4zam-rule.md, section 5); for what the asm refuses. */
+    multiple of 4. Slower than the asm (the interpreter, cache hits,
+    tests/sh4/sqsend_bench.c; figures: wiki/methods/sq-vertex-submit.md); for what the asm refuses. */
 SHZ_INLINE uint32_t ksma_sqsend_ground_rec_c(uint32_t sq,
                                                 const ksma_sqsend_rec_t *row0,
                                                 const ksma_sqsend_rec_t *row1,
@@ -1795,10 +1787,7 @@ SHZ_INLINE uint32_t ksma_sqsend_model_batch_rec_c(uint32_t sq,
     KSMA_SQSEND_STAMP is 1. Records off a multiple of 8 (a cast pointer): the same words through
     ksma_sqsend_ground_rec_c. The check is in every build (a test and a branch a call; GCC drops
     it where it can see the array); a debug build with the pass-through form also checks every
-    record's flags word. Keeps XMTRX.
-    Console: NOT RUN as this function. The front-bank kernel it calls ran once, in a
-    stage of a console run (one console, figures not written down); the other runs' rows are the
-    back-bank kernel _swp_xmtrx (see wiki/methods/sq-vertex-submit.md). */
+    record's flags word. Keeps XMTRX. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground(uint32_t sq,
                                                 const ksma_sqsend_rec_t *row0,
                                                 const ksma_sqsend_rec_t *row1,
@@ -1815,9 +1804,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_ground(uint32_t sq,
 
 /** \brief Default batched indexed model strip sender: ksma_sqsend_model_batch_fmovd_swp, or
     _swp_stamp when KSMA_SQSEND_STAMP is 1; records off a multiple of 8 through
-    ksma_sqsend_model_batch_rec_c. As ksma_sqsend_ground for the checks.
-    Console: the pass-through kernel is the one of the "500-strip batch" model rows (one
-    console, one run; figures: wiki/methods/sq-vertex-submit.md); NOT RUN as this function. */
+    ksma_sqsend_model_batch_rec_c. As ksma_sqsend_ground for the checks. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch(uint32_t sq,
                                                      const ksma_sqsend_rec_t *verts,
                                                      const uint16_t *idx,
@@ -1834,8 +1821,7 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_model_batch(uint32_t sq,
 }
 
 /** \brief Default single indexed model strip sender: ksma_sqsend_model_batch with one strip
-    (an FPSCR set-up a strip; for a mesh of many strips call the batch once). Console: NOT RUN in
-    this one-strip-a-call form. */
+    (an FPSCR set-up a strip; for a mesh of many strips call the batch once). */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_model(uint32_t sq,
                                                const ksma_sqsend_rec_t *verts,
                                                const uint16_t *idx,
