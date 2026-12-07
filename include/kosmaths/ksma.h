@@ -21,6 +21,7 @@
 #include "ksma_vertex.h"
 #include "ksma_project.h"
 #include "ksma_gather.h"
+#include "ksma_bsp.h"
 #include "ksma_quat.h"
 #include "ksma_vector.h"
 #include "ksma_sqrt.h"

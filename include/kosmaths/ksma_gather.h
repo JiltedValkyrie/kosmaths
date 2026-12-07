@@ -68,9 +68,18 @@
     build.
 
     Limits (asserted in a debug build, trusted in a release build): 1 <= bx, by, bz <= 16;
-    bx + by + bz <= 32; every index below KSMA_GATHER_INDEX_LIMIT (2^27). That limit keeps idx x W
-    and the vertex's last bit inside 32 bits for every width up to 32. For a narrow stream the exact
-    bound is higher; 2^27 is the simple bound the routines state.
+    bx + by + bz <= 48; every index below KSMA_GATHER_INDEX_LIMIT (2^27), and below half of it (2^26)
+    for a width above 32. That limit keeps idx x W and the vertex's last bit inside 32 bits. For a
+    narrow stream the exact bound is higher; 2^27 is the simple bound the routines state.
+
+    Widths above 32 (33..48): a vertex spans two or three 32-bit words. The wide path reads the
+    second and third word only when they hold a bit of the vertex, joins them into a 64-bit pair
+    (lo, hi) and cuts the three fields from it. It keeps no stack arrays: one pass prefetches the
+    stream lines, the next unpacks and copies straight to out. It gains nothing in the cycle
+    model: (12, 12, 11), 35 bits, costs 76.50 E a vertex at -O2 and 73.12 E at -O3 with its
+    prefetch passes, the byte-by-byte reader 73.91 E and 76.67 E. It is there so a stream of 33
+    to 48 bits a vertex takes the same call; whether its prefetches pay on a cache miss needs a
+    timing on a console.
 
     Error bound: none. Exact integer work and copies of 32-bit words.
     Bit-identical to the byte-by-byte reader of the same stream: YES. The test builds that reader and
@@ -211,6 +220,44 @@ SHZ_FORCE_INLINE void ksma_gather_block_(float (*SHZ_RESTRICT out)[3], const uin
     }
 }
 
+/** \brief Internal: one block of up to 8 vertices of width 32..48 (1 <= bx, by, bz <= 16).
+    Each vertex spans 2 or 3 aligned 32-bit words; the 2nd and 3rd words are loaded only when they hold a bit of the vertex.
+    Uses zero stack arrays (prefetches stream lines first, then unpacks and copies directly to out).
+    Bit-identical to the byte-by-byte reader of the same stream: YES. */
+SHZ_FORCE_INLINE void ksma_gather_block_wide_(float (*SHZ_RESTRICT out)[3], const uint32_t *SHZ_RESTRICT bits, unsigned w, unsigned bx,
+                                                 unsigned by, unsigned bz, const float *SHZ_RESTRICT ax, const float *SHZ_RESTRICT ay,
+                                                 const float *SHZ_RESTRICT az, const uint32_t *SHZ_RESTRICT idx, size_t m, int pf) SHZ_NOEXCEPT {
+    const uint32_t mx = (1u << bx) - 1u, my = (1u << by) - 1u, mz = (1u << bz) - 1u;
+    const unsigned sz = bx + by;
+    size_t k;
+
+    /* pass 1: prefetch the stream lines of every vertex */
+    if (pf) {
+        for (k = 0; k < m; k++) {
+            const uint32_t b = idx[k] * w;
+            assert(idx[k] < (KSMA_GATHER_INDEX_LIMIT >> 1));
+            KSMA_GATHER_PREF(bits + (b >> 5));
+            KSMA_GATHER_PREF(bits + ((b + w - 1u) >> 5));
+        }
+    }
+    /* pass 2: combine 2 or 3 aligned 32-bit words into (lo, hi) shifted down by off, then copy x, y, z directly */
+    for (k = 0; k < m; k++) {
+        const uint32_t b = idx[k] * w;
+        assert(idx[k] < (KSMA_GATHER_INDEX_LIMIT >> 1));
+        const uint32_t off = b & 31u;
+        const uint32_t *p = bits + (b >> 5);
+        const uint32_t n1 = (32u - off - w) >> 31;
+        const uint32_t n2 = (64u - off - w) >> 31;
+        const uint32_t lo = (p[0] >> off) | ((p[n1] << 1) << (31u - off));
+        const uint32_t hi = (p[n1] >> off) | ((p[n2 << 1] << 1) << (31u - off));
+        const uint32_t iz = (sz == 32u ? hi : ((lo >> sz) | ((hi << 1) << (31u - sz)))) & mz;
+        float *o = out[k];
+        ksma_gather_move32(o + 0, ax + (lo & mx));
+        ksma_gather_move32(o + 1, ay + ((lo >> bx) & my));
+        ksma_gather_move32(o + 2, az + iz);
+    }
+}
+
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
@@ -228,11 +275,16 @@ SHZ_FORCE_INLINE void ksma_gather_unpack3_core(float (*SHZ_RESTRICT out)[3], con
             ksma_gather_block32_(out + base, bits, bx, by, bz, ax, ay, az, idx + base, KSMA_GATHER_BLOCK, pf);
         if (base < count)
             ksma_gather_block32_(out + base, bits, bx, by, bz, ax, ay, az, idx + base, count - base, pf);
-    } else {
+    } else if (w < 32u) {
         for (; count - base >= KSMA_GATHER_BLOCK; base += KSMA_GATHER_BLOCK)
             ksma_gather_block_(out + base, bits, w, bx, by, bz, ax, ay, az, idx + base, KSMA_GATHER_BLOCK, pf);
         if (base < count)
             ksma_gather_block_(out + base, bits, w, bx, by, bz, ax, ay, az, idx + base, count - base, pf);
+    } else {
+        for (; count - base >= KSMA_GATHER_BLOCK; base += KSMA_GATHER_BLOCK)
+            ksma_gather_block_wide_(out + base, bits, w, bx, by, bz, ax, ay, az, idx + base, KSMA_GATHER_BLOCK, pf);
+        if (base < count)
+            ksma_gather_block_wide_(out + base, bits, w, bx, by, bz, ax, ay, az, idx + base, count - base, pf);
     }
 }
 
@@ -240,8 +292,8 @@ SHZ_FORCE_INLINE void ksma_gather_unpack3_core(float (*SHZ_RESTRICT out)[3], con
     x, y, z are the three fields of vertex v (see the file comment).
     out: 12-byte vertices, 4-byte aligned; it overwrites out[0..count-1] and nothing else.
     bits: the stream, 4-byte aligned, readable up to the next multiple of 4 bytes after its last needed bit.
-    bx, by, bz: 1..16 each, bx + by + bz <= 32. ax, ay, az: the axis tables, 4-byte aligned, at least 2^bx, 2^by, 2^bz entries.
-    idx: 4-byte aligned, every entry below KSMA_GATHER_INDEX_LIMIT. count may be 0 (nothing happens) or any size.
+    bx, by, bz: 1..16 each, bx + by + bz <= 48. ax, ay, az: the axis tables, 4-byte aligned, at least 2^bx, 2^by, 2^bz entries.
+    idx: 4-byte aligned, every entry below KSMA_GATHER_INDEX_LIMIT (or half that for w > 32). count may be 0 (nothing happens) or any size.
     Bit-identical to the byte-by-byte reader: YES. Error bound: none (exact).
     Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. */
 SHZ_FORCE_INLINE void ksma_unpack3_gather(float (*SHZ_RESTRICT out)[3], const uint32_t *SHZ_RESTRICT bits, unsigned bx, unsigned by, unsigned bz,
@@ -253,7 +305,7 @@ SHZ_FORCE_INLINE void ksma_unpack3_gather(float (*SHZ_RESTRICT out)[3], const ui
     KSMA_ASSERT_ALIGNED(ay, 4);
     KSMA_ASSERT_ALIGNED(az, 4);
     KSMA_ASSERT_ALIGNED(idx, 4);
-    assert(bx >= 1u && bx <= 16u && by >= 1u && by <= 16u && bz >= 1u && bz <= 16u && bx + by + bz <= 32u);
+    assert(bx >= 1u && bx <= 16u && by >= 1u && by <= 16u && bz >= 1u && bz <= 16u && bx + by + bz <= 48u);
     ksma_gather_unpack3_core(out, bits, bx, by, bz, ax, ay, az, idx, count, 1);
 }
 

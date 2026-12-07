@@ -179,6 +179,24 @@
 #ifndef shz_dce_atan2f
 #define shz_dce_atan2f ksma_atan2f
 #endif
+#ifndef shz_dce_bsp_descend_segment
+#define shz_dce_bsp_descend_segment ksma_bsp_descend_segment
+#endif
+#ifndef shz_dce_bsp_descend_segment_c
+#define shz_dce_bsp_descend_segment_c ksma_bsp_descend_segment_c
+#endif
+#ifndef shz_dce_bsp_descend_segment_sh4
+#define shz_dce_bsp_descend_segment_sh4 ksma_bsp_descend_segment_sh4
+#endif
+#ifndef shz_dce_bsp_descend_single
+#define shz_dce_bsp_descend_single ksma_bsp_descend_single
+#endif
+#ifndef shz_dce_bsp_descend_single_c
+#define shz_dce_bsp_descend_single_c ksma_bsp_descend_single_c
+#endif
+#ifndef shz_dce_bsp_descend_single_sh4
+#define shz_dce_bsp_descend_single_sh4 ksma_bsp_descend_single_sh4
+#endif
 #ifndef shz_dce_clip
 #define shz_dce_clip ksma_clip
 #endif

@@ -221,6 +221,46 @@ int main(void) {
     }
     printf("unpack3: %ld width combinations, %d cases, %ld vertices, page-edge runs %d\n", triples, cases, vertices, edge_runs);
 
+    /* -- wide widths (33..48): 2- or 3-word spans, including sz == 32 (16, 16, 16) and real table widths -- */
+    {
+        static const unsigned wide_sets[][3] = {
+            { 11u, 12u, 10u }, { 12u, 12u, 9u }, { 12u, 12u, 11u }, { 13u, 13u, 9u },
+            { 13u, 13u, 12u }, { 13u, 13u, 13u }, { 16u, 16u, 1u }, { 16u, 16u, 16u }
+        };
+        size_t wi;
+        long wide_verts = 0;
+        for (wi = 0; wi < sizeof wide_sets / sizeof wide_sets[0]; wi++) {
+            const unsigned bx = wide_sets[wi][0], by = wide_sets[wi][1], bz = wide_sets[wi][2];
+            const unsigned w = bx + by + bz;
+            const size_t nx = 1u << bx, ny = 1u << by, nz = 1u << bz;
+            uint32_t *ax = (uint32_t *)malloc(4u * nx);
+            uint32_t *ay = (uint32_t *)malloc(4u * ny);
+            uint32_t *az = (uint32_t *)malloc(4u * nz);
+            size_t k;
+            static const size_t wcounts[] = { 0, 1, 2, 3, 7, 8, 9, 16, 23 };
+            for (k = 0; k < nx; k++) ax[k] = t_rand();
+            for (k = 0; k < ny; k++) ay[k] = t_rand();
+            for (k = 0; k < nz; k++) az[k] = t_rand();
+            fill_specials(ax, nx); fill_specials(ay, ny); fill_specials(az, nz);
+            for (k = 0; k < sizeof wcounts / sizeof wcounts[0]; k++) {
+                const size_t count = wcounts[k];
+                uint32_t idx[24];
+                size_t j;
+                for (j = 0; j < count; j++) idx[j] = (uint32_t)(t_rand() % 64u);
+                if (count) idx[count - 1u] = 63u;
+                {
+                    const size_t nw = words_needed(idx, count, w);
+                    uint32_t *stream = (uint32_t *)malloc(4u * (nw + 2u));
+                    for (j = 0; j < nw; j++) stream[j] = t_rand();
+                    unpack_case(bx, by, bz, stream, ax, ay, az, idx, count, &wide_verts, &edge_runs);
+                    free(stream);
+                }
+            }
+            free(ax); free(ay); free(az);
+        }
+        printf("unpack3_wide (33..48): %ld vertices, bit for bit (page-edge runs %d)\n", wide_verts, edge_runs);
+    }
+
     /* -- the far index: width 3, the largest index allowed, a stream of about 48 MB -- */
     {
         static const uint32_t far_idx[3] = { KSMA_GATHER_INDEX_LIMIT - 1u, 0u, 4000001u };

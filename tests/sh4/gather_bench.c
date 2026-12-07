@@ -148,6 +148,39 @@ void bench_unpack3_bytes_11_10_9(void *out, const void *in0, const void *in1, si
     }
 }
 
+/* ---- width set 12, 12, 11 (35 bits a vertex: the wide path, two or three words a vertex). 1024 vertices of 35 bits are 4480 bytes,
+   more than the smallest run's stream (64 elements of 64 bytes), so these rows use the same indices halved, each below 512. ---- */
+
+static uint32_t bench_idx_half[192];
+
+static const uint32_t *bench_half(void) {
+    size_t k;
+    for (k = 0; k < 192; k++)
+        bench_idx_half[k] = bench_idx[k] >> 1;
+    return bench_idx_half;
+}
+
+void bench_unpack3_12_12_11(void *out, const void *in0, const void *in1, size_t n) {
+    const uint32_t *idx = bench_half();   /* a fixed cost a call: the slope between the two runs leaves it out */
+    (void)in1;
+    ksma_unpack3_gather((float (*)[3])out, (const uint32_t *)in0, 12, 12, 11, bench_ax, bench_ay, bench_az, idx, n);
+}
+
+void bench_unpack3_bytes_12_12_11(void *out, const void *in0, const void *in1, size_t n) {
+    const uint8_t *bytes = (const uint8_t *)in0;
+    const uint32_t *idx = bench_half();
+    float (*o)[3] = (float (*)[3])out;
+    size_t k;
+    (void)in1;
+    for (k = 0; k < n; k++) {
+        uint32_t pos = idx[k] * 35u;
+        const uint32_t x = bench_get(bytes, &pos, 12), y = bench_get(bytes, &pos, 12), z = bench_get(bytes, &pos, 11);
+        o[k][0] = bench_ax[x];
+        o[k][1] = bench_ay[y];
+        o[k][2] = bench_az[z];
+    }
+}
+
 /* ---- unpacked table: three floats an entry ---- */
 
 void bench_copy3(void *out, const void *in0, const void *in1, size_t n) {
