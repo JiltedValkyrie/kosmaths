@@ -12,7 +12,7 @@
 */
 
 /* the wrappers are SH4ZAM's routines (master ff39547): each pair of rows must cost the same */
-#include <kosmaths/ksma_sqrt.h>
+#include <ksma_sqrt.h>
 
 #define R SHZ_RESTRICT
 #define F1(name, expr) void name(float *R out, const float *R a, const float *R b, size_t n) { (void)b; for (size_t i = 0; i < n; i++) { const float x = a[i]; out[i] = (expr); } }

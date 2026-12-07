@@ -16,7 +16,7 @@
      its screen point
 */
 
-#include <kosmaths/ksma_project.h>
+#include <ksma_project.h>
 
 #include "ksma_test.h"
 

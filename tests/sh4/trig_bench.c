@@ -11,7 +11,7 @@
    the variant that was tried, so its "no gain" is a figure. An ESTIMATE from the interpreter's pipeline model, not a console's.
 */
 
-#include <kosmaths/ksma_trig.h>
+#include <ksma_trig.h>
 
 #define R SHZ_RESTRICT
 #define F1(name, expr) void name(float *R out, const float *R a, const float *R b, size_t n) { (void)b; for (size_t i = 0; i < n; i++) { const float x = a[i]; out[i] = (expr); } }

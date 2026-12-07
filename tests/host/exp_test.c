@@ -16,7 +16,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_exp.h>
+#include <ksma_exp.h>
 
 static double rel(double got, double want) { return fabs(got - want) / want; }
 

@@ -11,7 +11,7 @@
    This file is also the compile check of the header: it instantiates every public routine, so every asm block is assembled.
 */
 
-#include <kosmaths/ksma_planes.h>
+#include <ksma_planes.h>
 
 #include "planes_jobs.h"
 

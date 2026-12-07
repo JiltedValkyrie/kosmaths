@@ -19,7 +19,7 @@
    - every call twice, the scratch registers seeded differently: the results must not change
 */
 
-#include <kosmaths/ksma_atan2.h>
+#include <ksma_atan2.h>
 
 #include "atan2_jobs.h"
 #include "sh4_check.h"

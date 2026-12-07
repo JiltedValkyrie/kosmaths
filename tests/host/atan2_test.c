@@ -16,7 +16,7 @@
    - its special cases: two zeros of every sign give a zero, the sign of y (a zero y counts as positive), the axes
 */
 
-#include <kosmaths/ksma_atan2.h>
+#include <ksma_atan2.h>
 
 #include "ksma_test.h"
 

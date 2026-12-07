@@ -11,7 +11,7 @@
    header: it calls every public routine.
 */
 
-#include <kosmaths/ksma_sqrt.h>
+#include <ksma_sqrt.h>
 
 #include "sqrt_jobs.h"
 

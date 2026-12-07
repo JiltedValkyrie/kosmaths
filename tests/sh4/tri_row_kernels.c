@@ -13,7 +13,7 @@
    This file is also the compile check of the header: it instantiates every public routine, so every asm block is assembled.
 */
 
-#include <kosmaths/ksma_tri_row.h>
+#include <ksma_tri_row.h>
 
 #include "tri_row_jobs.h"
 

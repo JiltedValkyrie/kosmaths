@@ -14,10 +14,10 @@
    pinned in sqrt_test.c, trig_test.c and atan2_test.c.
 */
 
-#include <kosmaths/ksma_sqrt.h>
-#include <kosmaths/ksma_vector.h>
-#include <kosmaths/ksma_trig.h>
-#include <kosmaths/ksma_atan2.h>
+#include <ksma_sqrt.h>
+#include <ksma_vector.h>
+#include <ksma_trig.h>
+#include <ksma_atan2.h>
 
 #include "ksma_test.h"
 

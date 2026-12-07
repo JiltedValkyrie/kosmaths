@@ -10,7 +10,7 @@
    same products, so the same bytes.
 */
 
-#include <kosmaths/ksma_xmtrx.h>
+#include <ksma_xmtrx.h>
 
 #include "xmtrx_jobs.h"
 

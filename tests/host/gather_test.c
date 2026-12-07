@@ -21,7 +21,7 @@
    - the prefetch routines change nothing (a snapshot of the stream, tables and indices before and after).
 */
 
-#include <kosmaths/ksma_gather.h>
+#include <ksma_gather.h>
 
 #include "ksma_test.h"
 

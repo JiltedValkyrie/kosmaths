@@ -20,7 +20,7 @@
      multiple of 32, and for a few counts on a multiple of 4 only
 */
 
-#include <kosmaths/ksma_project.h>
+#include <ksma_project.h>
 
 #include "sh4_check.h"
 #include "project_jobs.h"

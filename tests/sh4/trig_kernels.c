@@ -10,7 +10,7 @@
    own function that is never inlined. This file is also the compile check of the header: it calls every public routine.
 */
 
-#include <kosmaths/ksma_trig.h>
+#include <ksma_trig.h>
 
 #include "trig_jobs.h"
 

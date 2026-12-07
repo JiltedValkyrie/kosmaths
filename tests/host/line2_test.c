@@ -16,7 +16,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_line2.h>
+#include <ksma_line2.h>
 
 /* exact clip in double: 1 and t[], or 0 */
 static int ref_clip(double t[2], const double a[2], const double b[2], const double r[4]) {

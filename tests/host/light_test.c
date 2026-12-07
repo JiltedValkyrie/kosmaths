@@ -16,7 +16,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_light.h>
+#include <ksma_light.h>
 
 #define NV 41u
 

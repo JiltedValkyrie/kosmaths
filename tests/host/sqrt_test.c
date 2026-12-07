@@ -13,7 +13,7 @@
    The same on the SH-4 is tests/sh4/sqrt_check.c; tests/host/wrap_test.c checks every wrapper of the layer once more.
 */
 
-#include <kosmaths/ksma_sqrt.h>
+#include <ksma_sqrt.h>
 
 #include "ksma_test.h"
 

@@ -26,7 +26,7 @@
           (nx, ny, nz, 0). A light that is not used has a zero vector and gives 0. The caller mixes the four bytes with its
           lights' colours; it is a per-light weight, not a colour.
       T3  specular and Fresnel: not here (not until Gouraud specular is checked on a coarse mesh).
-      T0  a baked byte through the colour tables is include/kosmaths/ksma_colour.h, no normal at run time.
+      T0  a baked byte through the colour tables is include/ksma_colour.h, no normal at run time.
 
     THE OCTAHEDRAL FORM. ksma_vertex20_unpack (ksma_vertex.h) already carries two signed 16-bit normal components per vertex,
     "for instance an octahedral normal", and returns them as floats (nu, nv) = component x n_scale. ksma_normal_oct_decode takes

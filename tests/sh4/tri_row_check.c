@@ -21,7 +21,7 @@
    multiple of 4 that is not of 8), so the interpreter also proves the loops need no more.
 */
 
-#include <kosmaths/ksma_tri_row.h>
+#include <ksma_tri_row.h>
 
 #include "tri_row_jobs.h"
 #include "sh4_check.h"

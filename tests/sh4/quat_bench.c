@@ -12,7 +12,7 @@
    cache hits assumed), not a console's.
 */
 
-#include <kosmaths/ksma_quat.h>
+#include <ksma_quat.h>
 
 #define R SHZ_RESTRICT
 

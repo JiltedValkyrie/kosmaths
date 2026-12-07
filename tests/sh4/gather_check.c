@@ -20,7 +20,7 @@
    Data sits on the weakest alignment the routines allow: arrays on a multiple of 4 that is not a multiple of 8.
 */
 
-#include <kosmaths/ksma_gather.h>
+#include <ksma_gather.h>
 
 #include "gather_jobs.h"
 #include "sh4_check.h"

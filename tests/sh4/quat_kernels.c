@@ -11,7 +11,7 @@
    compares them. This file is also the compile check of the header: it calls every public routine, so every asm block is assembled.
 */
 
-#include <kosmaths/ksma_quat.h>
+#include <ksma_quat.h>
 
 #include "quat_jobs.h"
 

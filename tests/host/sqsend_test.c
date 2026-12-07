@@ -15,7 +15,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_sqsend.h>
+#include <ksma_sqsend.h>
 
 #define G_ROWS    31u
 #define G_COLS    100u

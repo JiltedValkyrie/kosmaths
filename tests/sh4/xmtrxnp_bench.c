@@ -10,7 +10,7 @@
 */
 
 #define KSMA_XMTRX_PREFETCH 0
-#include <kosmaths/ksma_xmtrx.h>
+#include <ksma_xmtrx.h>
 
 #define R SHZ_RESTRICT
 

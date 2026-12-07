@@ -15,7 +15,7 @@
 
 /* the FIPR bodies of the length and of the 4-vector normalisation are tested here: by default they are SH4ZAM's routines, called underneath */
 /* KSMA_REWORK_FIPR is gone (ksma_cdefs.h): the FIPR names are SH4ZAM's routines, called underneath */
-#include <kosmaths/ksma_vector.h>
+#include <ksma_vector.h>
 
 #define R SHZ_RESTRICT
 

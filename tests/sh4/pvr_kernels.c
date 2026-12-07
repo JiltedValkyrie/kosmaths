@@ -10,7 +10,7 @@
    same bytes.
 */
 
-#include <kosmaths/ksma_pvr.h>
+#include <ksma_pvr.h>
 
 #include "pvr_jobs.h"
 

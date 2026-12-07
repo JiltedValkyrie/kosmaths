@@ -18,7 +18,7 @@
    says so); the SH-4 loop's FIPR bound is checked on the SH-4 by tri_row_check.c.
 */
 
-#include <kosmaths/ksma_tri_row.h>
+#include <ksma_tri_row.h>
 
 #include "ksma_test.h"
 

@@ -13,7 +13,7 @@
    The matrix moves the points to depth 2..4 (or -4..-2): loading it is the call's fixed part, which drops out.
 */
 
-#include <kosmaths/ksma_project.h>
+#include <ksma_project.h>
 
 #define PROJECT_PLAIN_LOOP
 #include "project_jobs.h"

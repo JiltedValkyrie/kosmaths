@@ -14,7 +14,7 @@
    - strides: the smallest and larger ones, different for the two arrays; in place (the output is the input array)
 */
 
-#include <kosmaths/ksma_xmtrx.h>
+#include <ksma_xmtrx.h>
 
 #include "ksma_test.h"
 

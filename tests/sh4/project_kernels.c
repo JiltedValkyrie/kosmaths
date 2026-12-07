@@ -11,7 +11,7 @@
    bytes.
 */
 
-#include <kosmaths/ksma_project.h>
+#include <ksma_project.h>
 
 #define PROJECT_PLAIN_LOOP
 #include "project_jobs.h"

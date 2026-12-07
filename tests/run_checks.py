@@ -2,7 +2,7 @@
 
   python run_checks.py [--repo <repository root>] [--build <build folder>] [--only topic[,topic]] [--hw-model auto|off|<folder>] [step ...]
 
-A topic is one header, include/kosmaths/ksma_<topic>.h, with its files under tests/:
+A topic is one header, include/ksma_<topic>.h, with its files under tests/:
   host/<topic>_test.c     host test on SH4ZAM's software back end; prints "<topic>_test OK"
   sh4/<topic>_kernels.c   every routine of the header called from SH-4 code (built by sh-elf-gcc)
   sh4/<topic>_check.c     host program: runs that SH-4 code in the interpreter and checks it; prints "<topic>_check OK"
@@ -251,14 +251,14 @@ def step_host(env):
 
 
 def step_compile(env):
-    headers = [h for h in sorted((LIB / "include" / "kosmaths").glob("*.h"))
+    headers = [h for h in sorted((LIB / "include").glob("*.h"))
                if not env.only or h.stem.replace("ksma_", "") in env.only or h.stem in ("ksma", "ksma_cdefs")]
     sources = [HERE / "sh4" / f"{t}_kernels.c" for t in env.topics("sh4/{}_kernels.c")] + [HERE / "sh4" / f"{t}_bench.c" for t in env.topics("sh4/{}_bench.c")]
     n = total = 0
     for tag, opt, flags in SH4_SETS:
         for h in headers:   # a header must stand on its own
             stub = env.build / f"only_{h.stem}.c"
-            stub.write_text(f"#include <kosmaths/{h.name}>\nint only_{h.stem};\n", encoding="utf-8")
+            stub.write_text(f"#include <{h.name}>\nint only_{h.stem};\n", encoding="utf-8")
             ok, _ = env.must(f"only_{h.stem}_{tag}", env.sh4_cc(opt, flags) + ["-c", str(stub), "-o", str(env.build / f"only_{h.stem}_{tag}.o")])
             n, total = n + ok, total + 1
         for src in sources:

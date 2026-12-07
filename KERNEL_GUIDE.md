@@ -1,10 +1,10 @@
 # KOSMOS Maths: how a routine is written, tested and costed here
 
-Read this whole file before you write a line. The worked example of everything below is the `planes` topic: `include/kosmaths/ksma_planes.h`, `tests/host/planes_test.c`, `tests/sh4/planes_kernels.c`, `tests/sh4/planes_check.c`, `tests/sh4/planes_jobs.h`, `tests/sh4/planes_bench.c`. Read those six files next and copy their shape.
+Read this whole file before you write a line. The worked example of everything below is the `planes` topic: `include/ksma_planes.h`, `tests/host/planes_test.c`, `tests/sh4/planes_kernels.c`, `tests/sh4/planes_check.c`, `tests/sh4/planes_jobs.h`, `tests/sh4/planes_bench.c`. Read those six files next and copy their shape.
 
 ## 1. What this library is
 
-KOSMOS Maths is a sister include of SH4ZAM (SH4ZAM's Dreamcast math library, used as its own library: `third_party/sh4zam` in the repository this folder sits in). Header only, C, `ksma_` prefix, one topic a header: `include/kosmaths/ksma_<topic>.h`. It is written as a library for anyone: no names of a game, of its files or functions, no local paths, no user names. Plain English in comments (the style of the planes header).
+KOSMOS Maths is a sister include of SH4ZAM (SH4ZAM's Dreamcast math library, used as its own library: `third_party/sh4zam` in the repository this folder sits in). Header only, C, `ksma_` prefix, one topic a header: `include/ksma_<topic>.h`. It is written as a library for anyone: no names of a game, of its files or functions, no local paths, no user names. Plain English in comments (the style of the planes header).
 
 Two kinds of routine:
 - New batch routines SH4ZAM does not have.

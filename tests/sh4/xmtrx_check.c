@@ -17,7 +17,7 @@
    - every array sits on a multiple of 4 that is not one of 8
 */
 
-#include <kosmaths/ksma_xmtrx.h>
+#include <ksma_xmtrx.h>
 
 #include "sh4_check.h"
 #include "xmtrx_jobs.h"

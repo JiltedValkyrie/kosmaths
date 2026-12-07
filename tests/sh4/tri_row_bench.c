@@ -13,7 +13,7 @@
    The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <kosmaths/ksma_tri_row.h>
+#include <ksma_tri_row.h>
 
 #define R SHZ_RESTRICT
 

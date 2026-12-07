@@ -13,7 +13,7 @@
    The figures are the interpreter's pipeline model (estimated, cache hits assumed), not a console's.
 */
 
-#include <kosmaths/ksma_bsp.h>
+#include <ksma_bsp.h>
 
 #define R SHZ_RESTRICT
 

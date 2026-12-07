@@ -15,7 +15,7 @@
    - the input sits on a multiple of 4 that is not one of 8; the output on a multiple of 32, and once on a multiple of 4 only
 */
 
-#include <kosmaths/ksma_xform.h>
+#include <ksma_xform.h>
 
 #include "sh4_check.h"
 #include "xform_jobs.h"

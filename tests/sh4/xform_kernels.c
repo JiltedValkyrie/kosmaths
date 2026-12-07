@@ -9,7 +9,7 @@
    interpreter (tests/sh4run). The routine and its plain C form run on the same input: same FTRV, same compares, so the same bytes.
 */
 
-#include <kosmaths/ksma_xform.h>
+#include <ksma_xform.h>
 
 #include "xform_jobs.h"
 

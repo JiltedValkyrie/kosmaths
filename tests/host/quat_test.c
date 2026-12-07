@@ -18,7 +18,7 @@
      and how many results are bit for bit the same. These are measured figures, printed, not promised.
 */
 
-#include <kosmaths/ksma_quat.h>
+#include <ksma_quat.h>
 
 #include "ksma_test.h"
 

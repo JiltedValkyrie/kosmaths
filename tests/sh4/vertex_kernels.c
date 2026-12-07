@@ -13,7 +13,7 @@
    overwrite those records, so only the full routines' results are compared.
 */
 
-#include <kosmaths/ksma_vertex.h>
+#include <ksma_vertex.h>
 
 #include "vertex_jobs.h"
 

@@ -22,7 +22,7 @@
      the number of other scales where the fused and the plain value differ is printed (the header promises the fused value)
 */
 
-#include <kosmaths/ksma_vertex.h>
+#include <ksma_vertex.h>
 
 #include "ksma_test.h"
 

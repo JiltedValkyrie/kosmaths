@@ -10,7 +10,7 @@
    the clip codes). The routine, its plain C form (the loop it replaces), for each of the three modes.
 */
 
-#include <kosmaths/ksma_xform.h>
+#include <ksma_xform.h>
 
 #define R SHZ_RESTRICT
 

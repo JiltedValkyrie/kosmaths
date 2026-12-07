@@ -15,7 +15,7 @@
    Data is placed on the weakest alignment a routine's comment allows (points on a multiple of 4 that is not one of 8, and so on).
 */
 
-#include <kosmaths/ksma_planes.h>
+#include <ksma_planes.h>
 
 #include "planes_jobs.h"
 #include "sh4_check.h"

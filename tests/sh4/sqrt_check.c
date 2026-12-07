@@ -16,7 +16,7 @@
    its zero path; the two "SH4ZAM ff39547 claim" lines below fail by name if a later SH4ZAM changes either.
 */
 
-#include <kosmaths/ksma_sqrt.h>
+#include <ksma_sqrt.h>
 
 #include "sqrt_jobs.h"
 #include "sh4_check.h"

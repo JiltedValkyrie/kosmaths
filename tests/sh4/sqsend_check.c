@@ -19,7 +19,7 @@
    contents (the SH7750's behaviour) and reported, not failed, with queues that do not.
 */
 
-#include <kosmaths/ksma_sqsend.h>
+#include <ksma_sqsend.h>
 
 #include "sh4_check.h"
 #include "sqsend_jobs.h"

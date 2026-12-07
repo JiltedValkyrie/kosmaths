@@ -15,7 +15,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_normal.h>
+#include <ksma_normal.h>
 
 #define N_VERTS 5003u
 

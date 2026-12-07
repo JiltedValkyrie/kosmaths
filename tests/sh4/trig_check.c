@@ -17,7 +17,7 @@
    - every call twice, the scratch registers seeded differently: the results must not change
 */
 
-#include <kosmaths/ksma_trig.h>
+#include <ksma_trig.h>
 
 #include "trig_jobs.h"
 #include "sh4_check.h"

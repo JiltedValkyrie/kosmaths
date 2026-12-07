@@ -14,7 +14,7 @@
    The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <kosmaths/ksma_gather.h>
+#include <ksma_gather.h>
 
 #include <stddef.h>
 

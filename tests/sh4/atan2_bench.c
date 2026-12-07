@@ -11,7 +11,7 @@
    An ESTIMATE from the interpreter's pipeline model, not a console's.
 */
 
-#include <kosmaths/ksma_atan2.h>
+#include <ksma_atan2.h>
 
 #define R SHZ_RESTRICT
 #define F2(name, expr) void name(float *R out, const float *R a, const float *R b, size_t n) { for (size_t i = 0; i < n; i++) { const float x = a[i], y = b[i]; out[i] = (expr); } }

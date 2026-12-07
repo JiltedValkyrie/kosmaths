@@ -7,7 +7,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_colour.h>
+#include <ksma_colour.h>
 
 #define N_VERTS 4099u
 #define PAL_N   32u

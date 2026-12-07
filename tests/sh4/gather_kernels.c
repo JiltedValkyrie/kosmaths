@@ -10,7 +10,7 @@
    instantiates every public routine, and the no-prefetch core the bench compares against.
 */
 
-#include <kosmaths/ksma_gather.h>
+#include <ksma_gather.h>
 
 #include "gather_jobs.h"
 

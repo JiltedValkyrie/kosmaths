@@ -13,7 +13,7 @@
    The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <kosmaths/ksma_vertex.h>
+#include <ksma_vertex.h>
 
 /* the grid from the input block: origins masked into +-2^22, shift 0..3, the scales as they come */
 static ksma_vertex20_grid_t grid_from(const void *in1) {

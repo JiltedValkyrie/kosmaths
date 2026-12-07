@@ -12,7 +12,7 @@
    the three-float routines), and of 12 bytes for the rows named _12.
 */
 
-#include <kosmaths/ksma_xmtrx.h>
+#include <ksma_xmtrx.h>
 
 #define R SHZ_RESTRICT
 

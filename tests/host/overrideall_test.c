@@ -14,7 +14,7 @@
 #define KSMA_OVERRIDE_ALL 1
 #define KSMA_USE_DISTANCE 0
 #define KSMA_OPAQUE 1
-#include <kosmaths/ksma_override.h>
+#include <ksma_override.h>
 
 #include "ksma_test.h"
 

@@ -15,7 +15,7 @@
     other change:
 
         #define KSMA_USE_INV_SQRT 1                (a switch, before the include)
-        #include <kosmaths/ksma_override.h>      (it includes SH4ZAM itself first)
+        #include <ksma_override.h>      (it includes SH4ZAM itself first)
         ...
         s = shz_inv_sqrtf(x);                         (compiles to ksma_inv_sqrtf(x))
 

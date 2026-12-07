@@ -11,7 +11,7 @@
    header: it calls every public routine.
 */
 
-#include <kosmaths/ksma_atan2.h>
+#include <ksma_atan2.h>
 
 #include "atan2_jobs.h"
 

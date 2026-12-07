@@ -18,7 +18,7 @@
      zero bytes differ in strict builds; under -ffast-math the count is printed and not claimed (KERNEL_GUIDE.md section 8)
 */
 
-#include <kosmaths/ksma_shadow.h>
+#include <ksma_shadow.h>
 
 #include "ksma_test.h"
 

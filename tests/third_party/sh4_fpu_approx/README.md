@@ -8,4 +8,4 @@ Bit-exact models of the SH7091 / SH7750 (SH-4) vector and approximation FPU inst
 
 What it is used for: the host tests of KOSMOS Maths. The SH-4 interpreter (`tests/sh4run`) calls these models for the four instructions, so a test run sees the console's own bits instead of plain sums. `tests/run_checks.py` finds this folder by itself; `--hw-model off` runs without it.
 
-What it is NOT used for: nothing of this file is in the KOSMOS Maths headers (`include/kosmaths`) or in anything built for the Dreamcast. It is test equipment.
+What it is NOT used for: nothing of this file is in the KOSMOS Maths headers (`include/`) or in anything built for the Dreamcast. It is test equipment.

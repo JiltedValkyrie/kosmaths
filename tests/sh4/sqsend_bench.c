@@ -17,7 +17,7 @@
 #define _arch_dreamcast 1
 #define KSMA_SQSEND_NO_QACR_CHECK 1
 
-#include <kosmaths/ksma_sqsend.h>
+#include <ksma_sqsend.h>
 
 #define R SHZ_RESTRICT
 #define SQ 0xe0000000u

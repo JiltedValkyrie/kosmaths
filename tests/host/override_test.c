@@ -15,7 +15,7 @@
 */
 
 #define KSMA_USE_INV_SQRT 1
-#include <kosmaths/ksma_override.h>
+#include <ksma_override.h>
 
 #include "ksma_test.h"
 

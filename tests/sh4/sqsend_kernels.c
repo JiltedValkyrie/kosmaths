@@ -15,7 +15,7 @@
 #define _arch_dreamcast 1
 #define KSMA_SQSEND_NO_QACR_CHECK 1   /* QACR is a hardware register: the interpreter has none */
 
-#include <kosmaths/ksma_sqsend.h>
+#include <ksma_sqsend.h>
 
 #include "sqsend_jobs.h"
 

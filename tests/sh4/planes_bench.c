@@ -11,7 +11,7 @@
    before / after. The figures are the interpreter's pipeline model (an ESTIMATE, cache hits assumed), not a console's.
 */
 
-#include <kosmaths/ksma_planes.h>
+#include <ksma_planes.h>
 
 #define R SHZ_RESTRICT
 

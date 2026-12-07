@@ -23,7 +23,7 @@
    against the software one (vertex_test.c checks that one against an exact integer reference).
 */
 
-#include <kosmaths/ksma_vertex.h>
+#include <ksma_vertex.h>
 
 #include "vertex_jobs.h"
 #include "sh4_check.h"

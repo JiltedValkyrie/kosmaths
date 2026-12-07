@@ -12,7 +12,7 @@
    - the dispatch and the C form give the same bytes
 */
 
-#include <kosmaths/ksma_pvr.h>
+#include <ksma_pvr.h>
 
 #include "ksma_test.h"
 

@@ -10,7 +10,7 @@
    The routine; its plain C form (the loop it replaces, with the FSRRA reciprocal); the same loop with a divide for 1 / W.
 */
 
-#include <kosmaths/ksma_pvr.h>
+#include <ksma_pvr.h>
 
 #define R SHZ_RESTRICT
 

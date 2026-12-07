@@ -14,7 +14,7 @@
    - the six-plane sphere classes (behind, crossing, in front) and the cull batch
 */
 
-#include <kosmaths/ksma_planes.h>
+#include <ksma_planes.h>
 
 #include "ksma_test.h"
 

@@ -16,7 +16,7 @@
    - their special cases: past +-1 they give +-pi/2, 0 or pi; asin is odd and has the sign of x; acos(x) + acos(-x) = pi; asin(0) = +0
 */
 
-#include <kosmaths/ksma_trig.h>
+#include <ksma_trig.h>
 
 #include "ksma_test.h"
 

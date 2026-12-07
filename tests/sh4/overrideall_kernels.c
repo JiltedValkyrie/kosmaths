@@ -11,7 +11,7 @@
 */
 
 #define KSMA_OVERRIDE_ALL 1
-#include <kosmaths/ksma_override.h>
+#include <ksma_override.h>
 
 #if !defined(shz_asinf) || !defined(shz_sqrtf) || !defined(shz_inv_sqrtf) || !defined(shz_vec2_magnitude) || !defined(shz_vec4_distance) || \
     !defined(shz_vec3_normalize_safe) || !defined(shz_vec4_normalize) || !defined(shz_atan2f)

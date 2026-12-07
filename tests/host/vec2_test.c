@@ -15,7 +15,7 @@
 */
 
 #include "ksma_test.h"
-#include <kosmaths/ksma_vec2.h>
+#include <ksma_vec2.h>
 
 static uint32_t bits(float f) { uint32_t u; memcpy(&u, &f, sizeof u); return u; }
 

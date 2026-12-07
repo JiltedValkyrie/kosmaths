@@ -11,7 +11,7 @@
 */
 
 #define KSMA_OVERRIDE_APPROX 0
-#include <kosmaths/ksma_override.h>
+#include <ksma_override.h>
 
 #if defined(shz_asinf) || defined(shz_acosf) || defined(shz_atan2f) || defined(shz_vec4_normalize)
 #error "KSMA_OVERRIDE_APPROX 0 must leave the arcsine, the arccosine, the arctangent and the FIPR forms off"

@@ -12,7 +12,7 @@
    - the returned value is the OR of the codes; count 0 writes nothing
 */
 
-#include <kosmaths/ksma_xform.h>
+#include <ksma_xform.h>
 
 #include "ksma_test.h"
 

@@ -13,7 +13,7 @@
    Both sides load the map's matrix inside the timed call (one load a call, the same on both sides).
 */
 
-#include <kosmaths/ksma_shadow.h>
+#include <ksma_shadow.h>
 
 #define R SHZ_RESTRICT
 #define BENCH_SIZE 32u

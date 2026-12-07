@@ -6,7 +6,7 @@
    Needs: SH4ZAM
 */
 
-#include <kosmaths/ksma_bsp.h>
+#include <ksma_bsp.h>
 
 #include "bsp_jobs.h"
 #include "sh4_check.h"
