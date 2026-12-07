@@ -33,6 +33,30 @@ void t_model_aos(job_sq_t *j)   { j->ret = ksma_sqsend_model_aos(j->sq, M(j->a),
 void t_ground_rec_c(job_sq_t *j) { j->ret = ksma_sqsend_ground_rec_c(j->sq, R(j->a), R(j->a) + j->n0, j->n0, (int)j->n1); }
 void t_batch_rec_c(job_sq_t *j) { j->ret = ksma_sqsend_model_batch_rec_c(j->sq, R(j->a), I(j->b), j->n0, j->n1 & 0xffffu, (int)(j->n1 >> 16)); }
 
+/* Emit n0 textured vertices from recs[] via ksma_sqsend_vtx (oargb forced to 0). */
+void t_vtx(job_sq_t *j) {
+    const ksma_sqsend_rec_t *v = R(j->a);
+    uint32_t sq = j->sq;
+    uint32_t i;
+
+    for (i = 0u; i < j->n0; i++) {
+        sq = ksma_sqsend_vtx(sq, v[i].flags, v[i].x, v[i].y, v[i].z, v[i].u, v[i].v, v[i].argb);
+    }
+    j->ret = sq;
+}
+
+/* Emit n0 textured vertices from recs[] via ksma_sqsend_vtx_oargb (explicit oargb word). */
+void t_vtx_oargb(job_sq_t *j) {
+    const ksma_sqsend_rec_t *v = R(j->a);
+    uint32_t sq = j->sq;
+    uint32_t i;
+
+    for (i = 0u; i < j->n0; i++) {
+        sq = ksma_sqsend_vtx_oargb(sq, v[i].flags, v[i].x, v[i].y, v[i].z, v[i].u, v[i].v, v[i].argb, v[i].oargb);
+    }
+    j->ret = sq;
+}
+
 /* the asm senders by name; row1 follows row0 (b unused for the grounds) */
 void t_ground_fmovd(job_sq_t *j) { j->ret = ksma_sqsend_ground_fmovd(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
 void t_model_fmovd(job_sq_t *j)  { j->ret = ksma_sqsend_model_fmovd(j->sq, R(j->a), I(j->b), j->n0); }

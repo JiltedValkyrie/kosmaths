@@ -392,6 +392,38 @@ static void stack_rec(void) {
     sh4_alloc_reset(S);
 }
 
+/* Single-vertex emitters: ksma_sqsend_vtx vs ksma_sqsend_vtx_oargb across all 8 words,
+   store-queue alternation, full 32-byte writes, and return value. */
+static void single_vtx(void) {
+    static const uint32_t n = 8u;
+    uint32_t aj, k;
+    job_sq_t *j;
+
+    fill_recs(2);
+    recs[0].oargb = 0u;
+    recs[1].oargb = 0xffffffffu;
+    recs[2].oargb = 0x12345678u;
+    recs[3].oargb = 0x80ff0040u;
+
+    j = job(&aj);
+    j->a = put(recs, n * 32u, 0);
+    j->n0 = n;
+    want_reset();
+    for (k = 0u; k < n; k++) {
+        ksma_sqsend_ref_emit(&want, recs[k].flags, recs[k].x, recs[k].y, recs[k].z,
+                             recs[k].u, recs[k].v, recs[k].argb);
+    }
+    run_cmp("single vertex: ksma_sqsend_vtx", "_t_vtx", aj, 1);
+
+    want_reset();
+    for (k = 0u; k < n; k++) {
+        ksma_sqsend_ref_emit_oargb(&want, recs[k].flags, recs[k].x, recs[k].y, recs[k].z,
+                                   recs[k].u, recs[k].v, recs[k].argb, recs[k].oargb);
+    }
+    run_cmp("single vertex: ksma_sqsend_vtx_oargb", "_t_vtx_oargb", aj, 1);
+    sh4_alloc_reset(S);
+}
+
 int main(int argc, char **argv) {
     static const uint32_t cols[] = { 2, 3, 4, 7, 16, 33 }, shapes[][2] = { { 1, 3 }, { 1, 4 }, { 2, 5 }, { 5, 9 }, { 3, 17 } };
     const int rc = check_open(argc, argv);
@@ -420,6 +452,7 @@ int main(int argc, char **argv) {
     sh4_sq_volatile(S, 0);
     zero_flags();
     stack_rec();
+    single_vtx();
     printf("sqsend: every sender's store-queue transfers == its C reference (all 32 bytes, queue order, return), PR = 1 entries, "
            "the defaults' C path and flags check, the aliasing case\n");
     printf("sqsend: 16-byte senders with queues that do not keep their contents: %s\n", keep_ok ? "the same words" : "OTHER WORDS (they need the SH7750's keeping queues)");

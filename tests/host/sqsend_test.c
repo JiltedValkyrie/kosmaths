@@ -216,5 +216,40 @@ int main(void) {
         T_CHECK(sink.n == 2u && sink.overflow == 2u, "overflow count %zu/%zu", sink.n, sink.overflow);
     }
 
+    /* Single-vertex reference emit with explicit oargb matches ksma_sqsend_ref_emit on words 0..6
+       and writes the given oargb into word 7. */
+    {
+        static const uint32_t oargb_vals[4] = { 0u, 0xffffffffu, 0x12345678u, 0x80ff0040u };
+        ksma_sqsend_rec_t rec_vtx[4], rec_oargb[4];
+        ksma_sqsend_ref_t sink_vtx, sink_oargb;
+        unsigned k;
+
+        ksma_sqsend_ref_init(&sink_vtx, rec_vtx, 4u);
+        ksma_sqsend_ref_init(&sink_oargb, rec_oargb, 4u);
+        for (k = 0u; k < 4u; k++) {
+            const uint32_t fl = (k == 3u) ? KSMA_SQSEND_CMD_EOL : KSMA_SQSEND_CMD_VTX;
+            const float x = 10.0f + (float)k * 3.5f;
+            const float y = 20.0f + (float)k * 4.25f;
+            const float iw = 0.1f + (float)k * 0.05f;
+            const float u = (float)k * 0.25f;
+            const float v = 1.0f - (float)k * 0.125f;
+            const uint32_t argb = 0xff000000u | (k * 0x00112233u);
+
+            ksma_sqsend_ref_emit(&sink_vtx, fl, x, y, iw, u, v, argb);
+            ksma_sqsend_ref_emit_oargb(&sink_oargb, fl, x, y, iw, u, v, argb, oargb_vals[k]);
+        }
+        T_CHECK(sink_vtx.n == 4u && sink_vtx.overflow == 0u, "ref_emit count %zu", sink_vtx.n);
+        T_CHECK(sink_oargb.n == 4u && sink_oargb.overflow == 0u, "ref_emit_oargb count %zu", sink_oargb.n);
+        for (k = 0u; k < 4u; k++) {
+            T_CHECK(memcmp(&rec_vtx[k], &rec_oargb[k], 28u) == 0, "vtx_oargb words 0..6 mismatch at %u", k);
+            T_CHECK(rec_vtx[k].oargb == 0u, "ref_emit oargb %08x != 0", (unsigned)rec_vtx[k].oargb);
+            T_CHECK(rec_oargb[k].oargb == oargb_vals[k], "ref_emit_oargb %08x != %08x",
+                    (unsigned)rec_oargb[k].oargb, (unsigned)oargb_vals[k]);
+        }
+        ksma_sqsend_ref_emit_oargb(&sink_oargb, KSMA_SQSEND_CMD_VTX, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0u, 0xdeadbeefu);
+        T_CHECK(sink_oargb.n == 4u && sink_oargb.overflow == 1u, "ref_emit_oargb overflow %zu/%zu",
+                sink_oargb.n, sink_oargb.overflow);
+    }
+
     return t_done("sqsend_test");
 }

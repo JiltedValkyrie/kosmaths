@@ -417,6 +417,24 @@ SHZ_FORCE_INLINE void ksma_sqsend_ref_emit(ksma_sqsend_ref_t *r, uint32_t flags,
     }
 }
 
+/** \brief Emit one 32-byte textured vertex with an explicit offset colour word into a reference
+    sink. Word for word the same as ksma_sqsend_ref_emit except oargb is copied from the argument.
+    Error bound: none (words copied as they are). */
+SHZ_FORCE_INLINE void ksma_sqsend_ref_emit_oargb(ksma_sqsend_ref_t *r, uint32_t flags,
+                                                 float x, float y, float iw,
+                                                 float u, float v,
+                                                 uint32_t argb, uint32_t oargb) SHZ_NOEXCEPT {
+    if (r->n < r->cap) {
+        ksma_sqsend_rec_t *o = &r->out[r->n++];
+        o->flags = flags;
+        o->x = x; o->y = y; o->z = iw;
+        o->u = u; o->v = v;
+        o->argb = argb; o->oargb = oargb;
+    } else {
+        r->overflow++;
+    }
+}
+
 /** \brief Reference ground strip emitter (2 * cols vertices: row0[c], row1[c], peeled EOL).
     Alignment: row0, row1 4-byte aligned. Error bound: none. Bit-identical to DC SQ path: YES. */
 SHZ_INLINE void ksma_sqsend_ground_aos_c(ksma_sqsend_ref_t *r,
@@ -737,6 +755,29 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx(uint32_t sq,
     o->x = x; o->y = y; o->z = iw;
     o->u = u; o->v = v;
     o->argb = argb; o->oargb = 0u;
+    sq_flush(o);
+    return sq;
+}
+
+/** \brief Emit one 32-byte textured vertex with an explicit offset colour word directly into the
+    alternating store queue (sq ^= 32u) and burst it to the Tile Accelerator via sq_flush (PREF @sq).
+    Word for word the same as ksma_sqsend_vtx except the offset colour word is copied from oargb.
+    Error bound: none (words copied as they are). Alignment and call-order rules are those documented
+    by ksma_sqsend_begin() and ksma_sqsend_end(). */
+SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx_oargb(uint32_t sq,
+                                                uint32_t flags,
+                                                float x, float y, float iw,
+                                                float u, float v,
+                                                uint32_t argb,
+                                                uint32_t oargb) SHZ_NOEXCEPT {
+    pvr_vertex_t *o;
+
+    sq ^= 32u;
+    o = (pvr_vertex_t *)(uintptr_t)sq;
+    o->flags = flags;
+    o->x = x; o->y = y; o->z = iw;
+    o->u = u; o->v = v;
+    o->argb = argb; o->oargb = oargb;
     sq_flush(o);
     return sq;
 }
