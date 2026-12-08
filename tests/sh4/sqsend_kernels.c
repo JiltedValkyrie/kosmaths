@@ -110,6 +110,7 @@ PR1(ground_swp_xm, t_ground_swp_xm)
 PR1(batch, t_batch)
 PR1(batch_stamp, t_batch_stamp)
 PR1(ground16, t_ground16)
+PR1(vtx_oargb, t_vtx_oargb)
 
 /* A header, a 16-byte ground strip, a header, a 16-byte model strip: a = two headers, b = the 16-byte vertices (row0, row1,
    and the model's), x = the model's indices, n0 = cols, n1 = the model strip's length, u0 .. v1 the ground's coordinates. */

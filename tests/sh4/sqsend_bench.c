@@ -12,6 +12,8 @@
    - bench_ground_*: one strip of `count` columns (an element: two vertices), the command word passed through or stamped
    - bench_batch_*: `count` strips of 3 indices, all vertex 0 (an element: three vertices and a strip's set-up)
    - bench_call2_*: `count` calls of a 2-column strip (an element: a call, four vertices)
+   - bench_vtx_oargb, _c: `count` vertices, each read from its 64-byte element (five floats, two words) and sent by
+     ksma_sqsend_vtx_oargb (pre-decrement stores) or by the plain C stores it replaced (an element: one vertex)
 */
 
 #define _arch_dreamcast 1
@@ -56,3 +58,25 @@ void bench_call2_stamp(void *R out, const void *R in0, const void *R in1, size_t
     (void)out;
     while (n--) sq = ksma_sqsend_ground_fmovd_swp_stamp(sq, G(in0), G(in1), 2);
 }
+
+/* ksma_sqsend_vtx_oargb's words by plain C stores: the form the pre-decrement float stores are timed against */
+static inline uint32_t vtx_oargb_plain(uint32_t sq, uint32_t flags, float x, float y, float iw, float u, float v, uint32_t argb, uint32_t oargb) {
+    pvr_vertex_t *o;
+    sq ^= 32u;
+    o = (pvr_vertex_t *)(uintptr_t)sq;
+    o->flags = flags;
+    o->x = x; o->y = y; o->z = iw;
+    o->u = u; o->v = v;
+    o->argb = argb; o->oargb = oargb;
+    sq_flush(o);
+    return sq;
+}
+#define VTX_LOOP(send)                                                               \
+    const float *f = (const float *)in0;                                              \
+    const uint32_t *w = (const uint32_t *)in0;                                        \
+    uint32_t sq = SQ;                                                                 \
+    (void)out; (void)in1;                                                             \
+    for (size_t k = 0; k < n; k++, f += 16, w += 16)                                  \
+        sq = send(sq, PVR_CMD_VERTEX, f[0], f[1], f[2], f[3], f[4], w[5], w[6]);
+void bench_vtx_oargb(void *R out, const void *R in0, const void *R in1, size_t n) { VTX_LOOP(ksma_sqsend_vtx_oargb) }
+void bench_vtx_oargb_c(void *R out, const void *R in0, const void *R in1, size_t n) { VTX_LOOP(vtx_oargb_plain) }

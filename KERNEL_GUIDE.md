@@ -275,3 +275,22 @@ The routines: `ksma_skin_blend2_c` (the loop written with SH4ZAM's calls: `shz_x
 **Where the gain comes from.** The C form copies SH4ZAM's vector structs through the stack and waits on each FTRV. The loop here has two copies of the step, one for a vertex in fv4 and one for a vertex in fv8: while one vertex's FTRV runs, the step loads the next vertex into the other bank, takes its two indices out of its skin word, and stores the vertex before. A one-bone vertex on the first bone of the vertex before is about 28.5 instructions with no taken branch but the loop's, so about 14.3 cycles is its floor; the XMTRX load every 16 vertices (its two branches and 26 instructions) brings the average to 30 instructions and 17 cycles. The blend loads the second bone's rows into fv12 and fv0 in turn for the three FIPR and needs no extra register bank.
 
 **Not measured, and not claimed.** Any console time. Cache misses: the model assumes hits, and the loop has no prefetch. The cost of the 48-byte XMTRX load behind FRCHG on a console.
+
+## Entry: sqsend vertex (ksma_sqsend.h, `ksma_sqsend_vtx_oargb` with pre-decrement float stores)
+
+**What it does.** It writes the eight words of one vertex into the next store queue and sends them. The three integer words (command, argb, oargb) are plain C stores: MOV.L has a displacement form, so the compiler places them among its own loads. The five floats go out in one asm statement, backwards through one pointer that starts just past v (`fmov.s frN, @-rP`), then one add and the PREF. FMOV.S has no displacement form, so plain C stores of the floats (the form `bench_vtx_oargb_c` times) give each float its own address: a register copy and an add before each store. The words, their queue and the return are those of that form.
+
+**FPSCR.** Needs SZ = 0; neither read nor changed. It is the one sender without the FPSCR save and restore (the header's shared contract names it). FMOV.S depends on FPSCR.SZ only; GCC's `-m4-single` code calls with SZ = 0 (it sets SZ only inside its own FMOV.D pairs). PR = 1 at entry is checked: `t_pr1_vtx_oargb`, the same transfers and FPSCR given back.
+
+**Bit-identical.** YES: every transfer equals the C reference sink's (`sqsend_check`, 1,359 checks a build, the four flag sets).
+
+**Cycles E** (`python tests/run_checks.py --only sqsend cycles`; a vertex, each copied from a 64-byte record):
+
+| Row | cycles | instructions |
+|---|---|---|
+| `_bench_vtx_oargb_c` (plain C stores) | 19.0 | 33 |
+| `_bench_vtx_oargb` (pre-decrement floats) | 19.0 | 26 |
+
+**Where the gain comes from.** Seven instructions a vertex fewer (33 -> 26): the copies and adds that gave each float its own address go, and the one pointer's set-up and final add come in. The copy loop is paced by its loads and stores, so there it is fewer instructions in the same cycles. A loop that computes each vertex before sending it gets those issue slots back for its float work; this library has no bench of such a loop, so no figure is claimed.
+
+**Not measured, and not claimed.** Any console time.

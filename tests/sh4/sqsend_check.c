@@ -423,6 +423,8 @@ static void single_vtx(void) {
                                    recs[k].u, recs[k].v, recs[k].argb, recs[k].oargb);
     }
     run_cmp("single vertex: ksma_sqsend_vtx_oargb", "_t_vtx_oargb", aj, 1);
+    run_cmp("single vertex: ksma_sqsend_vtx_oargb with FPSCR.PR = 1", "_t_pr1_vtx_oargb", aj, 1);
+    T_CHECK((j->fpscr & 0x00180000u) == 0x00080000u, "ksma_sqsend_vtx_oargb with PR = 1: FPSCR %08x after, want the caller's PR = 1, SZ = 0", (unsigned)j->fpscr);
     sh4_alloc_reset(S);
 }
 

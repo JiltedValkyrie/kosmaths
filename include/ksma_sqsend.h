@@ -41,9 +41,11 @@
     4. Call ksma_sqsend_end(sq) before any KallistiOS pvr_prim / pvr_dr_* call or pvr_list_end().
 
     What a sender asks of its caller:
-    - FPSCR: none. Every asm sender saves the caller's FPSCR, clears PR and SZ, and gives the
-      word back at its end, so a double or a uint32_t -> float conversion just before an inlined
-      sender is safe (FSCHG with PR = 1 is undefined on the SH-4).
+    - FPSCR: none, with one exception. Every other asm sender saves the caller's FPSCR, clears PR
+      and SZ, and gives the word back at its end, so a double or a uint32_t -> float conversion
+      just before an inlined sender is safe (FSCHG with PR = 1 is undefined on the SH-4). The
+      exception is ksma_sqsend_vtx_oargb: it neither reads nor sets FPSCR, and needs SZ = 0 (the
+      state GCC's -m4-single code keeps between its own FMOV.D pairs); PR may be 0 or 1.
     - The flags word of a record: KSMA_SQSEND_STAMP 0 (the default) sends it as it is, so every
       record but a strip's last must hold PVR_CMD_VERTEX. 0, a zeroed or bss buffer's word, is the
       TA's end-of-list command and ends the whole list. A debug build checks it in the defaults;
@@ -89,7 +91,7 @@
     FPSCR.PR = 0: ksma_sqsend_hdr32 exists for headers that meet neither. All kernels here stay in
     kosmaths.
 
-    Version: v0.13
+    Version: v0.14
     The effect: nothing on screen. Sends the same TA vertices with fewer SH-4 cycles.
     Use it for: any Dreamcast scene or pass sending hundreds to thousands of strip vertices
       per frame to the PowerVR2 Tile Accelerator.
@@ -732,6 +734,13 @@ typedef char ksma_sqsend_chk_hdr_[sizeof(pvr_poly_hdr_t) == 32u ? 1 : -1];
    that). Cost: 7 instructions in, 1 out, against the 2 FSCHG they replace
    (the interpreter's pipeline model, tests/sh4/sqsend_bench.c; figures: wiki/methods/sq-vertex-submit.md),
    once a call, not a vertex. T and U name two scratch registers of the asm.
+   The one exception is ksma_sqsend_vtx_oargb, a single vertex whose asm holds only FMOV.S stores,
+   an ADD and a PREF. It does not touch FPSCR: the save and restore are 8 instructions a call, and
+   the call is one vertex (26 instructions in a loop that copies records, bench_vtx_oargb). Its
+   precondition is SZ = 0: with SZ = 1 each FMOV.S would move 8 bytes. GCC's -m4-single code keeps
+   SZ = 0 outside its own FMOV.D pairs, so a caller that does not set SZ itself meets it. The
+   precondition is not checked, not even in a debug build: a check is an FPSCR read a vertex. PR
+   does not matter to FMOV.S.
 
    Memory. Every sender's asm has a "memory" clobber: it reads the caller's records and indices
    and writes the store queues, which are not operands. Narrow "m" operands typed as the record
@@ -799,23 +808,45 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx(uint32_t sq,
     alternating store queue (sq ^= 32u) and burst it to the Tile Accelerator via sq_flush (PREF @sq).
     Word for word the same as ksma_sqsend_vtx except the offset colour word is copied from oargb.
     Error bound: none (words copied as they are). Alignment and call-order rules are those documented
-    by ksma_sqsend_begin() and ksma_sqsend_end(). */
+    by ksma_sqsend_begin() and ksma_sqsend_end().
+
+    The five floats go out backwards through one pre-decrement pointer that starts just past v.
+    FMOV.S has no displacement form, so plain C stores give each float its own address (a register
+    copy and an add before each one); here each float store is one instruction. The three integer
+    words stay plain C stores: MOV.L has a displacement form, and the compiler can place them among
+    its own loads. The same 32 bytes reach the same queue, and the return is the same.
+    FPSCR: needs SZ = 0, and is neither read nor changed (the one sender without the save and
+    restore; see "What every asm sender shares"). FMOV.S depends on FPSCR.SZ only, and GCC's
+    -m4-single code calls with SZ = 0 (it sets SZ only inside its own FMOV.D pairs); PR = 1 at entry
+    (a double just before) changes nothing (t_pr1_vtx_oargb).
+    Cycles E a vertex (the interpreter's model), the plain C stores form (bench_vtx_oargb_c) -> this
+    one (bench_vtx_oargb), in a loop that only copies records: 19 -> 19, 33 -> 26 instructions. The
+    loads set that loop's pace; a loop that computes each vertex before sending it gains where the
+    seven instructions were in the way of its float work. Not timed on a console. */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx_oargb(uint32_t sq,
                                                 uint32_t flags,
                                                 float x, float y, float iw,
                                                 float u, float v,
                                                 uint32_t argb,
                                                 uint32_t oargb) SHZ_NOEXCEPT {
-    pvr_vertex_t *o;
+    uint32_t *const o = (uint32_t *)(uintptr_t)(sq ^ 32u);
+    uint32_t p = (sq ^ 32u) + 24u;   /* one past v: the float stores walk it back to the command word */
 
-    sq ^= 32u;
-    o = (pvr_vertex_t *)(uintptr_t)sq;
-    o->flags = flags;
-    o->x = x; o->y = y; o->z = iw;
-    o->u = u; o->v = v;
-    o->argb = argb; o->oargb = oargb;
-    sq_flush(o);
-    return sq;
+    o[0] = flags;   /* the three integer words: MOV.L has a displacement form, so the compiler places them among its loads */
+    o[6] = argb;
+    o[7] = oargb;
+    __asm__ __volatile__(
+        "fmov.s  %[v], @-%[p]\n\t"
+        "fmov.s  %[u], @-%[p]\n\t"
+        "fmov.s  %[iw], @-%[p]\n\t"
+        "fmov.s  %[y], @-%[p]\n\t"
+        "fmov.s  %[x], @-%[p]\n\t"
+        "add     #-4, %[p]\n\t"
+        "pref    @%[p]\n"
+        : [p] "+&r" (p)
+        : [x] "f" (x), [y] "f" (y), [iw] "f" (iw), [u] "f" (u), [v] "f" (v)
+        : "memory");
+    return p;
 }
 
 /** \brief Emit one 32-byte untextured vertex (u=0, v=0) via SQ0/SQ1 ping-pong. */
