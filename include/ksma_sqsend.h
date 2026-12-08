@@ -27,13 +27,18 @@
     1. Pack SoA arrays into ksma_sqsend_gvtx_t / ksma_sqsend_mvtx_t, or into 32-byte
        records ksma_sqsend_rec_t, once per update (ksma_sqsend_pack_ground / _model /
        _ground_rec / _model_rec).
-    2. Inside pvr_list_begin()..pvr_list_end() of a list that is NOT a vertex-DMA list, send the
-       compiled pvr_poly_hdr_t first. KallistiOS points the store queues at the TA (QACR0 = QACR1
-       = 0x10) for a direct list only; in a DMA list they name whatever the last store-queue user
-       set, a texture upload's video memory for one. A debug build checks both in
-       ksma_sqsend_begin.
-    3. Call sq = ksma_sqsend_begin() once, stream any number of strips, and call
-       ksma_sqsend_end(sq) before any KallistiOS pvr_prim / pvr_dr_* call or pvr_list_end().
+    2. Work inside pvr_list_begin()..pvr_list_end() of a list that is NOT a vertex-DMA list.
+       KallistiOS points the store queues at the TA (QACR0 = QACR1 = 0x10) for a direct list
+       only; in a DMA list they name whatever the last store-queue user set, a texture upload's
+       video memory for one. A debug build checks both in ksma_sqsend_begin.
+    3. Call sq = ksma_sqsend_begin() once, then send the compiled header with
+       sq = ksma_sqsend_hdr(sq, &hdr) and stream that header's strips (the strip senders send
+       polygon vertices, so the header before them is a polygon header). A strip that needs
+       another header gets it the same way, between strips: after the last strip's final (EOL)
+       vertex, never inside a strip. One begin/end run can hold any number of headers and
+       strips. Sending the first header with KallistiOS's pvr_prim before ksma_sqsend_begin
+       works too.
+    4. Call ksma_sqsend_end(sq) before any KallistiOS pvr_prim / pvr_dr_* call or pvr_list_end().
 
     What a sender asks of its caller:
     - FPSCR: none. Every asm sender saves the caller's FPSCR, clears PR and SZ, and gives the
@@ -65,6 +70,8 @@
       4-byte minimum and allocates lines with shz_dcache_alloc_line when 32-byte aligned).
     - ksma_sqsend_mvtx_t arrays: multiple of 32 bytes (2 vertices per OC line; 4-byte min).
     - scr_xyz3, uv2, argb inputs: multiple of 4 bytes. idx inputs: multiple of 2 bytes.
+    - Headers (ksma_sqsend_hdr, _hdr32): multiple of 4 bytes. KallistiOS's pvr_poly_hdr_t is
+      aligned to 32 by its type.
 
     Error bound: none. Every word is copied verbatim with no arithmetic (the 16-byte ground's u,
     a float sum, excepted). The SH-4 code gives its C reference's words, all 32 bytes of every
@@ -75,9 +82,12 @@
 
     Console results and figures: wiki/methods/sq-vertex-submit.md in SH4DER-PVR.
 
-    SH4ZAM check: uses SH4ZAM's SHZ_PREFETCH and shz_dcache_alloc_line directly (no copy or
-    duplicate). SH4ZAM has no live 2-row strip interleaver, indexed strip-batch gather, or 16 B->32 B
-    SQ emitter. All kernels here stay in kosmaths.
+    SH4ZAM check: uses SH4ZAM's SHZ_PREFETCH, shz_dcache_alloc_line and shz_alias_uint32_t
+    directly (no copy or duplicate). SH4ZAM has no live 2-row strip interleaver, indexed
+    strip-batch gather, or 16 B->32 B SQ emitter. For one 32-byte block SH4ZAM has
+    shz_sq_memcpy32_1, but it needs the source on a multiple of 8 and uses FSCHG, valid only with
+    FPSCR.PR = 0: ksma_sqsend_hdr32 exists for headers that meet neither. All kernels here stay in
+    kosmaths.
 
     Version: v0.13
     The effect: nothing on screen. Sends the same TA vertices with fewer SH-4 cycles.
@@ -435,6 +445,28 @@ SHZ_FORCE_INLINE void ksma_sqsend_ref_emit_oargb(ksma_sqsend_ref_t *r, uint32_t 
     }
 }
 
+/** \brief 1 when a header's first word is 0: a header that was never compiled. The TA reads that
+    word as its end-of-list command and drops everything sent after it. Plain C, any build; the
+    debug check of ksma_sqsend_hdr32. hdr on a multiple of 4. */
+SHZ_INLINE int ksma_sqsend_hdr_word_bad(const void *hdr) SHZ_NOEXCEPT {
+    return ((const shz_alias_uint32_t *)hdr)[0] == 0u;
+}
+
+/** \brief Copy one 32-byte header (polygon, sprite, modifier volume or intensity polygon) into a
+    reference sink as one record: its eight words as they are, the plain-C twin of
+    ksma_sqsend_hdr. Alignment: hdr a multiple of 4 bytes. Error bound: none (words copied as
+    they are). */
+SHZ_FORCE_INLINE void ksma_sqsend_ref_emit_hdr(ksma_sqsend_ref_t *r, const void *hdr) SHZ_NOEXCEPT {
+    if (r->n < r->cap) {
+        const shz_alias_uint32_t *s = (const shz_alias_uint32_t *)hdr;
+        shz_alias_uint32_t *o = (shz_alias_uint32_t *)(void *)&r->out[r->n++];
+        unsigned k;
+        for (k = 0u; k < 8u; k++) o[k] = s[k];
+    } else {
+        r->overflow++;
+    }
+}
+
 /** \brief Reference ground strip emitter (2 * cols vertices: row0[c], row1[c], peeled EOL).
     Alignment: row0, row1 4-byte aligned. Error bound: none. Bit-identical to DC SQ path: YES. */
 SHZ_INLINE void ksma_sqsend_ground_aos_c(ksma_sqsend_ref_t *r,
@@ -686,6 +718,9 @@ SHZ_INLINE void ksma_sqsend_ground_16b_ref(ksma_sqsend_ref_t *r,
 #include <dc/pvr.h>
 #include <dc/sq.h>
 
+/* The header ksma_sqsend_hdr sends is one store queue's 32 bytes (the record checks above, for KallistiOS's type). */
+typedef char ksma_sqsend_chk_hdr_[sizeof(pvr_poly_hdr_t) == 32u ? 1 : -1];
+
 /* ---- What every asm sender shares ----------------------------------------------------------
 
    FPSCR. GCC gives an asm statement no FPU mode (sh_mode_needed: FP_MODE_NONE), so an inlined
@@ -720,9 +755,10 @@ SHZ_INLINE void ksma_sqsend_ground_16b_ref(ksma_sqsend_ref_t *r,
 #define KSMA_SQSEND_ALIGN4_   ".align 2;\n\t"
 
 /** \brief Load KallistiOS's active store-queue address into a register once per run.
-    Call inside pvr_list_begin()..pvr_list_end() after sending the polygon header, in a list that
-    is NOT a vertex-DMA list: KallistiOS points the store queues at the tile accelerator (QACR0 =
-    QACR1 = 0x10, sq_lock(PVR_TA_INPUT), pvr_scene.c) only for a direct list. In a DMA list the
+    Call inside pvr_list_begin()..pvr_list_end(), in a list that is NOT a vertex-DMA list, then
+    send the polygon header with ksma_sqsend_hdr (or send it with pvr_prim before this call).
+    KallistiOS points the store queues at the tile accelerator (QACR0 = QACR1 = 0x10,
+    sq_lock(PVR_TA_INPUT), pvr_scene.c) only for a direct list. In a DMA list the
     queues still name whatever the last store-queue user set (a texture upload: video memory), and
     the senders' vertices go there. A debug build checks both registers here (define
     KSMA_SQSEND_NO_QACR_CHECK where they cannot be read: the interpreter tests). */
@@ -1773,6 +1809,46 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_rec_put_c(uint32_t sq, const ksma_sqsend_r
     o[4] = s[4];  o[5] = s[5]; o[6] = s[6]; o[7] = s[7];
     sq_flush(o);
     return sq;
+}
+
+/* ---- Headers between strips ----------------------------------------------------------------- */
+
+/** \brief Send one 32-byte header through the alternating store queue (sq ^= 32u) and burst it to
+    the Tile Accelerator (PREF @sq): ksma_sqsend_rec_put_c with the header's own first word as the
+    command word, so the eight words go as they are, with 32-bit loads and stores. The copy works
+    for any 32-byte header the TA takes: a polygon, sprite, modifier volume or intensity polygon
+    header, or a header kept as eight words.
+
+    What follows a header must be the vertex kind that header names. The strip senders of this file
+    send polygon vertices in the layout of KallistiOS's pvr_vertex_t (packed ARGB colour, 32-bit
+    U and V), so before their strips send only a polygon header compiled for that layout. A sprite,
+    modifier volume or intensity header is followed by its own kind of vertex, sent another way.
+
+    A header can sit between strips inside one ksma_sqsend_begin / ksma_sqsend_end run: before
+    the first strip, or after a strip's final (EOL) vertex, never inside a strip. It must be
+    compiled for the list that is open, as with pvr_prim.
+
+    Alignment: hdr a multiple of 4 bytes. A debug build checks it, and checks that the first word
+    is not 0: a header that was never compiled reads as the TA's end-of-list command, and
+    everything sent after it is lost (ksma_sqsend_hdr_word_bad). No FPU instruction is used, so
+    FPSCR is not touched. SH4ZAM's shz_sq_memcpy32_1 sends one 32-byte block through a store queue
+    too, but it needs the source on a multiple of 8 and uses FSCHG, which is valid only with
+    FPSCR.PR = 0; this call has neither limit.
+    Error bound: none (words copied as they are). Interpreter: header, strip, header, strip with
+    the 32-byte and the 16-byte senders, all eight words of every transfer, and FPSCR as it was
+    (tests/sh4/sqsend_check.c). */
+SHZ_FORCE_INLINE uint32_t ksma_sqsend_hdr32(uint32_t sq, const void *SHZ_RESTRICT hdr) SHZ_NOEXCEPT {
+    KSMA_ASSERT_ALIGNED(hdr, 4);
+    assert(!ksma_sqsend_hdr_word_bad(hdr));
+    return ksma_sqsend_rec_put_c(sq, (const ksma_sqsend_rec_t *)hdr, ((const shz_alias_uint32_t *)hdr)[0]);
+}
+
+/** \brief Send one compiled header (pvr_poly_compile, pvr_sprite_compile, pvr_mod_compile) through
+    the alternating store queue: ksma_sqsend_hdr32 with KallistiOS's header type. In KallistiOS
+    pvr_sprite_hdr_t, pvr_mod_hdr_t and pvr_poly_ic_hdr_t are the same type as pvr_poly_hdr_t
+    (dc/pvr.h), so this call takes all four. Rules, alignment and error bound: ksma_sqsend_hdr32. */
+SHZ_FORCE_INLINE uint32_t ksma_sqsend_hdr(uint32_t sq, const pvr_poly_hdr_t *SHZ_RESTRICT hdr) SHZ_NOEXCEPT {
+    return ksma_sqsend_hdr32(sq, hdr);
 }
 
 /** \brief Ground strip from records in plain C, the same words as

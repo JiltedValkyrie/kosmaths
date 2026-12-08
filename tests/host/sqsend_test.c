@@ -12,6 +12,7 @@
    3. Ground and model strip emitters produce bit-identical 32-byte TA records compared to
       direct SoA emission across 530 strips (11,000 vertices).
    4. Edge cases: degenerate strips (cols < 2, count < 3) emit nothing; overflow counter works.
+   5. ksma_sqsend_ref_emit_hdr writes a header's eight words unchanged, between strips, and counts an overflow.
 */
 
 #include "ksma_test.h"
@@ -249,6 +250,32 @@ int main(void) {
         ksma_sqsend_ref_emit_oargb(&sink_oargb, KSMA_SQSEND_CMD_VTX, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0u, 0xdeadbeefu);
         T_CHECK(sink_oargb.n == 4u && sink_oargb.overflow == 1u, "ref_emit_oargb overflow %zu/%zu",
                 sink_oargb.n, sink_oargb.overflow);
+    }
+
+    /* The header reference writes the header's eight words unchanged, one record each, between strips, and counts an overflow. */
+    {
+        static const uint32_t hdr[2][8] = {
+            { 0x80840000u, 0x90800000u, 0x20800440u, 0x00000000u, 0x3f800000u, 0xffffffffu, 0x12345678u, 0x80000001u },
+            { 0xa0000000u, 0x00000000u, 0x94040000u, 0x12ab34cdu, 0xff00ff00u, 0x00ff00ffu, 0xdeadbeefu, 0x00000001u },
+        };
+        ksma_sqsend_rec_t out[2u + 4u * 2u];
+        ksma_sqsend_ref_t sink;
+        unsigned h, w;
+
+        ksma_sqsend_ref_init(&sink, out, sizeof out / sizeof out[0]);
+        for (h = 0u; h < 2u; h++) {
+            ksma_sqsend_ref_emit_hdr(&sink, hdr[h]);
+            ksma_sqsend_ground_aos_c(&sink, &g_aos[h * G_COLS], &g_aos[(h + 1u) * G_COLS], 2u);
+        }
+        T_CHECK(sink.n == 10u && sink.overflow == 0u, "header and strips count %zu ovf %zu", sink.n, sink.overflow);
+        for (h = 0u; h < 2u; h++) {
+            const uint32_t *got = (const uint32_t *)(const void *)&out[h * 5u];
+            for (w = 0u; w < 8u; w++)
+                T_CHECK(got[w] == hdr[h][w], "header %u word %u is %08x, want %08x", h, w, (unsigned)got[w], (unsigned)hdr[h][w]);
+            T_CHECK(out[h * 5u + 4u].flags == KSMA_SQSEND_CMD_EOL, "strip %u after its header does not end in EOL", h);
+        }
+        ksma_sqsend_ref_emit_hdr(&sink, hdr[0]);
+        T_CHECK(sink.n == 10u && sink.overflow == 1u, "header overflow %zu/%zu", sink.n, sink.overflow);
     }
 
     return t_done("sqsend_test");

@@ -6,7 +6,8 @@
    Needs: SH4ZAM
 
    The few names ksma_sqsend.h takes from KallistiOS, with KallistiOS's values (kernel/arch/dreamcast/include/dc/pvr.h:
-   pvr_vertex_t 419-437, PVR_CMD_VERTEX / _EOL 582-583, pvr_dr_addr 1003), written here so that tests/sh4/sqsend_kernels.c
+   pvr_vertex_t 419-437, PVR_CMD_VERTEX / _EOL 582-583, pvr_dr_addr 1003; dc/pvr/pvr_header.h: pvr_poly_hdr_t 312-365, as
+   eight plain words: its unions of bit fields are not needed here), written here so that tests/sh4/sqsend_kernels.c
    builds with no KallistiOS on the include path. Nothing of KallistiOS is copied. A real build uses KallistiOS's header;
    the console test programs compile the same senders against it.
 */
@@ -26,6 +27,11 @@ typedef struct pvr_vertex {
     uint32_t argb;
     uint32_t oargb;
 } __attribute__((aligned(32))) pvr_vertex_t;
+
+typedef struct pvr_poly_hdr {
+    uint32_t cmd, mode1, mode2, mode3;
+    uint32_t d1, d2, d3, d4;
+} __attribute__((aligned(32))) pvr_poly_hdr_t;
 
 extern uint32_t pvr_dr_addr;
 

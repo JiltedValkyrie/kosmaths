@@ -57,6 +57,22 @@ void t_vtx_oargb(job_sq_t *j) {
     j->ret = sq;
 }
 
+/* Header, strip, header, strip in one run: a = two 32-byte headers, b = the records (strip one's rows, then strip two's), n0 = cols.
+   n1 = 0 sends both headers through ksma_sqsend_hdr, n1 = 1 through ksma_sqsend_hdr32 (headers on a multiple of 4 only). The
+   strips go through the default ground sender, so the header sits between two asm sends. */
+void t_hdr_strip(job_sq_t *j) {
+    const uint32_t h0 = j->a, h1 = j->a + 32u;
+    const ksma_sqsend_rec_t *r = R(j->b);
+    const uint32_t c = j->n0;
+    uint32_t sq = j->sq;
+
+    sq = j->n1 ? ksma_sqsend_hdr32(sq, P(const void *, h0)) : ksma_sqsend_hdr(sq, P(const pvr_poly_hdr_t *, h0));
+    sq = ksma_sqsend_ground(sq, r, r + c, c);
+    sq = j->n1 ? ksma_sqsend_hdr32(sq, P(const void *, h1)) : ksma_sqsend_hdr(sq, P(const pvr_poly_hdr_t *, h1));
+    sq = ksma_sqsend_ground(sq, r + 2u * c, r + 3u * c, c);
+    j->ret = sq;
+}
+
 /* the asm senders by name; row1 follows row0 (b unused for the grounds) */
 void t_ground_fmovd(job_sq_t *j) { j->ret = ksma_sqsend_ground_fmovd(j->sq, R(j->a), R(j->a) + j->n0, j->n0); }
 void t_model_fmovd(job_sq_t *j)  { j->ret = ksma_sqsend_model_fmovd(j->sq, R(j->a), I(j->b), j->n0); }
@@ -94,6 +110,29 @@ PR1(ground_swp_xm, t_ground_swp_xm)
 PR1(batch, t_batch)
 PR1(batch_stamp, t_batch_stamp)
 PR1(ground16, t_ground16)
+
+/* A header, a 16-byte ground strip, a header, a 16-byte model strip: a = two headers, b = the 16-byte vertices (row0, row1,
+   and the model's), x = the model's indices, n0 = cols, n1 = the model strip's length, u0 .. v1 the ground's coordinates. */
+void t_hdr_16b(job_sq_t *j) {
+    const ksma_sqsend_mvtx_t *v = M(j->b);
+    uint32_t sq = j->sq;
+
+    sq = ksma_sqsend_hdr(sq, P(const pvr_poly_hdr_t *, j->a));
+    sq = ksma_sqsend_ground_16b_swp(sq, v, v + j->n0, j->n0, j->u0, j->du, j->v0, j->v1);
+    sq = ksma_sqsend_hdr(sq, P(const pvr_poly_hdr_t *, j->a + 32u));
+    sq = ksma_sqsend_model_batch_16b_swp(sq, v, I(j->x), 1u, j->n1);
+    j->ret = sq;
+}
+
+/* One header sent with FPSCR.PR = 1 (a caller in the middle of double work): FPSCR after it, in j->fpscr. */
+void t_hdr_fpscr(job_sq_t *j) {
+    const uint32_t keep = fpscr_get();
+
+    fpscr_set(keep | 0x00080000u);
+    j->ret = ksma_sqsend_hdr32(j->sq, P(const void *, j->a));
+    j->fpscr = fpscr_get();
+    fpscr_set(keep);
+}
 
 /* The same as a client meets it: a uint32_t -> float conversion (through double on the SH-4) just before an inlined default. */
 void t_conv_ground(job_sq_t *j) {

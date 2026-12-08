@@ -14,6 +14,8 @@
    - the defaults: records off a multiple of 8 go through the plain C path (no fault), a flags word that is not
      PVR_CMD_VERTEX stops a debug build (KSMA_SQSEND_STAMP 0), the stamp kernels send PVR_CMD_VERTEX whatever the record holds
    - the aliasing case (t_alias_*): a buffer filled through uint64_t is sent as it was filled, both times
+   - headers between strips (t_hdr_strip): header, strip, header, strip in one run, every transfer's eight words in order
+   - a header before each 16-byte sender (t_hdr_16b), and a header sent with FPSCR.PR = 1 giving FPSCR back unchanged (t_hdr_fpscr)
    --alias-only runs the last part alone, for an ELF built from an older header that has no other sender of this file.
    The 16-byte senders leave words 4, 5 and 7 of the queue from an earlier vertex: they are checked with queues that keep their
    contents (the SH7750's behaviour) and reported, not failed, with queues that do not.
@@ -424,6 +426,68 @@ static void single_vtx(void) {
     sh4_alloc_reset(S);
 }
 
+/* Header, strip, header, strip in one run (ksma_sqsend_hdr and _hdr32 between the default ground sender's strips): every transfer,
+   all eight words, in order; the headers on a multiple of 32 (the type's) and, through _hdr32, on a multiple of 4 only. */
+static void hdr_strip(void) {
+    static const uint32_t cols[] = { 2, 5, 16 };
+    uint32_t hdr[16], aj, i, k, mode;
+    job_sq_t *j;
+    char what[96];
+
+    for (i = 0; i < sizeof cols / sizeof cols[0]; i++) {
+        const uint32_t c = cols[i];
+        fill_recs(0);
+        recs[2u * c - 1u].flags = KSMA_SQSEND_CMD_EOL;
+        recs[4u * c - 1u].flags = KSMA_SQSEND_CMD_EOL;
+        for (k = 0; k < 16u; k++) hdr[k] = t_rand() | 1u;   /* word 0 never 0: the senders assert on it */
+        for (mode = 0; mode < 2u; mode++) {
+            j = job(&aj);
+            j->a = put(hdr, sizeof hdr, mode ? 4u : 0u); j->b = put(recs, 4u * c * 32u, 0); j->n0 = c; j->n1 = mode;
+            want_reset();
+            ksma_sqsend_ref_emit_hdr(&want, hdr);
+            ksma_sqsend_ground_ref(&want, recs, recs + c, c);
+            ksma_sqsend_ref_emit_hdr(&want, hdr + 8);
+            ksma_sqsend_ground_ref(&want, recs + 2u * c, recs + 3u * c, c);
+            snprintf(what, sizeof what, "header, strip, header, strip: cols %u, %s", (unsigned)c, mode ? "_hdr32 at 32k + 4" : "_hdr at 32k");
+            run_cmp(what, "_t_hdr_strip", aj, 1);
+            sh4_alloc_reset(S);
+        }
+    }
+
+    /* a header before each of the 16-byte senders: their first vertex into each queue writes all eight words, so nothing of
+       the header is left in a vertex (queues that keep their contents, as the SH7750's do) */
+    fill_small();
+    for (i = 0; i < sizeof cols / sizeof cols[0]; i++) {
+        const uint32_t c = cols[i], slen = 3u + i * 4u;
+        uint16_t ix[16];
+        for (k = 0; k < slen; k++) ix[k] = (uint16_t)(t_rand() % (2u * c));
+        for (k = 0; k < 16u; k++) hdr[k] = t_rand() | 1u;
+        j = job(&aj);
+        sh4_sq_reset(S, 0x5a5a5a5au);
+        j->a = put(hdr, sizeof hdr, 0); j->b = put(mv, 2u * c * 16u, 0); j->x = put(ix, slen * 2u + 2u, 2);
+        j->n0 = c; j->n1 = slen;
+        j->u0 = t_frand(-8, 8); j->du = t_frand(-1, 1); j->v0 = t_frand(0, 1); j->v1 = t_frand(0, 1);
+        want_reset();
+        ksma_sqsend_ref_emit_hdr(&want, hdr);
+        ksma_sqsend_ground_16b_ref(&want, mv, mv + c, c, j->u0, j->du, j->v0, j->v1);
+        ksma_sqsend_ref_emit_hdr(&want, hdr + 8);
+        ksma_sqsend_model_batch_16b_ref(&want, mv, ix, 1u, slen);
+        snprintf(what, sizeof what, "header, 16-byte ground, header, 16-byte model: cols %u, strip %u", (unsigned)c, (unsigned)slen);
+        run_cmp(what, "_t_hdr_16b", aj, 0);
+        sh4_alloc_reset(S);
+    }
+
+    /* FPSCR as it was: a header sent with PR = 1 gives the caller's word back unchanged */
+    for (k = 0; k < 8u; k++) hdr[k] = t_rand() | 1u;
+    j = job(&aj);
+    j->a = put(hdr, 32u, 4u);
+    want_reset();
+    ksma_sqsend_ref_emit_hdr(&want, hdr);
+    run_cmp("one header with FPSCR.PR = 1", "_t_hdr_fpscr", aj, 1);
+    T_CHECK((j->fpscr & 0x00180000u) == 0x00080000u, "a header with PR = 1: FPSCR %08x after", (unsigned)j->fpscr);
+    sh4_alloc_reset(S);
+}
+
 int main(int argc, char **argv) {
     static const uint32_t cols[] = { 2, 3, 4, 7, 16, 33 }, shapes[][2] = { { 1, 3 }, { 1, 4 }, { 2, 5 }, { 5, 9 }, { 3, 17 } };
     const int rc = check_open(argc, argv);
@@ -453,8 +517,9 @@ int main(int argc, char **argv) {
     zero_flags();
     stack_rec();
     single_vtx();
+    hdr_strip();
     printf("sqsend: every sender's store-queue transfers == its C reference (all 32 bytes, queue order, return), PR = 1 entries, "
-           "the defaults' C path and flags check, the aliasing case\n");
+           "the defaults' C path and flags check, the aliasing case, headers between strips and before the 16-byte senders, FPSCR kept\n");
     printf("sqsend: 16-byte senders with queues that do not keep their contents: %s\n", keep_ok ? "the same words" : "OTHER WORDS (they need the SH7750's keeping queues)");
     return t_done(CHECK_NAME);
 }
