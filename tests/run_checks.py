@@ -6,7 +6,7 @@ A topic is one header, include/ksma_<topic>.h, with its files under tests/:
   host/<topic>_test.c     host test on SH4ZAM's software back end; prints "<topic>_test OK"
   sh4/<topic>_kernels.c   every routine of the header called from SH-4 code (built by sh-elf-gcc)
   sh4/<topic>_check.c     host program: runs that SH-4 code in the interpreter and checks it; prints "<topic>_check OK"
-  sh4/<topic>_bench.c     SH-4 loops (functions named bench_*) for the cycle ESTIMATE table
+  sh4/<topic>_bench.c     SH-4 loops (functions named bench_*) for the table of cycle counts from the interpreter's pipeline model
 
 Steps (default: all, in this order):
   selftest   the SH-4 interpreter's own test (tests/sh4run): decoder against objdump, native against interpreted, the faults it must catch
@@ -294,7 +294,7 @@ def step_cycles(env):
         src = HERE / "sh4" / f"{topic}_bench.c"
         # `void bench_x(` at the start of a line, or a one-line loop macro `F1(bench_x, ...)`
         names = ["_" + n for n in re.findall(r"^(?:void |[A-Z][A-Z0-9]*\()(bench_\w+)[(,]", src.read_text(encoding="utf-8"), re.M)]
-        report = [f"KOSMOS Maths cycle ESTIMATES, {topic}: the interpreter's SH7750 pipeline model on the compiled SH-4 code, cache hits assumed.",
+        report = [f"KOSMOS Maths cycle counts from a model, {topic}: the interpreter's SH7750 pipeline model on the compiled SH-4 code, cache hits assumed.",
                   "Not a console measurement. An element is one item of the batch (a point, a sphere, a vertex, a quaternion).", ""]
         for opt in ("-O2", "-O3"):
             tag = f"{topic}_bench_{opt[1:]}"
