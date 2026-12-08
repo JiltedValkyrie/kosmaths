@@ -1,4 +1,4 @@
-/* KOSMOS Maths tests: SH4ZAM's shz_asinf and shz_acosf, the loops their cycle ESTIMATES are made from
+/* KOSMOS Maths tests: SH4ZAM's shz_asinf and shz_acosf, the loops their cycle counts from the pipeline model are made from
 
    upstream_bench.c
    Copyright (c) 2026 Jilted Valkyrie

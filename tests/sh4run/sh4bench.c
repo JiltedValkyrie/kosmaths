@@ -1,4 +1,4 @@
-/* KOSMOS Maths test tool: cycle ESTIMATES of batch routines
+/* KOSMOS Maths test tool: cycle counts of batch routines, from the pipeline model
 
    sh4bench.c
    Copyright (c) 2026 Jilted Valkyrie
@@ -11,7 +11,7 @@
    floats in [-1, 1) (in0, in1: 32-byte aligned, 64 bytes an element at most); the cost of one element is the difference of the
    two runs over the difference of the counts, so the call's fixed part drops out.
 
-   The cycles are the interpreter's pipeline model (sh4run.c): an ESTIMATE for comparing two versions, every memory access a cache hit.
+   The cycles are the interpreter's pipeline model (sh4run.c): a model figure for comparing two versions, not a console time, every memory access a cache hit.
 */
 
 #include "sh4run.h"

@@ -1,4 +1,4 @@
-/* KOSMOS Maths tests: ksma_shadow.h, the loops its cycle ESTIMATES are made from
+/* KOSMOS Maths tests: ksma_shadow.h, the loops its cycle counts from the pipeline model are made from
 
    shadow_bench.c
    Copyright (c) 2026 Jilted Valkyrie

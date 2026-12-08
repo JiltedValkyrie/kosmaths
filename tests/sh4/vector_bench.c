@@ -1,4 +1,4 @@
-/* KOSMOS Maths tests: the loops the vector cycle ESTIMATES are made from
+/* KOSMOS Maths tests: the loops the vector cycle counts from the pipeline model are made from
 
    vector_bench.c
    Copyright (c) 2026 Jilted Valkyrie
