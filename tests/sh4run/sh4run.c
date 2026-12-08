@@ -255,6 +255,9 @@ struct sh4 {
     int sq_volatile;            /* 1: a transferred queue's longwords become 0xbad0bad0 | i */
     sh4_sqflush_t *sqlog;
     size_t nsqlog, capsqlog;
+    /* watched ranges: any read that touches one faults (a kernel reading past its inputs) */
+    uint32_t watch_lo[8], watch_hi[8];
+    int nwatch;
 };
 
 static void fault(sh4_t *S, const char *fmt, ...) {
@@ -286,6 +289,14 @@ static uint8_t *mem(sh4_t *S, uint32_t a, uint32_t n, const char *what) {
     if (a < SH4_RAM_BASE || a - SH4_RAM_BASE > SH4_RAM_SIZE - n) {
         fault(S, "%u-byte %s at %08x is outside the RAM", (unsigned)n, what, (unsigned)a);
         return NULL;
+    }
+    if (what[0] == 'r') {
+        int i;
+        for (i = 0; i < S->nwatch; i++)
+            if (a < S->watch_hi[i] && a + n > S->watch_lo[i]) {
+                fault(S, "%u-byte read at %08x is inside the watched range %08x..%08x", (unsigned)n, (unsigned)a, (unsigned)S->watch_lo[i], (unsigned)S->watch_hi[i]);
+                return NULL;
+            }
     }
     return S->ram + (a - SH4_RAM_BASE);
 }
@@ -1000,6 +1011,14 @@ uint32_t sh4_fpscr(const sh4_t *S) { return S->fpscr; }
 const sh4_sqflush_t *sh4_sq_log(const sh4_t *S, size_t *n) { *n = S->nsqlog; return S->sqlog; }
 void sh4_sq_log_reset(sh4_t *S) { S->nsqlog = 0; }
 void sh4_sq_volatile(sh4_t *S, int on) { S->sq_volatile = on; }
+int sh4_watch(sh4_t *S, uint32_t lo, uint32_t hi) {
+    if (lo == hi) { S->nwatch = 0; return 0; }
+    if (lo > hi || S->nwatch == 8) return -1;
+    S->watch_lo[S->nwatch] = lo;
+    S->watch_hi[S->nwatch] = hi;
+    S->nwatch++;
+    return 0;
+}
 void sh4_sq_reset(sh4_t *S, uint32_t fill) {
     unsigned q, k;
     for (q = 0; q < 2u; q++) { for (k = 0; k < 8u; k++) S->sq[q][k] = fill; S->sq_fresh[q] = 0u; }

@@ -184,6 +184,27 @@ int main(int argc, char **argv) {
         sh4_alloc_reset(s);
     }
 
+    /* the read watch: a read touching a watched range faults, one just outside it does not */
+    {
+        const uint32_t a = sh4_alloc(s, 128u, 8u);
+        int k, rc = 0;
+        CHECK(sh4_watch(s, a + 64u, a + 72u) == 0, "watch: a range was refused");
+        must_fault(s, "_sh_st_bad_read32", a + 68u, "watched range");
+        must_fault(s, "_sh_st_bad_read16", a + 64u, "watched range");
+        must_call(s, "_sh_st_bad_read32", a + 60u, 0, 0, 0);
+        must_call(s, "_sh_st_bad_read32", a + 72u, 0, 0, 0);
+        must_call(s, "_sh_st_bad_pair", a, 0, 0, 0);                      /* 64 bytes by 8-byte loads, ending at the range */
+        CHECK(sh4_watch(s, a + 56u, a + 64u) == 0, "watch: a second range was refused");
+        must_fault(s, "_sh_st_bad_pair", a, "watched range");             /* its last 8-byte load is inside */
+        for (k = 2; k < 8; k++) rc |= sh4_watch(s, a + 100u, a + 104u);
+        CHECK(rc == 0, "watch: eight ranges were not all taken");
+        CHECK(sh4_watch(s, a + 100u, a + 104u) == -1, "watch: a ninth range was taken");
+        CHECK(sh4_watch(s, a + 8u, a + 4u) == -1, "watch: a range with lo above hi was taken");
+        CHECK(sh4_watch(s, 0, 0) == 0, "watch: clearing failed");
+        must_call(s, "_sh_st_bad_read32", a + 68u, 0, 0, 0);              /* cleared: the read passes */
+        sh4_alloc_reset(s);
+    }
+
     /* garbage: a routine that reads a register it never wrote gets a different answer on the next call */
     {
         float g1, g2;

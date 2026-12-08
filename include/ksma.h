@@ -34,5 +34,6 @@
 #include "ksma_sqsend.h"
 #include "ksma_colour.h"
 #include "ksma_xmtrx.h"
+#include "ksma_skin.h"
 
 #endif /* KSMA_H */

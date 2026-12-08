@@ -118,6 +118,8 @@ const sh4_sqflush_t *sh4_sq_log(const sh4_t *s, size_t *n);
 void sh4_sq_log_reset(sh4_t *s);
 void sh4_sq_reset(sh4_t *s, uint32_t fill);   /**< \brief Both queues' longwords = fill, nothing written. */
 void sh4_sq_volatile(sh4_t *s, int on);       /**< \brief 1: a queue's contents do not survive its transfer (0xbad0bad0 | i). */
+/** \brief Any read touching [lo, hi) faults the call. Up to eight ranges; lo == hi clears them all. -1: a ninth range or lo > hi. */
+int sh4_watch(sh4_t *s, uint32_t lo, uint32_t hi);
 
 /** \brief Mnemonic of a 16-bit opcode as GNU objdump prints it ("?" for one this tool does not know). */
 const char *sh4_mnemonic(uint16_t opcode);
