@@ -35,5 +35,6 @@
 #include "ksma_colour.h"
 #include "ksma_xmtrx.h"
 #include "ksma_skin.h"
+#include "ksma_twiddle.h"
 
 #endif /* KSMA_H */
