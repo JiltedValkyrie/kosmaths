@@ -65,8 +65,9 @@
 
     Order and state: ksma_strips_begin, then the calls. Nothing else in s may change between
     calls but budget (and the caller's own fields, which the walk does not read).
-    FPSCR: the SH-4 loop saves the caller's FPSCR, clears PR and SZ, and gives the word back;
-    rounding mode and the denormal mode stay the caller's.
+    FPSCR: the SH-4 loop saves the caller's FPSCR, clears PR (bit 19, single precision) and SZ
+    (bit 20, the size of an FMOV), and gives the word back; RM (the rounding mode) and DN (bit
+    18, denormals flushed to zero) stay the caller's, so the loop rounds as the C form does.
     Limits: budget - reserve at most 32768 at each call; reserve at least 2.
 
     Alignment: s on a multiple of 4; xf, argb on 4; codes any; the index list on 2; the RAM
@@ -75,8 +76,8 @@
 
     Bit-identical: the plain C form (ksma_strips_walk_c) does the arithmetic above step by
     step: each product rounded where the text says so, each fused step through
-    ksma_vertex_fmaf. That is the arithmetic sh-elf-gcc makes, with -O2 -ffast-math
-    -ffp-contract=fast and SH4ZAM's dot product on plain multiplies (SHZ_SH4_DOT_FIPR off,
+    ksma_vertex_fmaf. That is the arithmetic sh-elf-gcc (checked with 15.2.0) makes, with
+    -O2 -ffast-math -ffp-contract=fast and SH4ZAM's dot product on plain multiplies (SHZ_SH4_DOT_FIPR off,
     its default), of a walk that tests facing with shz_vec3_cross and shz_vec3_dot and sends
     each vertex as cx + px inv and cy - py inv with px = x sx and py = y sy kept apart from inv.
     The tests prove: (a) the C form gives the words of such a loop, written the plain way and
