@@ -77,9 +77,10 @@
     Bit-identical: the plain C form (ksma_strips_walk_c) does the arithmetic above step by
     step: each product rounded where the text says so, each fused step through
     ksma_vertex_fmaf. That is the arithmetic sh-elf-gcc (checked with 15.2.0) makes, with
-    -O2 -ffast-math -ffp-contract=fast and SH4ZAM's dot product on plain multiplies (SHZ_SH4_DOT_FIPR off,
-    its default), of a walk that tests facing with shz_vec3_cross and shz_vec3_dot and sends
-    each vertex as cx + px inv and cy - py inv with px = x sx and py = y sy kept apart from inv.
+    -O2 -ffast-math -ffp-contract=fast and SH4ZAM's dot product on plain multiplies
+    (SHZ_SH4_DOT_FIPR off, its default), of a walk that tests facing with shz_vec3_cross and
+    shz_vec3_dot and sends each vertex as cx + px inv and cy - py inv with px = x sx and
+    py = y sy kept apart from inv.
     The tests prove: (a) the C form gives the words of such a loop, written the plain way and
     built with those flags, on the SH-4; (b) the SH-4 loop gives the C form's words, flags,
     order, clipped triangles and counts in the interpreter, to both destinations; (c) the
@@ -88,8 +89,8 @@
     adds nx a0 and nz a2. Only the order of independent steps differs, and sy is negated once
     (y (-sy) is -(y sy) exactly). A different program's compiled loop can order its sums
     differently: check it word for word against this routine before it relies on that.
-    The checks run with DN = 0 and no denormal inputs; with DN = 1 both forms flush alike,
-    but no test covers it. Error bound: none added.
+    The checks run with FPSCR.DN = 1 (KallistiOS's setting), with tiny inputs that it flushes
+    to zero. Error bound: none added.
 
     Version: v0.10
     The effect: nothing on screen. The same vertex stream in fewer SH-4 cycles.
@@ -144,6 +145,14 @@ typedef char ksma_strips_layout_ok[(offsetof(ksma_strips_t, oargb) == 12u &&
                                     offsetof(ksma_strips_t, next) == 36u &&
                                     offsetof(ksma_strips_t, odd) == 48u &&
                                     offsetof(ksma_strips_t, clipped) == 52u) ? 1 : -1];
+#endif
+
+/* Send a store-queue half: one PREF with a memory clobber, as KallistiOS's sq_flush, so the
+   compiler keeps every store to the half before it and none of them is dropped as overwritten. */
+#if KSMA_SH4
+#define KSMA_STRIPS_SQ_FLUSH_(p) __asm__ __volatile__("pref @%0" : : "r"(p) : "memory")
+#else
+#define KSMA_STRIPS_SQ_FLUSH_(p) SHZ_PREFETCH(p)
 #endif
 
 /** \brief One vertex as it is sent. */
@@ -206,7 +215,7 @@ SHZ_FORCE_INLINE uintptr_t ksma_strips_put_c(const ksma_strips_t *s, uintptr_t a
     o->argb = s->argb[i];
     o->oargb = s->oargb;
     if (ring)
-        SHZ_PREFETCH(o);
+        KSMA_STRIPS_SQ_FLUSH_(o);
     else
         a += 32u;
     return a;
@@ -306,6 +315,82 @@ SHZ_INLINE int ksma_strips_walk_c(ksma_strips_t *s, uintptr_t *addr, int ring) S
     s->strips += strips;
     *addr = a;
     return ret;
+}
+
+/* ---- the clipper's pieces ---------------------------------------------------------------- */
+
+#define KSMA_STRIPS_FAN_MAX 8u   /* the most vertices of a piece ksma_strips_fan_send takes */
+
+/* One vertex of a piece, projected: x = cx + x (inv sx), y = cy - y (inv sy), z = inv zs. */
+SHZ_FORCE_INLINE void ksma_strips_fan_project_(const ksma_strips_t *s, ksma_strips_vtx_t *o,
+                                               const float *v, uint32_t argb) SHZ_NOEXCEPT {
+    const shz_alias_uint32_t *vw = (const shz_alias_uint32_t *)v;
+    const float inv = shz_invf_fsrra(v[2]);
+
+    o->x = ksma_vertex_fmaf(v[0], inv * s->sx, s->cx);
+    o->y = ksma_vertex_fmaf(-v[1], inv * s->sy, s->cy);
+    o->z = inv * s->zs;
+    o->u = vw[3];
+    o->v = vw[4];
+    o->argb = argb;
+    o->oargb = s->oargb;
+}
+
+/* Send one projected vertex with these flags, word by word; a and ring as ksma_strips_put_c. */
+SHZ_FORCE_INLINE uintptr_t ksma_strips_fan_put_(uintptr_t a, int ring,
+                                                const ksma_strips_vtx_t *v,
+                                                uint32_t flags) SHZ_NOEXCEPT {
+    ksma_strips_vtx_t *o;
+
+    if (ring)
+        a ^= 32u;
+    o = (ksma_strips_vtx_t *)a;
+    o->flags = flags;
+    o->x = v->x;
+    o->y = v->y;
+    o->z = v->z;
+    o->u = v->u;
+    o->v = v->v;
+    o->argb = v->argb;
+    o->oargb = v->oargb;
+    if (ring)
+        KSMA_STRIPS_SQ_FLUSH_(o);
+    else
+        a += 32u;
+    return a;
+}
+
+/** \brief Send a convex polygon from the caller's clipper as a fan: the triangle (0, i, i + 1)
+    for each bit i - 1 set in keep, three vertices each, the last with the end-of-strip flag.
+    poly: n vertices (3 to KSMA_STRIPS_FAN_MAX; more are not read), each `stride` floats with
+    x y z u v at 0..4, in view space. argb: one packed colour per vertex. From s it reads sx,
+    sy, cx, cy, zs and oargb (one offset colour for the piece); to send with another depth
+    scale, pass a copy of s with that zs. a and ring as ksma_strips_put_c (ring 1: the store
+    queues, each vertex in the other half; 0: RAM at a), so a store-queue run carries on from
+    the strip walk's address and back. Returns the next address.
+    Each vertex is projected once, inv = FSRRA(z z), with the products rounded and each sum
+    fused: x = cx + x (inv sx), y = cy - y (inv sy), z = inv zs. That is what sh-elf-gcc
+    (checked with 15.2.0) makes of a sender written the plain way, cx + x inv sx, with
+    -O2 -ffast-math -ffp-contract=fast: it takes inv sx first (at -O3 it can order the
+    products differently). Not the strip walk's order. */
+SHZ_INLINE uintptr_t ksma_strips_fan_send(const ksma_strips_t *s, uintptr_t a, int ring,
+                                          const float *poly, unsigned stride, unsigned n,
+                                          const uint32_t *argb, uint32_t keep) SHZ_NOEXCEPT {
+    ksma_strips_vtx_t v[KSMA_STRIPS_FAN_MAX];
+    unsigned i;
+
+    if (n > KSMA_STRIPS_FAN_MAX)
+        n = KSMA_STRIPS_FAN_MAX;
+    for (i = 0u; i < n; i++)
+        ksma_strips_fan_project_(s, &v[i], poly + i * stride, argb[i]);
+    for (i = 1u; i + 1u < n; i++) {
+        if (!((keep >> (i - 1u)) & 1u))
+            continue;
+        a = ksma_strips_fan_put_(a, ring, &v[0], KSMA_STRIPS_VERTEX);
+        a = ksma_strips_fan_put_(a, ring, &v[i], KSMA_STRIPS_VERTEX);
+        a = ksma_strips_fan_put_(a, ring, &v[i + 1u], KSMA_STRIPS_VERTEX_EOL);
+    }
+    return a;
 }
 
 #if KSMA_SH4

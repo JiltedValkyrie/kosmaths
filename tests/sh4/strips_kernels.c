@@ -105,3 +105,34 @@ void t_strips_plain(job_strips_t *j) {
     (void)plain_loop;
 #endif
 }
+
+/* the fan sender, one piece */
+void t_fan_send(job_fan_t *j) {
+    ksma_strips_t s;
+    const uintptr_t a = j->ring ? STRIPS_SQ_BASE : j->out;
+
+    s.sx = j->sx;
+    s.sy = j->sy;
+    s.cx = j->cx;
+    s.cy = j->cy;
+    s.zs = j->zs;
+    s.oargb = j->oargb;
+    j->addr_out = (uint32_t)ksma_strips_fan_send(&s, a, (int)j->ring, P(const float *, j->poly),
+                                                 j->stride, j->n, P(const uint32_t *, j->argb),
+                                                 j->keep);
+}
+
+__attribute__((noinline)) static uintptr_t fan_plain(const job_fan_t *j, uintptr_t a, int ring) {
+    return fan_plain_send(j, a, ring);
+}
+
+/* the fan sender written the plain way */
+void t_fan_plain(job_fan_t *j) {
+#if defined(__FAST_MATH__)
+    j->plain = 1u;
+    j->addr_out = (uint32_t)fan_plain(j, j->ring ? STRIPS_SQ_BASE : j->out, (int)j->ring);
+#else
+    j->plain = 0u;
+    (void)fan_plain;
+#endif
+}

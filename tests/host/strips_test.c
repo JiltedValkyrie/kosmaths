@@ -88,6 +88,13 @@ static int is(const ksma_strips_vtx_t *o, int k, uint32_t flags) {
            o->argb == (0xff000000u | (uint32_t)k) && o->oargb == 0x12345678u;
 }
 
+/* the fan sender to RAM at out: a piece of 4 vertices, 9 floats each */
+static ksma_strips_vtx_t *fan(const ksma_strips_t *s, const float *poly, const uint32_t *cols,
+                              uint32_t keep) {
+    return (ksma_strips_vtx_t *)ksma_strips_fan_send(s, (uintptr_t)out, 0, poly, 9u, 4u, cols,
+                                                     keep);
+}
+
 int main(void) {
     /* the strip 0 1 2 3 4 5 zigzags up the squares; every triangle of it, odd ones turned round,
        faces the eye */
@@ -197,6 +204,49 @@ int main(void) {
             T_CHECK(q == (uint32_t)(uintptr_t)&ring[0] && !memcmp(&ring[0], &out[3], 32) &&
                         !memcmp(&ring[1], &out[2], 32),
                     "send: the last two vertices in the two halves");
+        }
+    }
+
+    /* the clipper's pieces: the square 0 1 3 2 as a fan of two triangles */
+    {
+        static const unsigned quad[4] = { 0, 1, 3, 2 };
+        static ksma_strips_vtx_t ring[2] __attribute__((aligned(64)));
+        float poly[4 * 9];
+        uint32_t cols[4];
+        ksma_strips_vtx_t *o;
+        unsigned k;
+
+        for (k = 0; k < 4u; k++) {
+            memcpy(&poly[9 * k], &xf[8 * quad[k]], 8 * sizeof(float));
+            poly[9 * k + 8] = 0.0f;
+            cols[k] = argb[quad[k]];
+        }
+        init(&s, one3, 4, 1000, 1);
+        o = fan(&s, poly, cols, 3u);
+        T_CHECK(o == out + 6 && is(&out[0], 0, KSMA_STRIPS_VERTEX)
+                    && is(&out[1], 1, KSMA_STRIPS_VERTEX) && is(&out[2], 3, KSMA_STRIPS_VERTEX_EOL)
+                    && is(&out[3], 0, KSMA_STRIPS_VERTEX) && is(&out[4], 3, KSMA_STRIPS_VERTEX)
+                    && is(&out[5], 2, KSMA_STRIPS_VERTEX_EOL),
+                "fan: two triangles, %d vertices", (int)(o - out));
+        T_CHECK(fabsf(out[0].x - (320.0f - 100.0f / 4.0f)) < 1e-3f
+                    && fabsf(out[0].y - (240.0f + 50.0f / 4.0f)) < 1e-3f
+                    && fabsf(out[0].z - 0.25f) < 1e-6f,
+                "fan: the screen point (%g %g %g)", out[0].x, out[0].y, out[0].z);
+        o = fan(&s, poly, cols, 2u);
+        T_CHECK(o == out + 3 && is(&out[0], 0, KSMA_STRIPS_VERTEX)
+                    && is(&out[1], 3, KSMA_STRIPS_VERTEX) && is(&out[2], 2, KSMA_STRIPS_VERTEX_EOL),
+                "fan: the first triangle dropped");
+        o = fan(&s, poly, cols, 0u);
+        T_CHECK(o == out, "fan: nothing kept, nothing sent");
+        {
+            uint32_t q = (uint32_t)(uintptr_t)ring;
+            if ((uintptr_t)ring == q) {
+                q = (uint32_t)ksma_strips_fan_send(&s, q, 1, poly, 9u, 4u, cols, 1u);
+                T_CHECK(q == (uint32_t)(uintptr_t)&ring[1]
+                            && is(&ring[1], 3, KSMA_STRIPS_VERTEX_EOL)
+                            && is(&ring[0], 1, KSMA_STRIPS_VERTEX),
+                        "fan: the store-queue form alternates halves");
+            }
         }
     }
     return t_done("strips_test");

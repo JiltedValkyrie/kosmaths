@@ -35,6 +35,7 @@
 #define MAXIDX  600u
 
 static unsigned plain_runs, plain_vertices, total_vertices, total_clipped, total_runs;
+static unsigned total_flushed;
 
 typedef struct {
     uint32_t n, addr;
@@ -55,6 +56,19 @@ typedef struct {
     uint32_t count, budget, reserve, reject, clip, cull, oargb;
     float sx, sy, cx, cy, zs;
 } scene_t;
+
+/* Now and then a tiny input, which FPSCR.DN = 1 (KallistiOS's setting, and the interpreter's)
+   flushes to zero: a denormal x, a y whose products underflow, a z whose square underflows. */
+static void tiny(float *v) {
+    const uint32_t d = t_rand() % 12u;
+
+    if (d == 0u)
+        v[0] = t_rand() % 2u ? 1e-40f : -1e-40f;
+    else if (d == 1u)
+        v[1] = 1e-30f * t_frand(-1, 1);
+    else if (d == 2u)
+        v[2] = 1e-20f;
+}
 
 static void make_scene(scene_t *sc, uint32_t strips, int budget_kind) {
     uint32_t k, n = 0;
@@ -77,6 +91,7 @@ static void make_scene(scene_t *sc, uint32_t strips, int budget_kind) {
         v[5] = t_frand(0, 1);
         v[6] = t_float(t_rand());
         v[7] = t_float(t_rand());
+        tiny(v);
         sc->argb[k] = t_rand();
         {
             const uint32_t c = t_rand() % 20u;
@@ -168,6 +183,8 @@ static void run_form(const job_strips_t *base, int form, int ring, const char *w
     call(names[form], aj);
     r->j = *j;
     r->fpscr = sh4_fpscr(S);
+    if (form == 0)
+        total_flushed += sh4_stats(S)->denorm;
     r->addr = j->addr_out;
     memcpy(r->log, host(alog, LOGCAP * 12), LOGCAP * 12);
     if (ring) {
@@ -335,12 +352,164 @@ static void one(uint32_t strips, int budget_kind) {
     sh4_alloc_reset(S);
 }
 
+/* ---- the fan sender ---- */
+
+#define FAN_STRIDE 9u
+#define FAN_MAXV   (3u * (KSMA_STRIPS_FAN_MAX - 2u))
+
+static unsigned fan_runs, fan_vertices, fan_plain_runs;
+static int fan_at_o3;   /* the kernels were built at -O3: GCC orders the plain sender otherwise */
+
+typedef struct {
+    uint32_t n;
+    uint32_t plain;   /* the plain sender ran: the build contracts */
+    uint32_t w[FAN_MAXV][8];
+} fan_out_t;
+
+/* One form to one destination: the words it sent, in order. */
+static void fan_run(const job_fan_t *base, int form, int ring, fan_out_t *r) {
+    static const char *names[2] = { "_t_fan_send", "_t_fan_plain" };
+    const uint32_t aj = ram(sizeof(job_fan_t), 4, 0);
+    const uint32_t aout = ram(FAN_MAXV * 32 + 64, 8, 4);
+    job_fan_t *j = (job_fan_t *)host(aj, sizeof *j);
+    uint8_t *out = (uint8_t *)host(aout, FAN_MAXV * 32 + 64);
+    uint32_t k;
+
+    *j = *base;
+    j->ring = (uint32_t)ring;
+    j->out = aout;
+    memset(out, 0x5a, FAN_MAXV * 32 + 64);
+    sh4_sq_log_reset(S);
+    call(names[form], aj);
+    r->plain = j->plain;
+    if (form == 1 && !j->plain) {
+        r->n = 0u;
+        return;
+    }
+    if (ring) {
+        size_t n;
+        const sh4_sqflush_t *f = sh4_sq_log(S, &n);
+        uint32_t q = STRIPS_SQ_BASE;
+
+        r->n = n > FAN_MAXV ? FAN_MAXV : (uint32_t)n;
+        for (k = 0; k < r->n; k++) {
+            q ^= 32u;
+            T_CHECK(f[k].addr == q && f[k].fresh == 0xffu, "fan %s: transfer %u at %08x",
+                    names[form], (unsigned)k, (unsigned)f[k].addr);
+            memcpy(r->w[k], f[k].w, 32);
+        }
+        T_CHECK(j->addr_out == q, "fan %s: address back %08x, want %08x", names[form],
+                (unsigned)j->addr_out, (unsigned)q);
+        return;
+    }
+    r->n = (j->addr_out - aout) / 32u;
+    T_CHECK(r->n <= FAN_MAXV && (j->addr_out - aout) % 32u == 0u, "fan %s: address back %08x",
+            names[form], (unsigned)j->addr_out);
+    if (r->n > FAN_MAXV)
+        r->n = 0u;
+    memcpy(r->w, out, r->n * 32);
+    for (k = r->n * 32; k < FAN_MAXV * 32 + 64; k++) {
+        if (out[k] != 0x5a) {
+            T_CHECK(0, "fan %s: byte %u past the vertices written", names[form], (unsigned)k);
+            break;
+        }
+    }
+}
+
+/* The first word, counted over the whole stream, where y differs from x (8 n when none does). */
+static uint32_t first_diff(const fan_out_t *x, const fan_out_t *y) {
+    uint32_t w = 0u;
+
+    while (w < 8u * x->n && y->w[w / 8u][w % 8u] == x->w[w / 8u][w % 8u])
+        w++;
+    return w;
+}
+
+static uint32_t bits_set(uint32_t x) {
+    uint32_t n = 0u;
+
+    while (x) {
+        n += x & 1u;
+        x >>= 1;
+    }
+    return n;
+}
+
+/* One random piece: the routine to both destinations, and against the plain sender. */
+static void fan_one(void) {
+    float poly[KSMA_STRIPS_FAN_MAX * FAN_STRIDE];
+    uint32_t cols[KSMA_STRIPS_FAN_MAX];
+    const uint32_t n = 3u + t_rand() % (KSMA_STRIPS_FAN_MAX - 2u);
+    const uint32_t apoly = ram(sizeof poly, 8, 4);
+    const uint32_t aargb = ram(sizeof cols, 8, 4);
+    static fan_out_t r[2][2];
+    job_fan_t base;
+    uint32_t k;
+    int form;
+    int ring;
+
+    for (k = 0; k < n * FAN_STRIDE; k++)
+        poly[k] = t_float(t_rand());
+    for (k = 0; k < n; k++) {
+        float *v = poly + k * FAN_STRIDE;
+
+        v[0] = t_frand(-60, 60);
+        v[1] = t_frand(-40, 40);
+        v[2] = t_frand(0.05f, 80);
+        tiny(v);
+        cols[k] = t_rand();
+    }
+    memcpy(host(apoly, sizeof poly), poly, sizeof poly);
+    memcpy(host(aargb, sizeof cols), cols, sizeof cols);
+    memset(&base, 0, sizeof base);
+    base.poly = apoly;
+    base.argb = aargb;
+    base.n = n;
+    base.stride = FAN_STRIDE;
+    base.keep = t_rand() % 4u == 0u ? 0xffu : t_rand();
+    base.oargb = t_rand();
+    base.sx = t_frand(100, 400);
+    base.sy = t_frand(100, 400);
+    base.cx = t_frand(200, 400);
+    base.cy = t_frand(150, 300);
+    base.zs = t_rand() % 3u == 0u ? t_frand(0.9f, 1.1f) : 1.0f;
+    sh4_sq_volatile(S, 1);
+    for (form = 0; form < 2; form++)
+        for (ring = 0; ring < 2; ring++)
+            fan_run(&base, form, ring, &r[form][ring]);
+    sh4_sq_volatile(S, 0);
+    k = 3u * bits_set(base.keep & ((1u << (n - 2u)) - 1u));
+    T_CHECK(r[0][0].n == k && r[0][1].n == k, "fan of %u: %u and %u vertices, want %u",
+            (unsigned)n, (unsigned)r[0][0].n, (unsigned)r[0][1].n, (unsigned)k);
+    T_CHECK(!memcmp(r[0][0].w, r[0][1].w, 32u * r[0][0].n),
+            "fan of %u: the store queues and RAM got different words", (unsigned)n);
+    if (r[1][0].plain && !fan_at_o3) {
+        for (ring = 0; ring < 2; ring++) {
+            const fan_out_t *x = &r[0][ring];
+            const fan_out_t *y = &r[1][ring];
+            const uint32_t w = first_diff(x, y);
+            const uint32_t v = w / 8u;
+
+            T_CHECK(x->n == y->n && w == 8u * x->n,
+                    "fan of %u %s: the plain sender's word %u (vertex %u) is %08x, the "
+                    "routine's %08x", (unsigned)n, ring ? "sq" : "ram", (unsigned)(w % 8u),
+                    (unsigned)v, (unsigned)y->w[v][w % 8u], (unsigned)x->w[v][w % 8u]);
+        }
+        fan_plain_runs++;
+    }
+    fan_runs++;
+    fan_vertices += r[0][1].n;
+    sh4_alloc_reset(S);
+}
+
 int main(int argc, char **argv) {
     const int rc = check_open(argc, argv);
+    const char *why = "";
     uint32_t k;
 
     if (rc)
         return rc;
+    fan_at_o3 = strstr(argv[1], "_O3_") != NULL;
     for (k = 0; k <= 40; k++)
         one(k, 0);
     for (k = 0; k < 300; k++)
@@ -355,5 +524,16 @@ int main(int argc, char **argv) {
            "%u vertices%s\n",
            plain_runs, plain_vertices,
            plain_runs ? "" : " (not compared: this build does not contract)");
+    for (k = 0; k < 400; k++)
+        fan_one();
+    if (fan_at_o3)
+        why = " (not compared at -O3: GCC orders the plain sender's products differently there)";
+    else if (!fan_plain_runs)
+        why = " (not compared: this build does not contract)";
+    printf("fan: the routine sent the same words to the store queues and to RAM in %u pieces, "
+           "%u vertices; the plain sender matched in %u%s\n",
+           fan_runs, fan_vertices, fan_plain_runs, why);
+    T_CHECK(total_flushed > 0u, "no tiny input was flushed: the FPSCR.DN = 1 path did not run");
+    printf("strips: FPSCR.DN = 1, %u operands or results flushed to zero\n", total_flushed);
     return t_done("strips_check");
 }
