@@ -65,12 +65,14 @@ static inline uintptr_t strips_clip_stub(job_strips_t *j, uintptr_t a, int ring,
     return a;
 }
 
-/* One run of the fan sender. In: the polygon and its colours (addresses in the interpreter's RAM),
-   n, stride, keep and the settings; ring as above. Out: the address back. The two forms: 0 the
-   routine, 1 the sender written the plain way (run only with -ffp-contract=fast: plain = 1). */
+/* One run of the fan sender. In: the polygon (8 floats a vertex), its colours and n zero code
+   bytes (addresses in the interpreter's RAM), n, keep and the settings; ring as above. Out: the
+   address back. The two forms: 0 the fan sender, 1 the strip walk sending each kept fan triangle
+   as a strip of three: the same vertices, flags and order, so the same words. */
 typedef struct {
     uint32_t poly;
     uint32_t argb;
+    uint32_t codes;
     uint32_t n;
     uint32_t stride;
     uint32_t keep;
@@ -83,7 +85,6 @@ typedef struct {
     float cy;
     float zs;
     uint32_t addr_out;
-    uint32_t plain;
 } job_fan_t;
 
 #ifdef STRIPS_PLAIN_LOOP
@@ -213,46 +214,6 @@ static inline uintptr_t strips_plain_loop(job_strips_t *j, uintptr_t a, int ring
     j->budget_out = t.vl;
     j->tris = t.acc & 0xfffffu;
     j->strips = t.acc >> 20;
-    return a;
-}
-
-/* What a caller has before it uses the fan sender: each kept fan triangle sent as three vertices,
-   each vertex projected where it is sent, cx + x inv sx and cy - y inv sy, written the plain
-   way. */
-static inline uintptr_t fan_plain_send(const job_fan_t *j, uintptr_t a, int ring) {
-    const float *poly = (const float *)(uintptr_t)j->poly;
-    const uint32_t *argb = (const uint32_t *)(uintptr_t)j->argb;
-    uint32_t i;
-    uint32_t c;
-
-    for (i = 1u; i + 1u < j->n; i++) {
-        const uint32_t ix[3] = { 0u, i, i + 1u };
-
-        if (!((j->keep >> (i - 1u)) & 1u))
-            continue;
-        for (c = 0u; c < 3u; c++) {
-            const float *v = poly + ix[c] * j->stride;
-            const shz_alias_uint32_t *vw = (const shz_alias_uint32_t *)v;
-            const float inv = shz_invf_fsrra(v[2]);
-            ksma_strips_vtx_t *o;
-
-            if (ring)
-                a ^= 32u;
-            o = (ksma_strips_vtx_t *)a;
-            o->flags = c == 2u ? KSMA_STRIPS_VERTEX_EOL : KSMA_STRIPS_VERTEX;
-            o->argb = argb[ix[c]];
-            o->oargb = j->oargb;
-            o->x = j->cx + v[0] * inv * j->sx;
-            o->y = j->cy - v[1] * inv * j->sy;
-            o->z = inv * j->zs;
-            o->u = vw[3];
-            o->v = vw[4];
-            if (ring)
-                STRIPS_SQ_FLUSH(o);
-            else
-                a += 32u;
-        }
-    }
     return a;
 }
 #endif

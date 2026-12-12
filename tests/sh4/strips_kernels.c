@@ -122,17 +122,48 @@ void t_fan_send(job_fan_t *j) {
                                                  j->keep);
 }
 
-__attribute__((noinline)) static uintptr_t fan_plain(const job_fan_t *j, uintptr_t a, int ring) {
-    return fan_plain_send(j, a, ring);
-}
+/* the strip walk (the SH-4 loop) over the same piece: each kept fan triangle (0, i, i + 1) as a
+   strip of three, no culling, no codes */
+void t_fan_walk(job_fan_t *j) {
+    uint16_t idx[4u * (KSMA_STRIPS_FAN_MAX - 2u)];
+    ksma_strips_t s;
+    uintptr_t a = j->ring ? STRIPS_SQ_BASE : j->out;
+    uint32_t count = 0u;
+    uint32_t i;
 
-/* the fan sender written the plain way */
-void t_fan_plain(job_fan_t *j) {
-#if defined(__FAST_MATH__)
-    j->plain = 1u;
-    j->addr_out = (uint32_t)fan_plain(j, j->ring ? STRIPS_SQ_BASE : j->out, (int)j->ring);
-#else
-    j->plain = 0u;
-    (void)fan_plain;
-#endif
+    for (i = 1u; i + 1u < j->n; i++) {
+        if (!((j->keep >> (i - 1u)) & 1u))
+            continue;
+        idx[count++] = 3u;
+        idx[count++] = 0u;
+        idx[count++] = (uint16_t)i;
+        idx[count++] = (uint16_t)(i + 1u);
+    }
+    s.xf = P(const float *, j->poly);
+    s.codes = P(const uint8_t *, j->codes);
+    s.argb = P(const uint32_t *, j->argb);
+    s.oargb = j->oargb;
+    s.sx = j->sx;
+    s.sy = j->sy;
+    s.cx = j->cx;
+    s.cy = j->cy;
+    s.zs = j->zs;
+    s.reject_mask = 0u;
+    s.clip_mask = 0u;
+    s.cull = 0u;
+    ksma_strips_begin(&s, idx, count, 20000u, 2u);
+    if (j->ring) {
+        uint32_t q = (uint32_t)a;
+
+        while (ksma_strips_send(&s, &q))
+            ;
+        a = q;
+    } else {
+        void *d = (void *)a;
+
+        while (ksma_strips_capture(&s, &d))
+            ;
+        a = (uintptr_t)d;
+    }
+    j->addr_out = (uint32_t)a;
 }

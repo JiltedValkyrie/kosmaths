@@ -354,21 +354,19 @@ static void one(uint32_t strips, int budget_kind) {
 
 /* ---- the fan sender ---- */
 
-#define FAN_STRIDE 9u
+#define FAN_STRIDE 8u   /* the strip walk's record */
 #define FAN_MAXV   (3u * (KSMA_STRIPS_FAN_MAX - 2u))
 
-static unsigned fan_runs, fan_vertices, fan_plain_runs;
-static int fan_at_o3;   /* the kernels were built at -O3: GCC orders the plain sender otherwise */
+static unsigned fan_runs, fan_vertices;
 
 typedef struct {
     uint32_t n;
-    uint32_t plain;   /* the plain sender ran: the build contracts */
     uint32_t w[FAN_MAXV][8];
 } fan_out_t;
 
 /* One form to one destination: the words it sent, in order. */
 static void fan_run(const job_fan_t *base, int form, int ring, fan_out_t *r) {
-    static const char *names[2] = { "_t_fan_send", "_t_fan_plain" };
+    static const char *names[2] = { "_t_fan_send", "_t_fan_walk" };
     const uint32_t aj = ram(sizeof(job_fan_t), 4, 0);
     const uint32_t aout = ram(FAN_MAXV * 32 + 64, 8, 4);
     job_fan_t *j = (job_fan_t *)host(aj, sizeof *j);
@@ -381,11 +379,6 @@ static void fan_run(const job_fan_t *base, int form, int ring, fan_out_t *r) {
     memset(out, 0x5a, FAN_MAXV * 32 + 64);
     sh4_sq_log_reset(S);
     call(names[form], aj);
-    r->plain = j->plain;
-    if (form == 1 && !j->plain) {
-        r->n = 0u;
-        return;
-    }
     if (ring) {
         size_t n;
         const sh4_sqflush_t *f = sh4_sq_log(S, &n);
@@ -435,13 +428,14 @@ static uint32_t bits_set(uint32_t x) {
     return n;
 }
 
-/* One random piece: the routine to both destinations, and against the plain sender. */
+/* One random piece: the fan sender to both destinations, and against the strip walk. */
 static void fan_one(void) {
     float poly[KSMA_STRIPS_FAN_MAX * FAN_STRIDE];
     uint32_t cols[KSMA_STRIPS_FAN_MAX];
     const uint32_t n = 3u + t_rand() % (KSMA_STRIPS_FAN_MAX - 2u);
     const uint32_t apoly = ram(sizeof poly, 8, 4);
     const uint32_t aargb = ram(sizeof cols, 8, 4);
+    const uint32_t acodes = ram(KSMA_STRIPS_FAN_MAX, 4, 1);
     static fan_out_t r[2][2];
     job_fan_t base;
     uint32_t k;
@@ -461,9 +455,11 @@ static void fan_one(void) {
     }
     memcpy(host(apoly, sizeof poly), poly, sizeof poly);
     memcpy(host(aargb, sizeof cols), cols, sizeof cols);
+    memset(host(acodes, KSMA_STRIPS_FAN_MAX), 0, KSMA_STRIPS_FAN_MAX);
     memset(&base, 0, sizeof base);
     base.poly = apoly;
     base.argb = aargb;
+    base.codes = acodes;
     base.n = n;
     base.stride = FAN_STRIDE;
     base.keep = t_rand() % 4u == 0u ? 0xffu : t_rand();
@@ -483,19 +479,16 @@ static void fan_one(void) {
             (unsigned)n, (unsigned)r[0][0].n, (unsigned)r[0][1].n, (unsigned)k);
     T_CHECK(!memcmp(r[0][0].w, r[0][1].w, 32u * r[0][0].n),
             "fan of %u: the store queues and RAM got different words", (unsigned)n);
-    if (r[1][0].plain && !fan_at_o3) {
-        for (ring = 0; ring < 2; ring++) {
-            const fan_out_t *x = &r[0][ring];
-            const fan_out_t *y = &r[1][ring];
-            const uint32_t w = first_diff(x, y);
-            const uint32_t v = w / 8u;
+    for (ring = 0; ring < 2; ring++) {
+        const fan_out_t *x = &r[0][ring];
+        const fan_out_t *y = &r[1][ring];
+        const uint32_t w = first_diff(x, y);
+        const uint32_t v = w / 8u;
 
-            T_CHECK(x->n == y->n && w == 8u * x->n,
-                    "fan of %u %s: the plain sender's word %u (vertex %u) is %08x, the "
-                    "routine's %08x", (unsigned)n, ring ? "sq" : "ram", (unsigned)(w % 8u),
-                    (unsigned)v, (unsigned)y->w[v][w % 8u], (unsigned)x->w[v][w % 8u]);
-        }
-        fan_plain_runs++;
+        T_CHECK(x->n == y->n && w == 8u * x->n,
+                "fan of %u %s: the strip walk's word %u (vertex %u) is %08x, the fan's %08x",
+                (unsigned)n, ring ? "sq" : "ram", (unsigned)(w % 8u), (unsigned)v,
+                (unsigned)y->w[v][w % 8u], (unsigned)x->w[v][w % 8u]);
     }
     fan_runs++;
     fan_vertices += r[0][1].n;
@@ -504,12 +497,10 @@ static void fan_one(void) {
 
 int main(int argc, char **argv) {
     const int rc = check_open(argc, argv);
-    const char *why = "";
     uint32_t k;
 
     if (rc)
         return rc;
-    fan_at_o3 = strstr(argv[1], "_O3_") != NULL;
     for (k = 0; k <= 40; k++)
         one(k, 0);
     for (k = 0; k < 300; k++)
@@ -526,13 +517,8 @@ int main(int argc, char **argv) {
            plain_runs ? "" : " (not compared: this build does not contract)");
     for (k = 0; k < 400; k++)
         fan_one();
-    if (fan_at_o3)
-        why = " (not compared at -O3: GCC orders the plain sender's products differently there)";
-    else if (!fan_plain_runs)
-        why = " (not compared: this build does not contract)";
-    printf("fan: the routine sent the same words to the store queues and to RAM in %u pieces, "
-           "%u vertices; the plain sender matched in %u%s\n",
-           fan_runs, fan_vertices, fan_plain_runs, why);
+    printf("fan: the same words as the strip walk sends for the same triangles, to the store "
+           "queues and to RAM, in %u pieces, %u vertices\n", fan_runs, fan_vertices);
     T_CHECK(total_flushed > 0u, "no tiny input was flushed: the FPSCR.DN = 1 path did not run");
     printf("strips: FPSCR.DN = 1, %u operands or results flushed to zero\n", total_flushed);
     return t_done("strips_check");

@@ -321,14 +321,18 @@ SHZ_INLINE int ksma_strips_walk_c(ksma_strips_t *s, uintptr_t *addr, int ring) S
 
 #define KSMA_STRIPS_FAN_MAX 8u   /* the most vertices of a piece ksma_strips_fan_send takes */
 
-/* One vertex of a piece, projected: x = cx + x (inv sx), y = cy - y (inv sy), z = inv zs. */
+/* One vertex of a piece, projected exactly as the strip walk projects it (ksma_strips_put_c):
+   px = x sx, py = y sy, x = cx + inv px, y = cy - py inv, z = inv zs. */
 SHZ_FORCE_INLINE void ksma_strips_fan_project_(const ksma_strips_t *s, ksma_strips_vtx_t *o,
                                                const float *v, uint32_t argb) SHZ_NOEXCEPT {
     const shz_alias_uint32_t *vw = (const shz_alias_uint32_t *)v;
     const float inv = shz_invf_fsrra(v[2]);
 
-    o->x = ksma_vertex_fmaf(v[0], inv * s->sx, s->cx);
-    o->y = ksma_vertex_fmaf(-v[1], inv * s->sy, s->cy);
+    const float px = v[0] * s->sx;
+    const float py = v[1] * s->sy;
+
+    o->x = ksma_vertex_fmaf(inv, px, s->cx);
+    o->y = ksma_vertex_fmaf(py, -inv, s->cy);
     o->z = inv * s->zs;
     o->u = vw[3];
     o->v = vw[4];
@@ -367,12 +371,15 @@ SHZ_FORCE_INLINE uintptr_t ksma_strips_fan_put_(uintptr_t a, int ring,
     sy, cx, cy, zs and oargb (one offset colour for the piece); to send with another depth
     scale, pass a copy of s with that zs. a and ring as ksma_strips_put_c (ring 1: the store
     queues, each vertex in the other half; 0: RAM at a), so a store-queue run carries on from
-    the strip walk's address and back. Returns the next address.
-    Each vertex is projected once, inv = FSRRA(z z), with the products rounded and each sum
-    fused: x = cx + x (inv sx), y = cy - y (inv sy), z = inv zs. That is what sh-elf-gcc
-    (checked with 15.2.0) makes of a sender written the plain way, cx + x inv sx, with
-    -O2 -ffast-math -ffp-contract=fast: it takes inv sx first (at -O3 it can order the
-    products differently). Not the strip walk's order. */
+    the strip walk's address and back. Returns the next address. It does not touch s->budget,
+    triangles or strips: the caller takes 3 vertices per kept triangle off the budget, as it
+    does after a triangle the walk handed back.
+    Each vertex is projected once, in the strip walk's order: inv = FSRRA(z z), px = x sx and
+    py = y sy rounded, x = cx + inv px and y = cy - py inv fused, z = inv zs. A vertex that
+    the walk and a piece share gets the same eight words from both, so the edge between a
+    strip triangle and a clipped piece has no seam. On purpose, this is not the order a
+    sender written the plain way as cx + x inv sx gets from sh-elf-gcc with -ffast-math
+    (inv sx first): a piece can differ from such a sender by up to 1 ulp in x and y. */
 SHZ_INLINE uintptr_t ksma_strips_fan_send(const ksma_strips_t *s, uintptr_t a, int ring,
                                           const float *poly, unsigned stride, unsigned n,
                                           const uint32_t *argb, uint32_t keep) SHZ_NOEXCEPT {
