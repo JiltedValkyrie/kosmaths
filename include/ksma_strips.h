@@ -88,7 +88,8 @@
     adds nx a0 and nz a2. Only the order of independent steps differs, and sy is negated once
     (y (-sy) is -(y sy) exactly). A different program's compiled loop can order its sums
     differently: check it word for word against this routine before it relies on that.
-    Error bound: none added.
+    The checks run with DN = 0 and no denormal inputs; with DN = 1 both forms flush alike,
+    but no test covers it. Error bound: none added.
 
     Version: v0.10
     The effect: nothing on screen. The same vertex stream in fewer SH-4 cycles.
