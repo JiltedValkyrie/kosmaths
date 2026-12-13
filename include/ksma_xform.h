@@ -290,7 +290,7 @@ SHZ_INLINE unsigned ksma_xform_vertex32_sides_sh4(float *SHZ_RESTRICT out, uint8
                                                      float kx_, float ky_) SHZ_NOEXCEPT {
     const float *pp = in + 8 * 4, *pe = in + 8 * count;
     float *db = out + 3;
-    uint8_t *cp = codes - 1;
+    uint8_t *cp = (uint8_t *)((uintptr_t)codes - 1u);   /* the loops add 1 before each store: start one byte before codes */
     size_t pairs = (count - 1u) >> 1;
     unsigned any = 0u;
     uint32_t ua, va, ub, vb;
@@ -404,7 +404,7 @@ SHZ_INLINE unsigned ksma_xform_vertex32_full_sh4(float *SHZ_RESTRICT out, uint8_
                                                     const ksma_clip_t *clip) SHZ_NOEXCEPT {
     const float *pp = in + 8 * 4, *pe = in + 8 * count;
     float *db = out + 3;
-    uint8_t *cp = codes - 1;
+    uint8_t *cp = (uint8_t *)((uintptr_t)codes - 1u);   /* the loops add 1 before each store: start one byte before codes */
     size_t pairs = (count - 1u) >> 1;
     unsigned any = 0u;
     uint32_t ua, va, ub, vb;
