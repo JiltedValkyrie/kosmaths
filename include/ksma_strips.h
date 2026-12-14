@@ -59,6 +59,10 @@
     and sends it (a store-queue caller sends through pvr_dr_addr, which the call has updated),
     takes the vertices it spent off s->budget, and calls again: the walk resumes at the next
     triangle with no run open. The stream is the one a loop that clips in place sends.
+    ksma_strips_near_send (or ksma_strips_near_clip, to RAM) clips such a triangle against
+    the near plane, sends the pieces when they all fit the budget, and returns the vertices to
+    take off the budget; when they do not fit it sends nothing, so the caller can start a new
+    batch and clip the same triangle again (see "Drawing without holes" there).
 
     Counts: s->triangles and s->strips grow by what the walk drew; the vertices it sent are
     triangles + 2 strips, and s->budget went down by the same.
@@ -92,7 +96,7 @@
     The checks run with FPSCR.DN = 1 (KallistiOS's setting), with tiny inputs that it flushes
     to zero. Error bound: none added.
 
-    Version: v0.10
+    Version: v0.11
     The effect: nothing on screen. The same vertex stream in fewer SH-4 cycles.
     Use it for: world geometry stored as short strips, transformed and clip-coded once a
       batch by the CPU (ksma_project.h makes such vertices).
@@ -398,6 +402,155 @@ SHZ_INLINE uintptr_t ksma_strips_fan_send(const ksma_strips_t *s, uintptr_t a, i
         a = ksma_strips_fan_put_(a, ring, &v[i + 1u], KSMA_STRIPS_VERTEX_EOL);
     }
     return a;
+}
+
+/* ---- the near-plane clip ----------------------------------------------------------------- */
+
+#define KSMA_STRIPS_NEAR_STRIDE 5u   /* floats per vertex of a clipped piece: x y z u v */
+
+/* Each 8-bit channel of two packed colours blended by t, rounded to nearest. */
+SHZ_FORCE_INLINE uint32_t ksma_strips_argb_lerp_(uint32_t a, uint32_t b,
+                                                 float t) SHZ_NOEXCEPT {
+    uint32_t r = 0u;
+    unsigned sh;
+
+    for (sh = 0u; sh < 32u; sh += 8u) {
+        const float ca = (float)((a >> sh) & 0xffu);
+        const float cb = (float)((b >> sh) & 0xffu);
+        const float c = shz_clampf(shz_lerpf(ca, cb, t), 0.0f, 255.0f);
+
+        r |= (uint32_t)(c + 0.5f) << sh;
+    }
+    return r;
+}
+
+/* The point where the edge from `in` (in front of the plane) to `out` (behind it) crosses
+   z = near_z, with x y u v and the colour blended to it. The cut always starts from the vertex
+   in front, so two triangles that share the edge get the same point. */
+SHZ_FORCE_INLINE uint32_t ksma_strips_near_cut_(float *o, const float *in, uint32_t in_argb,
+                                                const float *out, uint32_t out_argb,
+                                                float near_z) SHZ_NOEXCEPT {
+    const float t = shz_clampf(shz_divf(near_z - in[2], out[2] - in[2]), 0.0f, 1.0f);
+
+    o[0] = shz_lerpf(in[0], out[0], t);
+    o[1] = shz_lerpf(in[1], out[1], t);
+    o[2] = near_z;
+    o[3] = shz_lerpf(in[3], out[3], t);
+    o[4] = shz_lerpf(in[4], out[4], t);
+    return ksma_strips_argb_lerp_(in_argb, out_argb, t);
+}
+
+/** \brief What ksma_strips_near_clip returns when the pieces do not fit the budget: nothing was
+    sent, and the triangle is still in s->clipped. */
+#define KSMA_STRIPS_NEAR_NO_ROOM 0xffffffffu
+
+/* 1 when `tris` triangles fit the budget: s->budget is above s->reserve before each of them,
+   the test the walk makes before each triangle. */
+SHZ_FORCE_INLINE int ksma_strips_near_fits_(const ksma_strips_t *s, unsigned tris) SHZ_NOEXCEPT {
+    const uint32_t before_last = 3u * (tris - 1u);
+
+    return s->budget > s->reserve && s->budget - s->reserve > before_last;
+}
+
+/** \brief Clip the triangle the walk handed back (s->clipped) against the plane z = near_z and
+    send what is in front of it, all of it or nothing. Returns the vertices sent, which the
+    caller takes off s->budget before it calls the walk again, or KSMA_STRIPS_NEAR_NO_ROOM.
+
+    The pieces: one corner behind gives two triangles (6 vertices), two corners behind give one
+    (3), no corner behind gives the triangle as it is (3), and three behind give nothing (0).
+    A corner is behind when z < near_z, the test ksma_project.h's near code uses.
+
+    Budget guard, all or nothing: the pieces are sent only when s->budget is above s->reserve
+    before each of their triangles, the test the walk makes before each triangle. With reserve
+    at least 2 (the walk's own limit) a call never writes more vertices than s->budget. When
+    the pieces do not fit, the call sends nothing, leaves `addr` as it was and returns
+    KSMA_STRIPS_NEAR_NO_ROOM (never 0, which means "all behind"). It changes nothing in s, so
+    the triangle is still in s->clipped and the walk still stands just after it.
+
+    Drawing without holes. When a batch runs out of room:
+    1. The clip returns KSMA_STRIPS_NEAR_NO_ROOM: start a new batch, set s->budget to its room,
+       and call the clip again on the same triangle. Then call the walk again.
+    2. The walk returns 0 with s->budget not above s->reserve: it stopped before the next
+       triangle with its run ended. Start a new batch, set s->budget, and call the walk again;
+       it carries on from that triangle. (A return of 0 with s->budget still above s->reserve
+       means the list is done.)
+    Every triangle is then sent once, whole. Do not take KSMA_STRIPS_NEAR_NO_ROOM off the budget.
+    A batch needs room for at least s->reserve + 4 vertices, or a triangle with one corner
+    behind never fits.
+
+    Inputs: s as the walk left it after a return of 1 (xf, argb, oargb, sx, sy, cx, cy, zs,
+    clipped, budget and reserve are read). In xf, words 3 and 4 of each vertex (u and v) must be
+    floats, because a cut point blends them. near_z above 0 and finite. Corner z not NaN.
+    `addr` is read and written back; ring as ksma_strips_fan_send (1: the store queues, 0: RAM).
+    Alignment: as the walk (s, xf, argb on 4); the RAM destination on 4, 32 for whole lines.
+
+    The cut point: z is near_z exactly. x, y, u and v are fma(t, out - in, in) with
+    t = (near_z - in.z) / (out.z - in.z) through shz_divf (FSRRA on the SH-4), always taken from
+    the corner in front, so two triangles that share the edge get the same point, bit for bit.
+    Each 8-bit channel of the colour is blended by the same t and rounded to nearest. The offset
+    colour is s->oargb, as for every vertex.
+    Error bound: each of x, y, u and v is within 2^-20 |out - in| + 2^-23 |value| of the exact
+    point on the edge (FSRRA's 2^-21 relative error, carried by t, and the roundings); each
+    colour channel within 1 of the exact blend. The checks hold the clip to these bounds.
+
+    The pieces keep the triangle's winding and go out through ksma_strips_fan_send: projected
+    as the strip walk projects, three vertices per triangle, the third with the end-of-strip
+    flag. Only the near plane is clipped: the tile accelerator clips the screen's sides. */
+SHZ_INLINE uint32_t ksma_strips_near_clip(const ksma_strips_t *s, uintptr_t *addr, int ring,
+                                          float near_z) SHZ_NOEXCEPT {
+    float poly[4u * KSMA_STRIPS_NEAR_STRIDE];
+    uint32_t cols[4];
+    unsigned n = 0u;
+    unsigned i;
+
+    for (i = 0u; i < 3u; i++) {
+        const unsigned j = (i == 2u) ? 0u : i + 1u;
+        const uint32_t ia = s->clipped[i];
+        const uint32_t ib = s->clipped[j];
+        const float *a = s->xf + 8u * ia;
+        const float *b = s->xf + 8u * ib;
+        const int a_front = !(a[2] < near_z);
+        const int b_front = !(b[2] < near_z);
+        float *o = poly + n * KSMA_STRIPS_NEAR_STRIDE;
+
+        if (a_front) {
+            o[0] = a[0];
+            o[1] = a[1];
+            o[2] = a[2];
+            o[3] = a[3];
+            o[4] = a[4];
+            cols[n] = s->argb[ia];
+            n++;
+            o += KSMA_STRIPS_NEAR_STRIDE;
+        }
+        if (a_front != b_front) {
+            const uint32_t i_in = a_front ? ia : ib;
+            const uint32_t i_out = a_front ? ib : ia;
+
+            cols[n] = ksma_strips_near_cut_(o, s->xf + 8u * i_in, s->argb[i_in],
+                                            s->xf + 8u * i_out, s->argb[i_out], near_z);
+            n++;
+        }
+    }
+    if (n < 3u)
+        return 0u;
+    if (!ksma_strips_near_fits_(s, n - 2u))
+        return KSMA_STRIPS_NEAR_NO_ROOM;
+    *addr = ksma_strips_fan_send(s, *addr, ring, poly, KSMA_STRIPS_NEAR_STRIDE, n, cols,
+                                 (1u << (n - 2u)) - 1u);
+    return 3u * (n - 2u);
+}
+
+/** \brief ksma_strips_near_clip to the store queues, with the same budget guard and the same
+    returns: `sq` as ksma_strips_send (&pvr_dr_addr), read and written back, and left as it was
+    on KSMA_STRIPS_NEAR_NO_ROOM. */
+SHZ_INLINE uint32_t ksma_strips_near_send(const ksma_strips_t *s, uint32_t *sq,
+                                          float near_z) SHZ_NOEXCEPT {
+    uintptr_t a = *sq;
+    const uint32_t spent = ksma_strips_near_clip(s, &a, 1, near_z);
+
+    *sq = (uint32_t)a;
+    return spent;
 }
 
 #if KSMA_SH4
