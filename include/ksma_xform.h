@@ -57,6 +57,7 @@
 #include <string.h>
 
 #include "ksma_cdefs.h"
+#include "ksma_fill.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -467,7 +468,7 @@ SHZ_INLINE unsigned ksma_xform_vertex32(float *SHZ_RESTRICT out, uint8_t *SHZ_RE
     if (count && KSMA_IS_ALIGNED(out, 32)) {
         if (mode == KSMA_XFORM_NONE) {
             ksma_xform_vertex32_none_sh4(out, in, count);
-            memset(codes, 0, count);
+            ksma_zero_bytes(codes, count);
             return 0u;
         }
         if (mode == KSMA_XFORM_SIDES || mode == KSMA_XFORM_FULL) {
