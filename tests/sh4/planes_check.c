@@ -22,6 +22,24 @@
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 
+/* Byte loops for the test buffers: the game rules forbid the libc copy and fill calls. */
+static void fill_bytes(void *dst, uint8_t value, size_t bytes) {
+    uint8_t *d = (uint8_t *)dst;
+    size_t i;
+
+    for (i = 0; i < bytes; i++)
+        d[i] = value;
+}
+
+static void copy_bytes(void *dst, const void *src, size_t bytes) {
+    uint8_t *d = (uint8_t *)dst;
+    const uint8_t *s = (const uint8_t *)src;
+    size_t i;
+
+    for (i = 0; i < bytes; i++)
+        d[i] = s[i];
+}
+
 static double exact_dist(const float pl[4], const float p[3], double *pmax) {
     const double t[4] = { (double)pl[0] * p[0], (double)pl[1] * p[1], (double)pl[2] * p[2], (double)pl[3] };
     int k;
@@ -56,7 +74,7 @@ static void test_planes4(void) {
         for (i = 0; i < 4; i++) random_plane(pl[i], 4.0f);
         ksma_planes4_set(&four, shz_vec4_init(pl[0][0], pl[0][1], pl[0][2], pl[0][3]), shz_vec4_init(pl[1][0], pl[1][1], pl[1][2], pl[1][3]),
                             shz_vec4_init(pl[2][0], pl[2][1], pl[2][2], pl[2][3]), shz_vec4_init(pl[3][0], pl[3][1], pl[3][2], pl[3][3]));
-        memcpy(host(ap, 64), &four, 64);
+        copy_bytes(host(ap, 64), &four, 64);
         for (k = 0; k < count * stride / 4; k++) pts[k] = t_frand(-6, 6);
         for (k = 0; k < count; k += 3) {   /* every third point put on a plane as nearly as floats allow: the vector unit's last bits decide its side */
             float *p = (float *)((char *)pts + k * stride);
@@ -66,14 +84,14 @@ static void test_planes4(void) {
             p[0] = (float)(p[0] - e * q[0]); p[1] = (float)(p[1] - e * q[1]); p[2] = (float)(p[2] - e * q[2]);
         }
         j->planes = ap; j->points = apt; j->stride = stride; j->count = count; j->codes_asm = ac1; j->codes_c = ac2;
-        memset(c1, 0xee, count + 2); memset(c2, 0xee, count + 2);
+        fill_bytes(c1, 0xee, count + 2); fill_bytes(c2, 0xee, count + 2);
         call("_t_planes4", aj);
         T_CHECK(!memcmp(c1, c2, count + 2), "planes4 stride %u count %u: the SH-4 loop and the C form differ", (unsigned)stride, (unsigned)count);
         T_CHECK(j->ret_asm == j->ret_c, "planes4: returned %x, C form %x", (unsigned)j->ret_asm, (unsigned)j->ret_c);
         T_CHECK(c1[count] == 0xee && c1[count + 1] == 0xee, "planes4: the SH-4 loop wrote past its last code");
         sh4_xmtrx_get(S, x);
         T_CHECK(!memcmp(x, &four, 64), "planes4: XMTRX does not hold the planes after the batch");
-        memcpy(keep, c1, count < 64 ? count : 64); ret1 = j->ret_asm;
+        copy_bytes(keep, c1, count < 64 ? count : 64); ret1 = j->ret_asm;
         call("_t_planes4", aj);   /* again, other garbage in the scratch registers */
         T_CHECK(!memcmp(keep, c1, count < 64 ? count : 64) && ret1 == j->ret_asm, "planes4: a second run gave other codes (a register read before it was written)");
         for (k = 0; k < count; k++) {   /* against the exact side of each plane: a bit may differ only inside the bound */
@@ -111,7 +129,9 @@ static void test_planes6(void) {
         {   /* the SH-4 layout: 16 floats column major, then the two cap planes */
             ksma_planes4_t four;
             ksma_planes4_set(&four, pv[0], pv[1], pv[2], pv[3]);
-            memcpy(sim, &four, 64); memcpy(sim + 64, pl[4], 16); memcpy(sim + 80, pl[5], 16);
+            copy_bytes(sim, &four, 64);
+            copy_bytes(sim + 64, pl[4], 16);
+            copy_bytes(sim + 80, pl[5], 16);
         }
         for (k = 0; k < count * stride / 4; k++) sp[k] = t_frand(-8, 8);
         for (k = 0; k < count; k++) {
@@ -123,11 +143,11 @@ static void test_planes6(void) {
             }
         }
         j->planes = ap; j->spheres = as; j->stride = stride; j->count = count; j->out_asm = ao1; j->out_c = ao2; j->single = asg;
-        memset(o1, 0xee, count + 2); memset(o2, 0xee, count + 2);
+        fill_bytes(o1, 0xee, count + 2); fill_bytes(o2, 0xee, count + 2);
         call("_t_planes6", aj);
         T_CHECK(!memcmp(o1, o2, count + 2), "planes6 stride %u count %u: the SH-4 loop and the C form differ", (unsigned)stride, (unsigned)count);
         T_CHECK(o1[count] == 0xee, "planes6: the SH-4 loop wrote past its last mask");
-        memcpy(keep, o1, count < 64 ? count : 64);
+        copy_bytes(keep, o1, count < 64 ? count : 64);
         call("_t_planes6", aj);
         T_CHECK(!memcmp(keep, o1, count < 64 ? count : 64), "planes6: a second run gave other masks");
         for (k = 0; k < count; k++) {
@@ -255,7 +275,7 @@ static void test_view(void) {
         for (k = 0; k < 24; k++)
             job->out[k] = 1234.5f;
         call("_t_planes6_from_view", aj);
-        memcpy(keep, job->out, sizeof keep);
+        copy_bytes(keep, job->out, sizeof keep);
         for (k = 0; k < 24; k++)
             job->out[k] = -77.0f;   /* a second run from other garbage gives the same bits */
         call("_t_planes6_from_view", aj);

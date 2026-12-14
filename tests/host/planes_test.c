@@ -20,6 +20,15 @@
 
 #define BOUND 4.76837158203125e-07   /* 2^-21 */
 
+/* Byte loops for the test buffers: the game rules forbid the libc copy and fill calls. */
+static void fill_bytes(void *dst, uint8_t value, size_t bytes) {
+    uint8_t *d = (uint8_t *)dst;
+    size_t i;
+
+    for (i = 0; i < bytes; i++)
+        d[i] = value;
+}
+
 static void random_plane(float pl[4], float reach) {
     float n[3], len;
     do {
@@ -288,7 +297,7 @@ int main(void) {
                 unsigned any = 0u, all = 0xfu, r;
                 size_t k;
                 for (k = 0; k < count * stride / 4; k++) pts[k] = t_frand(-6, 6);
-                memset(codes, 0xee, sizeof codes);
+                fill_bytes(codes, 0xee, sizeof codes);
                 r = ksma_planes4_outcode_batch(codes, pts, stride, count);
                 for (k = 0; k < count; k++) {
                     const float *p = (const float *)((const char *)pts + k * stride);
@@ -353,7 +362,7 @@ int main(void) {
                 size_t k;
                 for (k = 0; k < count * stride / 4; k++) pts[k] = t_frand(-8, 8);
                 for (k = 0; k < count; k++) ((float *)((char *)pts + k * stride))[3] = t_frand(0.0f, 3.0f);
-                memset(codes, 0xee, sizeof codes);
+                fill_bytes(codes, 0xee, sizeof codes);
                 ksma_planes6_cull_batch(codes, &six, pts, stride, count);
                 for (k = 0; k < count; k++) {
                     const float *s = (const float *)((const char *)pts + k * stride);
