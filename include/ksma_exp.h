@@ -41,8 +41,8 @@ extern "C" {
 
 /** \brief 2^p, held to p in [-126, 127]. One code path; exact at whole p. */
 SHZ_FORCE_INLINE float ksma_exp2f(float p) SHZ_NOEXCEPT {
-    uint32_t bits;
-    float    scale, f, r;
+    union { uint32_t bits; float value; } scale_bits;
+    float    f, r;
     int32_t  n;
 
     if (!(p > -126.0f)) p = -126.0f;
@@ -55,9 +55,8 @@ SHZ_FORCE_INLINE float ksma_exp2f(float p) SHZ_NOEXCEPT {
     r = shz_fmaf(f, r, 0.24016446027605634f);
     r = shz_fmaf(f, r, 0.6931513109975515f);
     r = shz_fmaf(f, r, 1.0f);
-    bits = (uint32_t)(n + 127) << 23;
-    memcpy(&scale, &bits, sizeof scale);
-    return r * scale;
+    scale_bits.bits = (uint32_t)(n + 127) << 23;
+    return r * scale_bits.value;
 }
 
 /** \brief e^p, held to the range of ksma_exp2f. One code path. */
