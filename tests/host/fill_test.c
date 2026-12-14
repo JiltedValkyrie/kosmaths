@@ -95,16 +95,45 @@ typedef struct row3 {
     uint8_t a[3];
 } row3_t;
 
-/* Clear one object with KSMA_ZERO_OBJECT at `offset` and check it and its guards. */
-#define CHECK_OBJECT(type, offset)                                              do {                                                                            const uint32_t start = GUARD_BYTES + (offset);                              type *object = (type *)(buffer + start);                                    reset();                                                                    KSMA_ZERO_OBJECT(object);                                                   T_CHECK(run_is_exact(start, sizeof(type), 0u), #type " offset %u", (unsigned)(offset));     } while (0)
+/* Check the run at `start` is zero and everything round it is still the marker. */
+static void check_zeroed(const char *name, uint32_t start, uint32_t size, uint32_t offset) {
+    T_CHECK(run_is_exact(start, size, 0u), "%s offset %u", name, offset);
+}
+
+static void check_aligned_object(uint32_t offset) {
+    const uint32_t start = GUARD_BYTES + offset;
+    aligned_object_t *object = (aligned_object_t *)(buffer + start);
+
+    reset();
+    KSMA_ZERO_OBJECT(object);
+    check_zeroed("aligned_object", start, sizeof *object, offset);
+}
+
+static void check_row12(uint32_t offset) {
+    const uint32_t start = GUARD_BYTES + offset;
+    row12_t *object = (row12_t *)(buffer + start);
+
+    reset();
+    KSMA_ZERO_OBJECT(object);
+    check_zeroed("row12", start, sizeof *object, offset);
+}
+
+static void check_row3(uint32_t offset) {
+    const uint32_t start = GUARD_BYTES + offset;
+    row3_t *object = (row3_t *)(buffer + start);
+
+    reset();
+    KSMA_ZERO_OBJECT(object);
+    check_zeroed("row3", start, sizeof *object, offset);
+}
 
 static void check_objects(void) {
     for (uint32_t offset = 0u; offset < START_OFFSETS; offset += 8u)
-        CHECK_OBJECT(aligned_object_t, offset);
+        check_aligned_object(offset);
     for (uint32_t offset = 0u; offset < START_OFFSETS; offset += 4u)
-        CHECK_OBJECT(row12_t, offset);
+        check_row12(offset);
     for (uint32_t offset = 0u; offset < START_OFFSETS; offset++)
-        CHECK_OBJECT(row3_t, offset);
+        check_row3(offset);
 }
 
 int main(void) {

@@ -31,7 +31,7 @@
 
     To make a clear cheap, align the variable to 8 bytes and pad its size to a multiple of 8
     (__attribute__((aligned(8))) on its type does both). Do that unless its layout is fixed on
-    purpose, as a save file's or a network packet's is. KSMA_ZERO_OBJECT checks the type at
+    purpose, as a save file's or a network packet's is. KSMA_ZERO_OBJECT chooses by the type at
     compile time and uses shz_memset8 directly when it fits.
 
     The effect: nothing on screen. A routine for clearing memory without memset.
