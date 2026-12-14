@@ -224,6 +224,46 @@ SHZ_INLINE void ksma_planes6_set(ksma_planes6_t *planes, const shz_vec4_t p[6]) 
     planes->cap[1] = p[5];
 }
 
+/** \brief The six frustum planes of a pinhole camera, in world space, for ksma_planes6_sphere:
+    left, right, bottom, top, near, far. `view` is the world-to-view matrix, and view space looks
+    down +z. A point at (X, Y, Z) in view space lands on the screen at centre + focal_px (X, Y) /
+    Z, so the picture spans half_w by half_h pixels from its centre. The planes pass through the
+    eye and the picture's edges, cut at distances near and far along +z. Each plane is unit
+    length and positive inside, as ksma_planes6_sphere reads it. Needs focal_px > 0 and far >
+    near > 0. Maths: SH4ZAM only, one shz_invf a plane. Error: each part of each plane is within
+    about 2^-20 of (1 + far + 200), a few float steps of the largest number the build holds (the
+    far distance and the view's translation). Called once a frame: six plane builds, not one per
+    point. */
+SHZ_INLINE void ksma_planes6_from_view(ksma_planes6_t *out, const shz_mat4x4_t *view,
+                                       float focal_px, float half_w, float half_h, float near,
+                                       float far) SHZ_NOEXCEPT {
+    const float kx = shz_divf(half_w, focal_px);
+    const float ky = shz_divf(half_h, focal_px);
+    const shz_vec4_t view_planes[6] = {
+        shz_vec4_init(1.0f, 0.0f, kx, 0.0f),      /* left:   X + kx Z >= 0 */
+        shz_vec4_init(-1.0f, 0.0f, kx, 0.0f),     /* right:  kx Z - X >= 0 */
+        shz_vec4_init(0.0f, 1.0f, ky, 0.0f),      /* bottom: Y + ky Z >= 0 */
+        shz_vec4_init(0.0f, -1.0f, ky, 0.0f),     /* top:    ky Z - Y >= 0 */
+        shz_vec4_init(0.0f, 0.0f, 1.0f, -near),   /* near:   Z - near >= 0 */
+        shz_vec4_init(0.0f, 0.0f, -1.0f, far),    /* far:    far - Z >= 0 */
+    };
+    shz_vec4_t world[6];
+    int i;
+
+    for (i = 0; i < 6; i++) {
+        const shz_vec4_t q = view_planes[i];
+        /* inside when q . (V P) >= 0: the world plane is V^T q, part j = q . (column j of V) */
+        const shz_vec4_t w = shz_vec4_init(shz_vec4_dot(q, view->col[0]),
+                                           shz_vec4_dot(q, view->col[1]),
+                                           shz_vec4_dot(q, view->col[2]),
+                                           shz_vec4_dot(q, view->col[3]));
+        const float inv = shz_invf(shz_sqrtf(shz_mag_sqr3f(w.x, w.y, w.z)));
+
+        world[i] = shz_vec4_init(w.x * inv, w.y * inv, w.z * inv, w.w * inv);
+    }
+    ksma_planes6_set(out, world);
+}
+
 /** \brief Put planes 0..3 in XMTRX (its old contents are gone). planes: on a multiple of 8. */
 SHZ_FORCE_INLINE void ksma_planes6_load(const ksma_planes6_t *planes) SHZ_NOEXCEPT {
     ksma_planes4_load(&planes->side);

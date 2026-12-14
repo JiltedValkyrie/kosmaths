@@ -39,6 +39,189 @@ static double exact(const float pl[4], const float p[3], double *pmax) {
     return t[0] + t[1] + t[2] + t[3];
 }
 
+/* -- the camera's frustum planes (ksma_planes6_from_view), against a double-precision build of
+   the same planes -- */
+
+/* Column-major float matrix of a rigid view: rotation R (the rows of the matrix), translation t. */
+static void make_view(shz_mat4x4_t *m, const double R[3][3], const double t[3]) {
+    int j;
+
+    for (j = 0; j < 3; j++)
+        m->col[j] = shz_vec4_init((float)R[0][j], (float)R[1][j], (float)R[2][j], 0.0f);
+    m->col[3] = shz_vec4_init((float)t[0], (float)t[1], (float)t[2], 1.0f);
+}
+
+/* The same matrix in double: V[k][j] is row k, column j. */
+static void to_double(const shz_mat4x4_t *m, double V[4][4]) {
+    const float *cols = (const float *)(const void *)m->col;
+    int j, k;
+
+    for (j = 0; j < 4; j++)
+        for (k = 0; k < 4; k++)
+            V[k][j] = (double)cols[4 * j + k];
+}
+
+/* The six planes in double: each view-space plane q, its world part V^T q, scaled to a unit
+   normal. */
+static void ref_planes(const double V[4][4], double kx, double ky, double near, double far,
+                       double out[6][4]) {
+    const double q[6][4] = {
+        { 1, 0, kx, 0 }, { -1, 0, kx, 0 }, { 0, 1, ky, 0 },
+        { 0, -1, ky, 0 }, { 0, 0, 1, -near }, { 0, 0, -1, far },
+    };
+    int i, j, k;
+
+    for (i = 0; i < 6; i++) {
+        double w[4], len;
+
+        for (j = 0; j < 4; j++) {
+            w[j] = 0.0;
+            for (k = 0; k < 4; k++)
+                w[j] += q[i][k] * V[k][j];
+        }
+        len = sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        for (j = 0; j < 4; j++)
+            out[i][j] = w[j] / len;
+    }
+}
+
+/* Random unit quaternion, turned into a rotation matrix. */
+static void random_rotation(double R[3][3]) {
+    double a, b, c, d, n;
+
+    do {
+        a = t_frand(-1, 1);
+        b = t_frand(-1, 1);
+        c = t_frand(-1, 1);
+        d = t_frand(-1, 1);
+        n = sqrt(a * a + b * b + c * c + d * d);
+    } while (n < 0.1);
+    a /= n;
+    b /= n;
+    c /= n;
+    d /= n;
+    R[0][0] = 1 - 2 * (c * c + d * d);
+    R[0][1] = 2 * (b * c - a * d);
+    R[0][2] = 2 * (b * d + a * c);
+    R[1][0] = 2 * (b * c + a * d);
+    R[1][1] = 1 - 2 * (b * b + d * d);
+    R[1][2] = 2 * (c * d - a * b);
+    R[2][0] = 2 * (b * d - a * c);
+    R[2][1] = 2 * (c * d + a * b);
+    R[2][2] = 1 - 2 * (b * b + c * c);
+}
+
+static float component(shz_vec4_t v, int k) {
+    return k == 0 ? v.x : k == 1 ? v.y : k == 2 ? v.z : v.w;
+}
+
+/* Plane i (0..5), part j, as stored: planes 0..3 are the four rows of six.side, planes 4 and 5
+   are the caps. */
+static float stored(const ksma_planes6_t *p, int i, int j) {
+    if (i < 4)
+        return component(p->side.rows.col[j], i);
+    return component(p->cap[i - 4], j);
+}
+
+/* The outcode of a point (a sphere of radius 0) against the stored planes. */
+static unsigned sphere_out(const ksma_planes6_t *p, float x, float y, float z) {
+    return KSMA_SPHERE_OUT(ksma_planes6_sphere(p, shz_vec3_init(x, y, z), 0.0f));
+}
+
+static void test_from_view(void) {
+    static ksma_planes6_t six;
+    /* in units of 2^-20 of (1 + far + 200): the largest number the build holds */
+    double worst_part = 0.0;
+    int trial, i, j, dist_fail = 0, points_checked = 0;
+
+    /* a worked case: identity view, focal 1, half sizes 1, near 1, far 3: the left plane is (1,
+       0, 1) / sqrt 2 */
+    {
+        shz_mat4x4_t id;
+        double R[3][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+        double t[3] = { 0, 0, 0 };
+
+        make_view(&id, R, t);
+        ksma_planes6_from_view(&six, &id, 1.0f, 1.0f, 1.0f, 1.0f, 3.0f);
+        ksma_planes6_load(&six);
+        T_CHECK(sphere_out(&six, 0.0f, 0.0f, 2.0f) == 0u, "identity: (0, 0, 2) is inside");
+        T_CHECK(sphere_out(&six, 3.0f, 0.0f, 2.0f) == 0x2u,
+                "identity: (3, 0, 2) is behind only the right plane (bit 1)");
+        T_CHECK(sphere_out(&six, 0.0f, 0.0f, 0.5f) == 0x10u,
+                "identity: (0, 0, 0.5) is in front of the near plane (bit 4)");
+        T_CHECK(sphere_out(&six, 0.0f, 0.0f, 4.0f) == 0x20u,
+                "identity: (0, 0, 4) is past the far plane (bit 5)");
+    }
+
+    for (trial = 0; trial < 3000; trial++) {
+        shz_mat4x4_t view;
+        double R[3][3], t[3], V[4][4], ref[6][4];
+        const double focal = (double)t_frand(100.0f, 800.0f);
+        const double half_w = (double)t_frand(100.0f, 400.0f);
+        const double half_h = (double)t_frand(80.0f, 300.0f);
+        const double near = (double)t_frand(0.05f, 5.0f);
+        const double far = near + (double)t_frand(5.0f, 1000.0f);
+        int n;
+
+        random_rotation(R);
+        for (i = 0; i < 3; i++)
+            t[i] = (double)t_frand(-50.0f, 50.0f);
+        make_view(&view, R, t);
+        to_double(&view, V);
+        ref_planes(V, half_w / focal, half_h / focal, near, far, ref);
+        ksma_planes6_from_view(&six, &view, (float)focal, (float)half_w, (float)half_h,
+                               (float)near, (float)far);
+        ksma_planes6_load(&six);
+
+        for (i = 0; i < 6; i++) {
+            for (j = 0; j < 4; j++) {
+                const double scale = 1.0 + far + 200.0;
+                const double e = fabs((double)stored(&six, i, j) - ref[i][j])
+                                 / (scale * 9.5367431640625e-07);
+
+                if (e > worst_part)
+                    worst_part = e;
+            }
+        }
+
+        /* points well off every plane: the stored planes and the double planes give the same
+           verdict */
+        for (n = 0; n < 40; n++) {
+            const float pf[3] = { t_frand(-300.0f, 300.0f), t_frand(-300.0f, 300.0f),
+                                  t_frand(-300.0f, 300.0f) };
+            const double ph[4] = { (double)pf[0], (double)pf[1], (double)pf[2], 1.0 };
+            double minimum = 1e30;
+            int neg = 0, k;
+            unsigned out_mask;
+
+            for (i = 0; i < 6; i++) {
+                double d = 0.0;
+
+                for (k = 0; k < 4; k++)
+                    d += ref[i][k] * ph[k];
+                if (d < minimum)
+                    minimum = d;
+                if (d < 0.0)
+                    neg = 1;
+            }
+            out_mask = KSMA_SPHERE_OUT(
+                ksma_planes6_sphere(&six, shz_vec3_init(pf[0], pf[1], pf[2]), 0.0f));
+            if (fabs(minimum) > 1e-3) {
+                points_checked++;
+                if ((out_mask != 0u) != (neg != 0))
+                    dist_fail++;
+            }
+        }
+    }
+
+    T_CHECK(worst_part < 1.0, "stored planes: worst part is %g of the 2^-20 bound", worst_part);
+    T_CHECK(dist_fail == 0, "points off every plane: stored and double frustum disagree (%d)",
+            dist_fail);
+    T_CHECK(points_checked > 50000, "the point sweep is large enough (%d points)", points_checked);
+    printf("planes6_from_view: %d points away from the planes, %d disagreements; "
+           "worst part %g of the 2^-20 bound\n", points_checked, dist_fail, worst_part);
+}
+
 int main(void) {
     static ksma_planes6_t six;        /* static: on a multiple of 8 (16 on the host) */
     static ksma_planes4_t four;
@@ -182,5 +365,6 @@ int main(void) {
         }
     }
 
+    test_from_view();
     return t_done("planes_test");
 }

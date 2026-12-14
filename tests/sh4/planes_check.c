@@ -149,10 +149,144 @@ static void test_planes6(void) {
     printf("planes6: SH-4 loop == C form == single routine on the SH-4; classes exact outside the bound\n");
 }
 
+/* -- the camera's planes (ksma_planes6_from_view) as the SH-4 builds them, against a
+   double-precision build -- */
+
+/* The view in double: V[r][c] is row r of column c of the record's column-major matrix. */
+static void view_double(const float *v16, double V[4][4]) {
+    int c, r;
+
+    for (c = 0; c < 4; c++)
+        for (r = 0; r < 4; r++)
+            V[r][c] = (double)v16[4 * c + r];
+}
+
+/* The six planes in double: each view-space plane q, its world part V^T q, scaled to a unit
+   normal. */
+static void ref_view_planes(const double V[4][4], double kx, double ky, double near, double far,
+                            double out[6][4]) {
+    const double q[6][4] = {
+        { 1, 0, kx, 0 }, { -1, 0, kx, 0 }, { 0, 1, ky, 0 },
+        { 0, -1, ky, 0 }, { 0, 0, 1, -near }, { 0, 0, -1, far },
+    };
+    int i, j, k;
+
+    for (i = 0; i < 6; i++) {
+        double w[4], len;
+
+        for (j = 0; j < 4; j++) {
+            w[j] = 0.0;
+            for (k = 0; k < 4; k++)
+                w[j] += q[i][k] * V[k][j];
+        }
+        len = sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        for (j = 0; j < 4; j++)
+            out[i][j] = w[j] / len;
+    }
+}
+
+/* Random unit quaternion, turned into a rotation matrix. */
+static void random_view_rotation(double R[3][3]) {
+    double a, b, c, d, n;
+
+    do {
+        a = t_frand(-1, 1);
+        b = t_frand(-1, 1);
+        c = t_frand(-1, 1);
+        d = t_frand(-1, 1);
+        n = sqrt(a * a + b * b + c * c + d * d);
+    } while (n < 0.1);
+    a /= n;
+    b /= n;
+    c /= n;
+    d /= n;
+    R[0][0] = 1 - 2 * (c * c + d * d);
+    R[0][1] = 2 * (b * c - a * d);
+    R[0][2] = 2 * (b * d + a * c);
+    R[1][0] = 2 * (b * c + a * d);
+    R[1][1] = 1 - 2 * (b * b + d * d);
+    R[1][2] = 2 * (c * d - a * b);
+    R[2][0] = 2 * (b * d - a * c);
+    R[2][1] = 2 * (c * d + a * b);
+    R[2][2] = 1 - 2 * (b * b + c * c);
+}
+
+static void test_view(void) {
+    /* 2^-20: the bound is this, times 1 + far + 200 */
+    static const double BOUND_UNIT = 9.5367431640625e-07;
+    double worst = 0.0;
+    unsigned fails = 0;
+    int trial;
+
+    for (trial = 0; trial < 300; trial++) {
+        const uint32_t aj = ram(sizeof(job_planes6_view_t), 4, 0);
+        job_planes6_view_t *job = (job_planes6_view_t *)host(aj, sizeof *job);
+        double R[3][3], t[3], V[4][4], ref[6][4], scale;
+        float keep[24];
+        uint32_t c, r;
+        int i, k;
+
+        random_view_rotation(R);
+        for (i = 0; i < 3; i++)
+            t[i] = (double)t_frand(-50.0f, 50.0f);
+        for (c = 0; c < 3; c++)
+            for (r = 0; r < 3; r++)
+                job->view[4 * c + r] = (float)R[r][c];
+        for (r = 0; r < 3; r++)
+            job->view[12 + r] = (float)t[r];
+        job->view[3] = 0.0f;
+        job->view[7] = 0.0f;
+        job->view[11] = 0.0f;
+        job->view[15] = 1.0f;
+        job->focal = t_frand(100.0f, 800.0f);
+        job->half_w = t_frand(100.0f, 400.0f);
+        job->half_h = t_frand(80.0f, 300.0f);
+        job->near = t_frand(0.05f, 5.0f);
+        job->far = job->near + t_frand(5.0f, 1000.0f);
+
+        /* the reference from the float values the SH-4 is given: only the routine's own error is
+           measured */
+        view_double(job->view, V);
+        ref_view_planes(V, (double)job->half_w / (double)job->focal,
+                        (double)job->half_h / (double)job->focal,
+                        (double)job->near, (double)job->far, ref);
+        scale = (1.0 + (double)job->far + 200.0) * BOUND_UNIT;
+
+        for (k = 0; k < 24; k++)
+            job->out[k] = 1234.5f;
+        call("_t_planes6_from_view", aj);
+        memcpy(keep, job->out, sizeof keep);
+        for (k = 0; k < 24; k++)
+            job->out[k] = -77.0f;   /* a second run from other garbage gives the same bits */
+        call("_t_planes6_from_view", aj);
+        T_CHECK(!memcmp(keep, job->out, sizeof keep),
+                "planes6_from_view: a second run gave other bits");
+
+        for (i = 0; i < 6; i++) {
+            for (k = 0; k < 4; k++) {
+                /* planes 0..3 are the four rows (column k holds component k of each); planes 4,
+                   5 the caps */
+                const float got = i < 4 ? job->out[4 * k + i] : job->out[16 + 4 * (i - 4) + k];
+                const double e = fabs((double)got - ref[i][k]) / scale;
+
+                if (e > worst)
+                    worst = e;
+                if (e > 1.0)
+                    fails++;
+            }
+        }
+        sh4_alloc_reset(S);
+    }
+    T_CHECK(fails == 0, "planes6_from_view: %u parts outside the 2^-20 bound", fails);
+    printf("planes6_from_view: SH-4 worst part %g of the 2^-20 bound\n", worst);
+}
+
+
 int main(int argc, char **argv) {
     const int rc = check_open(argc, argv);
     if (rc) return rc;
     test_planes4();
     test_planes6();
+    test_view();
     return t_done("planes_check");
 }

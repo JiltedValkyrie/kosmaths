@@ -17,4 +17,12 @@
 typedef struct { uint32_t planes, points, stride, count, codes_asm, codes_c, ret_asm, ret_c; } job_planes4_t;
 typedef struct { uint32_t planes, spheres, stride, count, out_asm, out_c, single; } job_planes6_t;
 
+/* A camera: the view matrix (16 floats, column major), the picture and the clip distances. out:
+   the six planes as ksma_planes6_t holds them (24 floats: planes 0..3 as four rows, then planes
+   4 and 5). */
+typedef struct {
+    float view[16], focal, half_w, half_h, near, far;
+    float out[24];
+} job_planes6_view_t;
+
 #endif /* PLANES_JOBS_H */

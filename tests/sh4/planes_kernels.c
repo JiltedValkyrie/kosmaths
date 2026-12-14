@@ -36,3 +36,22 @@ void t_planes6(job_planes6_t *j) {
         single[i] = ksma_planes6_sphere(planes, shz_vec3_init(s[0], s[1], s[2]), s[3]);
     }
 }
+
+/* The camera's planes: the record's matrix as columns, the planes built by
+   ksma_planes6_from_view, then copied out as floats. Static: the matrix and the planes sit on an
+   8-byte boundary, which a stack slot need not. */
+void t_planes6_from_view(job_planes6_view_t *j) {
+    static shz_mat4x4_t view;
+    static ksma_planes6_t planes;
+    const float *raw = (const float *)(const void *)&planes;
+    int k;
+
+    for (k = 0; k < 4; k++) {
+        const float *c = j->view + 4 * k;
+
+        view.col[k] = shz_vec4_init(c[0], c[1], c[2], c[3]);
+    }
+    ksma_planes6_from_view(&planes, &view, j->focal, j->half_w, j->half_h, j->near, j->far);
+    for (k = 0; k < 24; k++)
+        j->out[k] = raw[k];
+}
