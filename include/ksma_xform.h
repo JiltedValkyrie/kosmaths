@@ -54,8 +54,6 @@
 #ifndef KSMA_XFORM_H
 #define KSMA_XFORM_H
 
-#include <string.h>
-
 #include "ksma_cdefs.h"
 #include "ksma_fill.h"
 
