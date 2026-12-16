@@ -13,6 +13,8 @@
      (a mesh across the near plane, and a mesh in front forced down that path), and the pattern
      is unchanged afterwards
    - a sphere given by the caller is taken as given
+   - ksma_mesh_set_clip: the clipped path sends the second header, and with the CPU cull no
+     triangle that faces away is sent while every one that faces the eye still is
    - ksma_mesh_validate returns 0 for a good source and the code of the first fault otherwise
    - adopt refuses what bake refuses, and a misaligned array or a bad sphere, and then leaves
      the mesh as it was
@@ -156,7 +158,8 @@ static void check_round(const ksma_mesh_view_t *v, float z_lo, float z_hi, int h
             && a.vtx_count == b.vtx_count && a.strips_len == b.strips_len, "counts as bake");
     T_CHECK(a.centre[0] == b.centre[0] && a.centre[1] == b.centre[1]
             && a.centre[2] == b.centre[2] && a.radius == b.radius, "sphere as bake");
-    T_CHECK(same(a.hdr.w, b.hdr.w, KSMA_MESH_HDR_WORDS), "header as bake");
+    T_CHECK(a.hdr == (const uint32_t *)hdr && b.hdr == a.hdr && a.hdr_clip == NULL
+            && a.flags == 0u, "the header is shared, not copied");
 
     pa = (uintptr_t)out_a;
     pb = (uintptr_t)out_b;
@@ -277,6 +280,117 @@ static void check_validate(void) {
             "validate: a strip past the list's end");
 }
 
+static int facing_of(const float *a, const float *b, const float *c, int *flat);
+
+/* Counts the triangles of a drawn stream (a header, then vertices) that face the eye and that
+   face away, each read as the tile accelerator reads it and turned back to view space; the
+   triangles too flat to judge are not counted. */
+static void count_facing(const ksma_mesh_view_t *v, const uint32_t *w, uint32_t words,
+                         uint32_t *front, uint32_t *back) {
+    const ksma_strips_vtx_t *o =
+        (const ksma_strips_vtx_t *)(const void *)(w + KSMA_MESH_HDR_WORDS);
+    const uint32_t n = (words - KSMA_MESH_HDR_WORDS) / 8u;
+    uint32_t start = 0u;
+    uint32_t i;
+
+    for (i = 0u; i < n; i++) {
+        if (i >= start + 2u) {
+            const uint32_t j = i - start - 2u;
+            const ksma_strips_vtx_t *p[3];
+            float c[3][3];
+            int flat;
+            uint32_t k;
+
+            p[0] = (j & 1u) ? &o[i - 1u] : &o[i - 2u];
+            p[1] = (j & 1u) ? &o[i - 2u] : &o[i - 1u];
+            p[2] = &o[i];
+            for (k = 0u; k < 3u; k++) {
+                c[k][2] = v->zs / p[k]->z;
+                c[k][0] = (p[k]->x - v->cx) * c[k][2] / v->sx;
+                c[k][1] = (v->cy - p[k]->y) * c[k][2] / v->sy;
+            }
+            if (facing_of(c[0], c[1], c[2], &flat) && !flat) {
+                (*front)++;
+            } else if (!flat) {
+                (*back)++;
+            }
+        }
+        if (o[i].flags == KSMA_MESH_VERTEX_EOL) {
+            start = i + 1u;
+        }
+    }
+}
+
+/* The facing of (a, b, c) as the walk tests it; *flat set when it is too small to judge.
+   An independent reference: the triple product written out by hand, not through
+   ksma_strips_front_c or the library's own tests. */
+static int facing_of(const float *a, const float *b, const float *c, int *flat) {
+    const float nx = b[1] * c[2] - b[2] * c[1];
+    const float ny = b[2] * c[0] - b[0] * c[2];
+    const float nz = b[0] * c[1] - b[1] * c[0];
+    const float d = nx * a[0] + ny * a[1] + nz * a[2];
+    const float scale = (shz_fabsf(nx) + shz_fabsf(ny) + shz_fabsf(nz))
+                        * (shz_fabsf(a[0]) + shz_fabsf(a[1]) + shz_fabsf(a[2]));
+
+    *flat = shz_fabsf(d) <= 1.0e-3f * scale;
+    return d > 0.0f;
+}
+
+/* ksma_mesh_set_clip: the clipping path sends hdr_clip (hdr when NULL), the fast path always
+   hdr; with cpu_cull the clipping path sends no triangle that faces away, and every one that
+   faces the eye still is. The fast path ignores the flag. */
+static void check_set_clip(const ksma_mesh_view_t *v) {
+    static uint32_t hdr_clip[KSMA_MESH_HDR_WORDS] __attribute__((aligned(32)));
+    static ksma_mesh_t plain;
+    static ksma_mesh_t culled;
+    uint32_t back_off_total = 0u;
+    uint32_t round;
+    uint32_t i;
+
+    for (i = 0u; i < KSMA_MESH_HDR_WORDS; i++) {
+        hdr_clip[i] = 0x90000000u + i;
+    }
+    for (round = 0u; round < ROUNDS; round++) {
+        uint32_t n_off;
+        uint32_t n_on;
+        uint32_t front_off = 0u;
+        uint32_t back_off = 0u;
+        uint32_t front_on = 0u;
+        uint32_t back_on = 0u;
+
+        make_mesh(5.0f, 10.0f);
+        T_CHECK(ksma_mesh_adopt(&plain, mine, NV, list, list_len, hdr, NULL), "adopt plain");
+        T_CHECK(ksma_mesh_adopt(&culled, mine, NV, list, list_len, hdr, NULL), "adopt culled");
+        T_CHECK(ksma_mesh_set_clip(&culled, hdr_clip, 1), "set_clip");
+        T_CHECK(culled.hdr_clip == hdr_clip
+                && (culled.flags & KSMA_MESH_FLAG_CPU_CULL) && plain.flags == 0u,
+                "set_clip sets the header and the flag");
+        T_CHECK(draw(&plain, v, KSMA_MESH_DRAW_AUTO, out_a, &n_off) == KSMA_MESH_FAST
+                && same(out_a, hdr, KSMA_MESH_HDR_WORDS), "fast path sends hdr");
+        T_CHECK(draw(&culled, v, KSMA_MESH_DRAW_AUTO, out_b, &n_on) == KSMA_MESH_FAST
+                && n_on == n_off && same(out_b, out_a, n_off),
+                "fast path: the same words with hdr_clip and the cull set as without");
+        T_CHECK(draw(&plain, v, KSMA_MESH_DRAW_FALLBACK, out_a, &n_off) == KSMA_MESH_CLIPPED
+                && same(out_a, hdr, KSMA_MESH_HDR_WORDS), "clipped path sends hdr by default");
+        T_CHECK(draw(&culled, v, KSMA_MESH_DRAW_FALLBACK, out_b, &n_on) == KSMA_MESH_CLIPPED
+                && same(out_b, hdr_clip, KSMA_MESH_HDR_WORDS), "clipped path sends hdr_clip");
+        count_facing(v, out_a, n_off, &front_off, &back_off);
+        count_facing(v, out_b, n_on, &front_on, &back_on);
+        T_CHECK(back_on == 0u, "cpu cull: no back face sent (%u)", (unsigned)back_on);
+        T_CHECK(front_on == front_off, "cpu cull: every front face still sent (%u of %u)",
+                (unsigned)front_on, (unsigned)front_off);
+        back_off_total += back_off;
+        T_CHECK(ksma_mesh_set_clip(&culled, NULL, 0), "set_clip back to none");
+        T_CHECK(culled.hdr_clip == NULL && culled.flags == 0u, "set_clip back to none");
+        /* a misaligned header is refused, in every build, and nothing changes */
+        T_CHECK(!ksma_mesh_set_clip(&culled, (const uint8_t *)hdr_clip + 2, 1)
+                && culled.hdr_clip == NULL && culled.flags == 0u,
+                "set_clip refuses a misaligned header");
+    }
+    T_CHECK(back_off_total > 100u, "the meshes had back faces to cull (%u)",
+            (unsigned)back_off_total);
+}
+
 int main(void) {
     const ksma_mesh_view_t view = test_view();
     shz_mat4x4_t id;
@@ -297,5 +411,6 @@ int main(void) {
     check_given_sphere();
     check_refusals();
     check_validate();
+    check_set_clip(&view);
     return t_done("meshadopt_test");
 }

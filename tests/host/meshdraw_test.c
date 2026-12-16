@@ -122,7 +122,7 @@ static uint32_t one_walk(const ksma_mesh_t *m, const ksma_mesh_view_t *v) {
 
     ksma_mesh_view4_(&v4, v);
     ksma_project_vertices_c(xf, codes, argb, m->vtx, 32u, m->vtx_count, &v4, 1, 0);
-    ksma_mesh_walk_set_(&s, v, &(ksma_mesh_scratch_t){ xf, codes, argb, MAX_LIST });
+    ksma_mesh_walk_set_(&s, m, v, &(ksma_mesh_scratch_t){ xf, codes, argb, MAX_LIST });
     ksma_strips_begin(&s, m->strips, m->strips_len, 30000u, 2u);
     while (ksma_strips_walk_c(&s, &a, 0)) {
         s.budget -= ksma_strips_near_clip(&s, &a, 0, v->clip.near_z);
@@ -186,7 +186,7 @@ static void check_six_each(const ksma_mesh_view_t *v) {
     budget = need;
     T_CHECK(draw(&m, v, &budget, KSMA_MESH_DRAW_AUTO, &n) == KSMA_MESH_CLIPPED,
             "exactly the worst case's need");
-    T_CHECK(n == 8u + nr && same(out, m.hdr.w, 8u) && same(out + 8u, ref, nr),
+    T_CHECK(n == 8u + nr && same(out, m.hdr, 8u) && same(out + 8u, ref, nr),
             "worst case: the words of one walk");
     T_CHECK(budget == KSMA_MESH_WALK_RESERVE, "worst case: budget left %u", budget);
 }
@@ -255,7 +255,7 @@ static void check_long_strip(const ksma_mesh_view_t *v) {
     ksma_mesh_send_c(&m, v, &a, 0);
     T_CHECK(draw(&m, v, &budget, KSMA_MESH_DRAW_FALLBACK, &n) == KSMA_MESH_CLIPPED,
             "long strip forced down the clipping path");
-    T_CHECK(same(out, m.hdr.w, 8u), "long strip header");
+    T_CHECK(same(out, m.hdr, 8u), "long strip header");
     T_CHECK(BIG_BUDGET - budget == (n - 8u) / 8u, "long strip budget drop");
     T_CHECK(BIG_BUDGET - budget <= ksma_mesh_fallback_need(&m), "long strip within need");
     for (k = 0; k < (n - 8u) / 8u && ok; k++) {

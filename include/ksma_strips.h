@@ -41,11 +41,11 @@
        counted), then each triangle adds its third (budget - 1, one triangle counted). The
        last vertex of a run is held back until the next is known, so it goes out with the
        end-of-strip flag. A run also ends at its strip's end.
-       The tile accelerator reads a run's first triangle as even, and its cull mode goes by
-       that winding. So an odd triangle that would start a run (after a rejected or handed-back
-       one) is sent alone as b a c, c with the end-of-strip flag (budget - 3, one strip and one
-       triangle counted), and the next triangle starts a new run. Every triangle sent then
-       winds as its source triangle does.
+       The tile accelerator takes the first triangle of a run as an even one, and its cull
+       mode goes by that winding. So an odd triangle that would start a run (after a rejected
+       or handed-back one) is sent alone as the vertices b, a, c, with the end-of-strip flag
+       on c (budget - 3, one strip and one triangle counted), and the next triangle starts a
+       new run. Every triangle sent then winds as its source triangle does.
     The walk stops when the list ends or when budget is not above reserve (checked before
     every triangle and every strip), and then returns 0.
 

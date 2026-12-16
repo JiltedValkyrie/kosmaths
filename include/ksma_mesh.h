@@ -8,8 +8,8 @@
 
 /** \file    ksma_mesh.h
     \brief   A mesh baked once at load time into 32-byte vertex records and a strip list, with a
-             bounding sphere and its own polygon header, ready for a fast send path that needs
-             no clipping and for the clipping path the library already has.
+             bounding sphere and a pointer to a polygon header, ready for a fast send path that
+             needs no clipping and for the clipping path the library already has.
 
     This part of the header holds the types, the bake, ksma_mesh_adopt (an indexed mesh over
     the caller's own arrays, without a copy), the sphere test (ksma_mesh_classify),
@@ -56,23 +56,26 @@
     The strip list: strips one after another, each a 16-bit count n (3 or more), then n 16-bit
     record indices: the index list ksma_strips walks.
 
-    Winding. A strip is sent in the order it is stored, and the tile accelerator reads it from
-    its first vertex: triangle 0 is (v0, v1, v2) as sent, triangle 1 is (v1, v2, v3) with its
-    first two corners swapped, triangle 2 is (v2, v3, v4) as sent, and so on, so every odd
-    triangle is swapped back. A strip of consistently wound triangles therefore keeps one
-    winding all along. A header whose culling is PVR_CULLING_CW drops the triangles that run
-    clockwise on the screen and keeps the counter-clockwise ones (screen x to the right, y up
-    as the viewer sees it). So a strip must be stored so that its even triangles, as sent, run
-    counter-clockwise on the screen when they face the eye. Example, five vertices on the screen
+    Winding. A strip is sent in the order it is stored. The tile accelerator reads triangle 0
+    as (v0, v1, v2) and swaps the first two corners of each odd triangle before it draws it:
+    triangle 1 is (v2, v1, v3), triangle 2 is (v2, v3, v4), triangle 3 is (v4, v3, v5), and so
+    on. A strip of consistently wound triangles therefore keeps one winding all along. A header
+    whose culling is PVR_CULLING_CW makes the chip drop the triangles that run clockwise in the
+    picture and keep the counter-clockwise ones, with x to the right and y up as the viewer
+    sees it. The y word in the vertex sent to the chip is measured down the screen
+    (cy - y sy / z), but the rule is about the picture, not about those words. So a strip must
+    be stored so that its even triangles, in the order sent, run counter-clockwise in the
+    picture when they face the eye. Example, five vertices on the screen
     v0 (0,0), v1 (1,0), v2 (0,1), v3 (1,1), v4 (0,2): triangle 0 (v0 v1 v2), triangle 1 (v2 v1
     v3, swapped) and triangle 2 (v2 v3 v4) all run counter-clockwise, so all three face the eye
-    and are kept; the same strip stored in the mirror order is all clockwise and all dropped.
-    The same holds for the indexed form: its strip list is the order sent. The facing test of
-    the strip walk is the same rule in view space (x right, y up, z away): a triangle (a, b, c)
-    faces the eye when a . (b x c) > 0, with the odd triangles taken swapped, as the walk takes
-    them. The clipping path keeps every triangle's winding even when it drops a triangle in the
-    middle of a strip: a triangle that would start a run on an odd place is sent on its own,
-    swapped. The matrix must not mirror the mesh, or every facing reverses.
+    and are kept; the same strip stored in the opposite vertex order (v4 v3 v2 v1 v0) runs
+    clockwise in every triangle, and all of them are dropped. The same holds for the indexed
+    form: its strip list is the order sent. The facing test of the CPU cull
+    (ksma_mesh_set_clip) is the same rule in view space (x right, y up, z away): a triangle
+    (a, b, c) faces the eye when a . (b x c) > 0, with each odd triangle taken swapped, as the
+    chip takes it. The clipping path keeps every triangle's winding even when it drops a
+    triangle in the middle of a strip: a triangle that would start a run on an odd place is sent
+    on its own, swapped. The matrix must not mirror the mesh, or every facing reverses.
 
     Two forms, chosen per mesh when it is baked:
     - KSMA_MESH_STRIPS (the default): the records in the order they are sent, a vertex shared
@@ -96,11 +99,11 @@
     those arrays, so they must outlive it.
 
     Alignment: the records on a multiple of 32 (their type sees to it); the strip lists on a
-    multiple of 2; the header on a multiple of 4. The bake copies with 4-byte accesses.
+    multiple of 2; the header on a multiple of 4 (it is read a word at a time).
 
-    Bit-identical: the bake copies words as they are; nothing is rounded but the sphere.
+    Bit-identical: the header is sent as its words are; nothing is rounded but the sphere.
 
-    Version: v0.10
+    Version: v0.11
     The effect: nothing on screen by itself. The mesh layout the fast send path reads.
     Use it for: world geometry and unskinned models stored as triangle strips, drawn with one
       matrix each.
@@ -159,8 +162,13 @@ typedef char ksma_mesh_chk_vtx_u_[offsetof(ksma_mesh_vtx_t, u) == 12u ? 1 : -1];
 typedef char ksma_mesh_chk_vtx_argb_[offsetof(ksma_mesh_vtx_t, argb) == 20u ? 1 : -1];
 typedef char ksma_mesh_chk_vtx_cmd_[offsetof(ksma_mesh_vtx_t, cmd) == 24u ? 1 : -1];
 
+/** \brief The bit of ksma_mesh_t::flags that makes the clipping path drop the triangles that
+    face away on the CPU, so they are not sent. Set by ksma_mesh_set_clip. */
+#define KSMA_MESH_FLAG_CPU_CULL 1u
+
 /** \brief A compiled polygon header (KallistiOS's pvr_poly_hdr_t, or any 32 bytes the tile
-    accelerator takes as one), aligned to 32. */
+    accelerator takes as one), aligned to 32. A header a mesh points at needs 4-byte alignment
+    at least (it is read a word at a time), and 32 is fine. */
 typedef struct ksma_mesh_hdr {
     uint32_t w[KSMA_MESH_HDR_WORDS];
 } __attribute__((aligned(32))) ksma_mesh_hdr_t;
@@ -168,7 +176,13 @@ typedef struct ksma_mesh_hdr {
 /** \brief A baked mesh. Filled by ksma_mesh_bake or ksma_mesh_adopt; the caller reads it, never
     writes it. */
 typedef struct ksma_mesh {
-    ksma_mesh_hdr_t hdr;          /**< \brief Sent before the mesh's first vertex. */
+    /** \brief The header sent before the mesh's first vertex, on the fast path, and on the
+        clipping path unless hdr_clip is set. Shared, not copied: see ksma_mesh_bake. */
+    const uint32_t *hdr;
+    /** \brief The header the clipping path sends (eight words), or NULL for hdr
+        (ksma_mesh_set_clip). */
+    const uint32_t *hdr_clip;
+    uint32_t flags;               /**< \brief KSMA_MESH_FLAG_ bits (ksma_mesh_set_clip). */
     const ksma_mesh_vtx_t *vtx;   /**< \brief The records. */
     const uint16_t *strips;       /**< \brief The strip list, indices into vtx. */
     uint32_t vtx_count;           /**< \brief Records in vtx. */
@@ -418,49 +432,38 @@ SHZ_INLINE void ksma_mesh_sphere_(ksma_mesh_t *mesh) SHZ_NOEXCEPT {
     mesh->radius = (shz_sqrtf(far2) + size * KSMA_MESH_RADIUS_SIZE) * KSMA_MESH_RADIUS_GROW;
 }
 
-/** \brief Copies a polygon header, eight words, as eight plain stores. A loop here would be
-    turned into a call to memcpy. */
-SHZ_INLINE void ksma_mesh_copy_hdr_(shz_alias_uint32_t *d, const uint32_t *s) SHZ_NOEXCEPT {
-    d[0] = s[0];
-    d[1] = s[1];
-    d[2] = s[2];
-    d[3] = s[3];
-    d[4] = s[4];
-    d[5] = s[5];
-    d[6] = s[6];
-    d[7] = s[7];
-}
-
 /** \brief Bakes `src` into `vtx` (vtx_cap records, on a multiple of 32 by their type) and
     `strips` (strips_cap entries, on a multiple of 2) in `form`, and fills `mesh` to point at
-    them, with the bounding sphere and a copy of the 32-byte header `hdr` (on a multiple of 4).
+    them, with the bounding sphere and the 32-byte polygon header `hdr`, which the mesh points
+    at and does not copy (see "The header" below).
     The capacities must be at least what ksma_mesh_bake_size gives. Returns 1 when baked; 0
-    when the source is not a valid strip mesh for the form, a capacity is too small or a
-    pointer is NULL, and then nothing is written. The source is checked as ksma_mesh_validate
-    does, so its records must be on a multiple of 32 and its strip list on a multiple of 2.
+    when the source is not a valid strip mesh for the form, a capacity is too small, a
+    pointer is NULL or `hdr` is not on a multiple of 4, and then nothing is written. The
+    source is checked as ksma_mesh_validate does, so its records must be on a multiple of 32
+    and its strip list on a multiple of 2.
     Load time only: it walks the list twice. */
 SHZ_INLINE int ksma_mesh_bake(ksma_mesh_t *SHZ_RESTRICT mesh, ksma_mesh_vtx_t *SHZ_RESTRICT vtx,
                               uint32_t vtx_cap, uint16_t *SHZ_RESTRICT strips,
                               uint32_t strips_cap, const ksma_mesh_src_t *src, uint32_t form,
                               const void *hdr) SHZ_NOEXCEPT {
-    const uint32_t *hw = (const uint32_t *)hdr;
     uint32_t vtx_n;
     uint32_t strips_n;
 
-    if (!mesh || !vtx || !strips || !src || !hdr
+    if (!mesh || !vtx || !strips || !src || !hdr || !KSMA_IS_ALIGNED(hdr, 4)
         || !ksma_mesh_bake_size(src, form, &vtx_n, &strips_n)
         || vtx_n > vtx_cap || strips_n > strips_cap) {
         return 0;
     }
     KSMA_ASSERT_ALIGNED(vtx, 32);
     KSMA_ASSERT_ALIGNED(strips, 2);
-    KSMA_ASSERT_ALIGNED(hdr, 4);
     if (form == KSMA_MESH_STRIPS) {
         ksma_mesh_bake_strips_(vtx, strips, src);
     } else {
         ksma_mesh_bake_indexed_(vtx, strips, src);
     }
-    ksma_mesh_copy_hdr_(mesh->hdr.w, hw);
+    mesh->hdr = (const uint32_t *)hdr;
+    mesh->hdr_clip = NULL;
+    mesh->flags = 0u;
     mesh->vtx = vtx;
     mesh->strips = strips;
     mesh->vtx_count = vtx_n;
@@ -497,10 +500,10 @@ SHZ_INLINE int ksma_mesh_sphere_ok_(const float *sphere) SHZ_NOEXCEPT {
     clipping path never read or write them (see the record layout above). `strips`: the strip
     list (strips_len entries, on a multiple of 2), each strip at least KSMA_MESH_STRIP_MIN long
     and every index below vtx_count, as ksma_mesh_bake checks. `hdr`: the 32-byte polygon
-    header (on a multiple of 4), copied into the mesh. `sphere`: NULL to work out the bounding
-    sphere from the records as ksma_mesh_bake does, or {cx, cy, cz, r} in model space, taken as
-    given; it must hold every record, grown as the file comment says, or the sphere test can
-    send a mesh that crosses the near plane down the fast path.
+    header, pointed at and not copied (see "The header" below). `sphere`: NULL to work out the
+    bounding sphere from the records as ksma_mesh_bake does, or {cx, cy, cz, r} in model space,
+    taken as given; it must hold every record, grown as the file comment says, or the sphere
+    test can send a mesh that crosses the near plane down the fast path.
 
     The mesh points at the caller's arrays: they must outlive the mesh and must not be moved,
     and their words 0 to 5 and the strip list must not change while the mesh is drawn (change
@@ -511,7 +514,6 @@ SHZ_INLINE int ksma_mesh_sphere_ok_(const float *sphere) SHZ_NOEXCEPT {
 SHZ_INLINE int ksma_mesh_adopt(ksma_mesh_t *SHZ_RESTRICT mesh, const ksma_mesh_vtx_t *vtx,
                                uint32_t vtx_count, const uint16_t *strips, uint32_t strips_len,
                                const void *hdr, const float *sphere) SHZ_NOEXCEPT {
-    const uint32_t *hw = (const uint32_t *)hdr;
     ksma_mesh_src_t src;
     uint32_t send;
     uint32_t strip_n;
@@ -528,7 +530,9 @@ SHZ_INLINE int ksma_mesh_adopt(ksma_mesh_t *SHZ_RESTRICT mesh, const ksma_mesh_v
     if (ksma_mesh_check_(&src, &send, &strip_n) != KSMA_MESH_VALID) {
         return 0;
     }
-    ksma_mesh_copy_hdr_(mesh->hdr.w, hw);
+    mesh->hdr = (const uint32_t *)hdr;
+    mesh->hdr_clip = NULL;
+    mesh->flags = 0u;
     mesh->vtx = vtx;
     mesh->strips = strips;
     mesh->vtx_count = vtx_count;
@@ -544,6 +548,39 @@ SHZ_INLINE int ksma_mesh_adopt(ksma_mesh_t *SHZ_RESTRICT mesh, const ksma_mesh_v
         mesh->centre[i] = sphere[i];
     }
     mesh->radius = sphere[3];
+    return 1;
+}
+
+/** \brief The header.
+
+    The header `hdr` given to ksma_mesh_bake or ksma_mesh_adopt is shared, not copied: meshes
+    of one material can point at one header, and a header costs one word in each mesh. It must
+    stay valid, at the same address, from the bake or adopt until after the mesh's last draw,
+    and must not change while a frame is being drawn. It may be rewritten between scenes, for
+    example after the texture it names was evicted and uploaded again to a new address: every
+    mesh that points at it then sends the new header. It must be on a multiple of 4 (it is read
+    a word at a time); a multiple of 32 is fine.
+
+    ksma_mesh_set_clip gives a mesh its own header and facing test for the clipping path:
+    `hdr_clip` is sent there instead of `hdr` (NULL: `hdr` again), and `cpu_cull` 1 makes the
+    clipping path drop the triangles that face away on the CPU, so they are never sent (0: it
+    sends them all, and the header's cull mode is left to drop them, which works because every
+    triangle sent winds as its source does). A mesh whose surfaces are one-sided can use a
+    header with culling CW on the fast path and NONE on the clipped path with `cpu_cull` 1; a
+    two-sided mesh uses headers with culling NONE and `cpu_cull` 0. `hdr_clip` has the same
+    life as `hdr`. The CPU cull is the clipping path's only: the fast path never tests facing,
+    so a flagged mesh's back faces go out on the fast path and its header's culling mode (CW)
+    drops them there. Call it after bake or adopt, before the first draw; it is cheap.
+    Returns 1; returns 0 and changes nothing when `mesh` is NULL or `hdr_clip` is not on a
+    multiple of 4 (checked in every build, since a misaligned header hangs the SH-4). */
+SHZ_INLINE int ksma_mesh_set_clip(ksma_mesh_t *mesh, const void *hdr_clip,
+                                  int cpu_cull) SHZ_NOEXCEPT {
+    if (!mesh || (hdr_clip && !KSMA_IS_ALIGNED(hdr_clip, 4))) {
+        return 0;
+    }
+    mesh->hdr_clip = (const uint32_t *)hdr_clip;
+    mesh->flags = cpu_cull ? (mesh->flags | KSMA_MESH_FLAG_CPU_CULL)
+                           : (mesh->flags & ~KSMA_MESH_FLAG_CPU_CULL);
     return 1;
 }
 
@@ -1349,9 +1386,22 @@ SHZ_INLINE int ksma_mesh_walk_top_up_(ksma_strips_t *s, uint32_t *held) SHZ_NOEX
     return 1;
 }
 
+/** \brief Copies a polygon header, eight words, as eight plain stores. A loop here would be
+    turned into a call to memcpy. */
+SHZ_INLINE void ksma_mesh_copy_hdr_(shz_alias_uint32_t *d, const uint32_t *s) SHZ_NOEXCEPT {
+    d[0] = s[0];
+    d[1] = s[1];
+    d[2] = s[2];
+    d[3] = s[3];
+    d[4] = s[4];
+    d[5] = s[5];
+    d[6] = s[6];
+    d[7] = s[7];
+}
+
 /** \brief Send the mesh's header to `a` (ring: the store queues, toggled first; otherwise RAM,
     stepped after), its eight words as they are. Returns the next address. */
-SHZ_INLINE uintptr_t ksma_mesh_put_hdr_(const ksma_mesh_hdr_t *hdr, uintptr_t a,
+SHZ_INLINE uintptr_t ksma_mesh_put_hdr_(const uint32_t *hdr, uintptr_t a,
                                         int ring) SHZ_NOEXCEPT {
     shz_alias_uint32_t *o;
 
@@ -1359,7 +1409,7 @@ SHZ_INLINE uintptr_t ksma_mesh_put_hdr_(const ksma_mesh_hdr_t *hdr, uintptr_t a,
         a ^= 32u;
     }
     o = (shz_alias_uint32_t *)a;
-    ksma_mesh_copy_hdr_(o, hdr->w);
+    ksma_mesh_copy_hdr_(o, hdr);
     if (ring) {
         KSMA_STRIPS_SQ_FLUSH_(o);
     } else {
@@ -1384,7 +1434,8 @@ SHZ_INLINE void ksma_mesh_view4_(ksma_view4_t *v4, const ksma_mesh_view_t *view)
 }
 
 /** \brief The walk's fields that come from the view and the scratch. */
-SHZ_INLINE void ksma_mesh_walk_set_(ksma_strips_t *s, const ksma_mesh_view_t *view,
+SHZ_INLINE void ksma_mesh_walk_set_(ksma_strips_t *s, const ksma_mesh_t *mesh,
+                                    const ksma_mesh_view_t *view,
                                     const ksma_mesh_scratch_t *scratch) SHZ_NOEXCEPT {
     s->xf = scratch->xf;
     s->codes = scratch->codes;
@@ -1398,15 +1449,16 @@ SHZ_INLINE void ksma_mesh_walk_set_(ksma_strips_t *s, const ksma_mesh_view_t *vi
     s->reject_mask = KSMA_PROJECT_NEAR | KSMA_PROJECT_X_LO | KSMA_PROJECT_X_HI
                      | KSMA_PROJECT_Y_LO | KSMA_PROJECT_Y_HI;
     s->clip_mask = KSMA_PROJECT_NEAR;
-    s->cull = 0u;
+    s->cull = (mesh->flags & KSMA_MESH_FLAG_CPU_CULL) ? 1u : 0u;
 }
 
 /** \brief The clipping path: every record projected into the scratch with the guard band's
     slopes, then the strip walk, each triangle that crosses the near plane clipped and sent
     whole. A triangle wholly past the near plane or wholly outside one guard plane is dropped.
-    No facing test: the header's cull mode lets the tile accelerator drop back faces, as on the
-    fast path. The budget must be at least ksma_mesh_fallback_need. Returns the next address
-    and takes the vertices sent off *budget.
+    By default no facing test: the header's cull mode lets the tile accelerator drop back
+    faces, as on the fast path. A mesh set with ksma_mesh_set_clip(mesh, hdr, 1) is tested on
+    the CPU and its back faces are not sent. The budget must be at least
+    ksma_mesh_fallback_need. Returns the next address and takes the vertices sent off *budget.
 
     The walk is given the 6 per triangle of ksma_mesh_fallback_need over its reserve, at most
     KSMA_MESH_WALK_MOST at a time; the rest is held back and topped up when the walk stops
@@ -1429,7 +1481,7 @@ SHZ_INLINE uintptr_t ksma_mesh_fallback_(const ksma_mesh_t *mesh, const ksma_mes
     ksma_mesh_view4_(&v4, view);
     ksma_project_vertices(scratch->xf, scratch->codes, scratch->argb, mesh->vtx,
                           sizeof(ksma_mesh_vtx_t), mesh->vtx_count, &v4, 1, 0);
-    ksma_mesh_walk_set_(&s, view, scratch);
+    ksma_mesh_walk_set_(&s, mesh, view, scratch);
     ksma_strips_begin(&s, mesh->strips, mesh->strips_len, KSMA_MESH_WALK_RESERVE,
                       KSMA_MESH_WALK_RESERVE);
     ksma_mesh_walk_top_up_(&s, &held);
@@ -1506,7 +1558,7 @@ SHZ_INLINE int ksma_mesh_draw_to_(const ksma_mesh_t *mesh, const ksma_mesh_view_
         if (*budget < mesh->send_count) {
             return KSMA_MESH_NO_ROOM;
         }
-        a = ksma_mesh_put_hdr_(&mesh->hdr, a, ring);
+        a = ksma_mesh_put_hdr_(mesh->hdr, a, ring);
         if (ring) {
             ksma_mesh_send(mesh, view, &a);
         } else {
@@ -1520,7 +1572,7 @@ SHZ_INLINE int ksma_mesh_draw_to_(const ksma_mesh_t *mesh, const ksma_mesh_view_
         if (*budget < ksma_mesh_fallback_need(mesh)) {
             return KSMA_MESH_NO_ROOM;
         }
-        a = ksma_mesh_put_hdr_(&mesh->hdr, a, ring);
+        a = ksma_mesh_put_hdr_(mesh->hdr_clip ? mesh->hdr_clip : mesh->hdr, a, ring);
         a = ksma_mesh_fallback_(mesh, view, scratch, a, ring, budget, &whole);
     }
     *addr = a;
@@ -1552,14 +1604,14 @@ SHZ_INLINE int ksma_mesh_draw_with(const ksma_mesh_t *mesh, const ksma_mesh_view
     The call runs the sphere test (ksma_mesh_classify with the view's scale), then:
     - KSMA_MESH_CULLED: nothing sent.
     - KSMA_MESH_FAST: the mesh's header, then ksma_mesh_send. Needs a budget of send_count.
-    - KSMA_MESH_CLIPPED: the header, then the clipping path: ksma_project_vertices into the
-      scratch with the guard band's slopes, then ksma_strips_send, with each triangle that
-      crosses the near plane sent through ksma_strips_near_clip. The scratch must hold
-      vtx_count records. Needs a budget of ksma_mesh_fallback_need(mesh): 6 vertices for each
-      triangle, the worst case, checked before anything is sent. The path usually sends far
-      fewer (about 1 a triangle along a strip), so near the end of the budget a clipped mesh
-      can get KSMA_MESH_NO_ROOM although what it would send fits. The budget only takes off
-      what was sent.
+    - KSMA_MESH_CLIPPED: the header (hdr_clip, or hdr when that is NULL), then the clipping
+      path: ksma_project_vertices into the scratch with the guard band's slopes, then
+      ksma_strips_send, with each triangle that crosses the near plane sent through
+      ksma_strips_near_clip. The scratch must hold vtx_count records. Needs a budget of
+      ksma_mesh_fallback_need(mesh): 6 vertices for each triangle, the worst case, checked
+      before anything is sent. The path usually sends far fewer (about 1 a triangle along a
+      strip), so near the end of the budget a clipped mesh can get KSMA_MESH_NO_ROOM although
+      what it would send fits. The budget only takes off what was sent.
     - KSMA_MESH_NO_ROOM: the budget is below what the path needs. Nothing is sent and the
       budget is unchanged: start a new list and call again.
     - KSMA_MESH_REFUSED: see its definition. Calling again does not help.
@@ -1571,8 +1623,8 @@ SHZ_INLINE int ksma_mesh_draw_with(const ksma_mesh_t *mesh, const ksma_mesh_view
     with an older KallistiOS, that is up to the program. A debug build on the SH-4 checks that
     both queues point at the tile accelerator and that `sq` is on 32; a release build does not.
 
-    No allocation. The clipping path always uses FSRRA, so in the FSRRA build a mesh sends the
-    same words by either path. */
+    No allocation. The clipping path always uses FSRRA, so in the FSRRA build, with no hdr_clip
+    and cpu_cull 0, a mesh sends the same words by either path. */
 SHZ_INLINE int ksma_mesh_draw(const ksma_mesh_t *mesh, const ksma_mesh_view_t *view,
                               const ksma_mesh_scratch_t *scratch, uint32_t *sq,
                               uint32_t *budget) SHZ_NOEXCEPT {

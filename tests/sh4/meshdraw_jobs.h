@@ -20,7 +20,9 @@
    written back; how KSMA_MESH_DRAW_AUTO or _FALLBACK; path what the call returned.
    The clip with no room: ok 1 when the walk handed a triangle back; near_sq and near_ram
    what ksma_strips_near_send and ksma_strips_near_clip returned with too little budget,
-   near_fit what ksma_strips_near_send returned with enough. */
+   near_fit what ksma_strips_near_send returned with enough.
+   The bake then sets the mesh's clipping header and CPU cull (ksma_mesh_set_clip): hdr_clip the
+   interpreter's address of a header, or 0 for none, and cpu_cull 0 or 1. */
 typedef struct {
     uint32_t src_vtx;
     uint32_t src_count;
@@ -47,6 +49,8 @@ typedef struct {
     uint32_t near_sq;
     uint32_t near_ram;
     uint32_t near_fit;
+    uint32_t hdr_clip;
+    uint32_t cpu_cull;
 } job_draw_t;
 
 #endif /* MESHDRAW_JOBS_H */

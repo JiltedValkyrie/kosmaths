@@ -49,6 +49,10 @@ void t_draw_prepare(job_draw_t *j) {
             && ksma_mesh_bake(P(ksma_mesh_t *, j->mesh), P(ksma_mesh_vtx_t *, j->vtx),
                               j->vtx_cap, P(uint16_t *, j->list), j->list_cap, &s, j->form,
                               P(const void *, j->hdr));
+    if (j->ok) {
+        ksma_mesh_set_clip(P(ksma_mesh_t *, j->mesh), P(const void *, j->hdr_clip),
+                           (int)j->cpu_cull);
+    }
 }
 
 /* The public call to the store queues. */
@@ -75,7 +79,7 @@ static uintptr_t ref_fallback(const ksma_mesh_t *mesh, const ksma_mesh_view_t *v
     ksma_mesh_view4_(&v4, view);
     ksma_project_vertices_c(scratch->xf, scratch->codes, scratch->argb, mesh->vtx,
                             sizeof(ksma_mesh_vtx_t), mesh->vtx_count, &v4, 1, 0);
-    ksma_mesh_walk_set_(&s, view, scratch);
+    ksma_mesh_walk_set_(&s, mesh, view, scratch);
     ksma_strips_begin(&s, mesh->strips, mesh->strips_len, KSMA_MESH_WALK_RESERVE,
                       KSMA_MESH_WALK_RESERVE);
     ksma_mesh_walk_top_up_(&s, &held);
@@ -114,8 +118,10 @@ void t_draw_ref(job_draw_t *j) {
     if (path != KSMA_MESH_CULLED && budget < need) {
         path = KSMA_MESH_NO_ROOM;
     }
-    if (path == KSMA_MESH_FAST || path == KSMA_MESH_CLIPPED) {
-        a = ksma_mesh_put_hdr_(&mesh->hdr, a, 0);
+    if (path == KSMA_MESH_FAST) {
+        a = ksma_mesh_put_hdr_(mesh->hdr, a, 0);
+    } else if (path == KSMA_MESH_CLIPPED) {
+        a = ksma_mesh_put_hdr_(mesh->hdr_clip ? mesh->hdr_clip : mesh->hdr, a, 0);
     }
     if (path == KSMA_MESH_FAST) {
         ksma_mesh_send_c(mesh, VIEW(j), &a, 0);
@@ -143,7 +149,7 @@ void t_near_no_room(job_draw_t *j) {
     ksma_mesh_view4_(&v4, VIEW(j));
     ksma_project_vertices(sc.xf, sc.codes, sc.argb, mesh->vtx, sizeof(ksma_mesh_vtx_t),
                           mesh->vtx_count, &v4, 1, 0);
-    ksma_mesh_walk_set_(&s, VIEW(j), &sc);
+    ksma_mesh_walk_set_(&s, mesh, VIEW(j), &sc);
     ksma_strips_begin(&s, mesh->strips, mesh->strips_len, 100u, KSMA_MESH_WALK_RESERVE);
     j->ok = (uint32_t)ksma_strips_walk_c(&s, &a, 0);
     s.budget = s.reserve + 3u;

@@ -19,6 +19,10 @@
      address given, and the address handed back the last transfer's
    - one vertex short of the path's need: NO_ROOM, no transfer, budget and address kept
    - no read touches the 32 bytes before or after the records or the strip list
+   The random draws run twice: with one header, and with a second header for the clipping
+   path (ksma_mesh_set_clip) and the CPU facing test on. The facing decision itself is
+   checked against a hand-written reference in tests/host/meshadopt_test.c; here the SH-4
+   code is checked against the same walk in plain C.
    And a triangle that crosses the near plane, clipped with too little room: ksma_strips_near_send
    and ksma_strips_near_clip both return KSMA_STRIPS_NEAR_NO_ROOM with no transfer, no word
    written to RAM and the addresses kept; with enough room the same triangle sends 6.
@@ -44,6 +48,7 @@ static uint32_t list_len;
 static uint32_t send_count;
 static uint32_t strip_count;
 static uint32_t mesh_records;
+static uint32_t cpu_cull;       /* 1: meshes baked next get a clipping header and the CPU cull */
 
 static void random_vertex(uint32_t i, float x, float y, float z) {
     src[i].x = x;
@@ -164,6 +169,11 @@ static uint32_t bake(uint32_t nv, uint32_t form) {
     j->list = ram(list_len * 2u + 64u, 2u, 32u);
     j->list_cap = list_len;
     j->hdr = put_words(hdr, 32u, 32u);
+    for (i = 0; i < 8u; i++) {
+        hdr[i] = t_rand() | 0x40000000u;
+    }
+    j->hdr_clip = cpu_cull ? put_words(hdr, 32u, 32u) : 0u;
+    j->cpu_cull = cpu_cull;
     j->mesh = ram(MESH_RAM, 32u, 0);
     j->view = new_view();
     j->xf = ram(mesh_records * 32u, 32u, 0);
@@ -403,6 +413,9 @@ int main(int argc, char **argv) {
     }
     sh4_seed(S, 0x5eed2468u);
     check_random(counts);
+    cpu_cull = 1u;   /* the same checks with a clipping header and the CPU facing test */
+    check_random(counts);
+    cpu_cull = 0u;
     check_worst_case(counts);
     check_near_no_room();
     printf("draws: %u culled, %u fast, %u clipped\n", counts[KSMA_MESH_CULLED],

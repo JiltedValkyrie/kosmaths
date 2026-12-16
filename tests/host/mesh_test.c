@@ -197,7 +197,7 @@ static void check_strips_form(void) {
     }
     T_CHECK(record_is_guard(nv) && out_strips[ns] == GUARD16, "nothing past the sizes");
     for (i = 0; i < KSMA_MESH_HDR_WORDS; i++) {
-        T_CHECK(m.hdr.w[i] == hdr[i], "header word %u", i);
+        T_CHECK(m.hdr[i] == hdr[i], "header word %u", i);
     }
     check_sphere(&m);
 }
@@ -235,7 +235,7 @@ static void check_project_reads_records(void) {
     static uint32_t words[20];
     const ksma_mesh_src_t s = source(src_list, LIST_N);
     ksma_view4_t view;
-    ksma_mesh_t m;
+    ksma_mesh_t m = { 0 };
     unsigned i;
 
     view.y_hi = 1.0f;
@@ -322,6 +322,7 @@ static void check_refusals(void) {
     refused(&good, nv, ns - 1u, KSMA_MESH_STRIPS, hdr, "strip entries one short");
     refused(&good, CAP_V, CAP_S, 7u, hdr, "an unknown form");
     refused(&good, CAP_V, CAP_S, KSMA_MESH_STRIPS, NULL, "no header");
+    refused(&good, CAP_V, CAP_S, KSMA_MESH_STRIPS, (const uint8_t *)hdr + 2, "header off 4");
 }
 
 /* ---- the sphere test ---- */
@@ -863,7 +864,7 @@ static uint32_t clipped_ref(const ksma_mesh_t *m, const ksma_mesh_view_t *v) {
     uint32_t i;
 
     for (i = 0; i < KSMA_MESH_HDR_WORDS; i++) {
-        d_ref[i] = m->hdr.w[i];
+        d_ref[i] = m->hdr[i];
     }
     a += 32u;
     v4.y_hi = v->clip.gky;
@@ -935,13 +936,13 @@ static void check_draw_fast(const ksma_mesh_t *m, const ksma_mesh_view_t *v, uns
 
     T_CHECK(draw_ram(m, v, &budget, KSMA_MESH_DRAW_AUTO, &n) == KSMA_MESH_FAST,
             "fast draw %u", trial);
-    T_CHECK(n == ns + 8u && same_words(d_out, m->hdr.w, 8u)
+    T_CHECK(n == ns + 8u && same_words(d_out, m->hdr, 8u)
             && same_words(d_out + 8u, k_sent, ns), "fast draw words %u", trial);
     T_CHECK(budget == D_BUDGET - m->send_count, "fast draw budget %u", trial);
     budget = D_BUDGET;
     T_CHECK(draw_ram(m, v, &budget, KSMA_MESH_DRAW_FALLBACK, &n) == KSMA_MESH_CLIPPED,
             "forced fallback %u", trial);
-    T_CHECK(n == ns + 8u && same_words(d_out, m->hdr.w, 8u)
+    T_CHECK(n == ns + 8u && same_words(d_out, m->hdr, 8u)
             && same_words(d_out + 8u, k_sent, ns), "forced fallback words %u", trial);
     T_CHECK(budget == D_BUDGET - m->send_count, "forced fallback budget %u", trial);
     check_no_room(m, v, KSMA_MESH_FAST, KSMA_MESH_DRAW_AUTO, m->send_count, trial);
