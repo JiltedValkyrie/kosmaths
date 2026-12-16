@@ -37,20 +37,35 @@
     THE NORMALS. One float[4] (nx, ny, nz, 0) for each record, in the record order of the strip-
     ordered mesh, on 8 bytes. The indexed form is not supported.
 
-    The routines are plain C on SH4ZAM, with FSRRA for the reciprocal as ksma_mesh_send's
-    default; none is hand-scheduled assembly. A vertex must lie in front of the eye (Z > 0);
-    a build without NDEBUG stops on a failure.
+    The routines are plain C on SH4ZAM; none is hand-scheduled assembly. The depth's reciprocal
+    is always FSRRA, whatever KSMA_MESH_RECIP says: X and Y are multiplied by it directly, so
+    FDIV would not give ksma_mesh_send's bits either. A vertex must lie in front of the eye
+    (Z > 0); a build without NDEBUG stops on a failure. A mesh that fails the count check or is
+    not strip-ordered sends nothing. FPSCR must be GCC's -m4-single state (PR, SZ, FR all 0).
+
+    Alignment: the light and the normals on 8 bytes, the RAM destination on 4, the store-queue
+      address on 32.
+    Cycles: not timed. No SH-4 interpreter check or console bench has run these routines yet;
+      only the host test (SH4ZAM's software back end) has.
+
+    Version: v0.10
+    The effect: a mesh lit by one diffuse light, the light worked out as each vertex is sent.
+    Use it for: unskinned props lit per vertex every frame, with no clipping.
 */
 
 #ifndef KSMA_MESH_LIT_H
 #define KSMA_MESH_LIT_H
 
 #include <assert.h>
-#include <stddef.h>
 #include <stdint.h>
 #include <sh4zam/shz_sh4zam.h>
 
+#include "ksma_cdefs.h"
 #include "ksma_mesh.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #define KSMA_MESH_LIT_INTENSITY 0   /**< \brief Word 6 is the float intensity s. */
 #define KSMA_MESH_LIT_ARGB      1   /**< \brief Word 6 is the record's colour scaled by s. */
@@ -61,6 +76,7 @@
 #define KSMA_MESH_LIT_G_MASK    0x0000ff00u
 #define KSMA_MESH_LIT_A_MASK    0xff000000u
 #define KSMA_MESH_LIT_LANE_SHIFT 8u
+#define KSMA_MESH_LIT_SQ_STEP   32u  /**< rief Bytes of one sent vertex: a store queue. */
 
 /** \brief The diffuse light of one object: the half light vector and the ambient term. */
 typedef struct ksma_mesh_light {
@@ -151,7 +167,7 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const 
     assert(p.z > 0.0f);
 #endif
     if (ring) {
-        a ^= 32u;
+        a ^= KSMA_MESH_LIT_SQ_STEP;
     }
     o = (ksma_strips_vtx_t *)a;
     o->flags = rec->cmd;
@@ -169,7 +185,7 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const 
     if (ring) {
         KSMA_STRIPS_SQ_FLUSH_(o);
     } else {
-        a += 32u;
+        a += KSMA_MESH_LIT_SQ_STEP;
     }
     return a;
 }
@@ -187,12 +203,20 @@ SHZ_INLINE void ksma_mesh_send_lit(const ksma_mesh_t *mesh, const ksma_mesh_view
     uintptr_t a = *addr;
     uint32_t i;
 
-    assert(mesh->form == KSMA_MESH_STRIPS);
-    KSMA_ASSERT_ALIGNED(a, ring ? 32 : 4);
+    KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
+    KSMA_ASSERT_ALIGNED(normals, 8);
+    KSMA_ASSERT_ALIGNED(light, 8);
+    if (!ksma_mesh_counts_ok_(mesh) || mesh->form != KSMA_MESH_STRIPS) {
+        return;
+    }
     for (i = 0; i < mesh->send_count; i++) {
         a = ksma_mesh_put_lit_(&rec[i], normals[i], view, light, a, ring, mode);
     }
     *addr = a;
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* KSMA_MESH_LIT_H */

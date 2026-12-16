@@ -264,7 +264,7 @@ def no_libc_mem(env, src, tag):
 
 def step_compile(env):
     headers = [h for h in sorted((LIB / "include").glob("*.h"))
-               if not env.only or h.stem.replace("ksma_", "") in env.only or h.stem in ("ksma", "ksma_cdefs")]
+               if not env.only or h.stem.replace("ksma_", "").replace("_", "") in [t.replace("_", "") for t in env.only] or h.stem in ("ksma", "ksma_cdefs")]
     sources = [HERE / "sh4" / f"{t}_kernels.c" for t in env.topics("sh4/{}_kernels.c")] + [HERE / "sh4" / f"{t}_bench.c" for t in env.topics("sh4/{}_bench.c")]
     n = total = 0
     for tag, opt, flags in SH4_SETS:

@@ -1,8 +1,9 @@
 /* KOSMOS Maths: a baked mesh sent with an ambient colour and two coloured lights for each vertex
+
    ksma_mesh_lit2.h
    Copyright (c) 2026 Jilted Valkyrie
    See ../../LICENSE
-   Needs: SH4ZAM, ksma_mesh.h, ksma_mesh_lit.h
+   Needs: SH4ZAM
 */
 
 /** \file    ksma_mesh_lit2.h
@@ -14,52 +15,88 @@
         d0 = max(n . l0, 0)        d1 = max(n . l1, 0)       one FIPR for both (shz_vec3_dot2)
         c  = amb + c0 d0 + c1 d1   for red, green and blue    two FMACs a channel
         byte = trunc(255 min(c, 1))
-    The word sent is alpha | red << 16 | green << 8 | blue. l0 and l1 are the directions to the
-    lights in the OBJECT's space, scaled so that n . l is the cosine: for normals stored as signed
-    bytes (-127 .. 127) give a scale of 1 / 127 to ksma_mesh_light2_make. amb, c0 and c1 are >= 0;
-    a channel is clamped at 1 and never below 0 (every term is >= 0).
+    The word sent is alpha | red << 16 | green << 8 | blue. The record's own colour word is NOT
+    read: the colour comes from the light alone, and alpha is the light's. l0 and l1 are the
+    directions to the lights in the OBJECT's space, scaled so that n . l is the cosine: for
+    normals stored as signed bytes (-127 .. 127) give a scale of 1 / 127 to
+    ksma_mesh_light2_make, for unit float normals a scale of 1. ksma_mesh_light2_make clamps
+    amb, c0 and c1 to 0 and above, so every term is >= 0 and a channel never goes below 0.
 
-    XMTRX, the projection and the normals stream are those of ksma_mesh_send_lit (see
-    ksma_mesh_lit.h): XMTRX holds Screen x View x World, and normals holds one float[4]
-    (nx, ny, nz, 0) for each record of the strip-ordered mesh, on 8 bytes.
+    ksma_mesh_light_make (ksma_mesh_lit.h) takes a float[3] and a strength kd, because its one
+    light is a single scalar term. This light takes shz_vec3_t directions and a separate scale,
+    because the two lights carry their own colours and the scale belongs to the normals' format.
 
-    Inputs: amb, c0, c1 in [0, inf); the normals and the light vectors finite.
-    Alignment: the light on 8 bytes (its type asks for it), the normals on 8.
-    Error bound: each channel is within one step of 255 (one byte) of trunc(255 min(c, 1)) worked
-      in double; the dot products round once (FIPR) where the reference rounds per term.
-    Bit-identical to the same formula written in C with shz_vec3_dot2, shz_fmaxf and shz_fmaf
-      (ksma_mesh_lit2_argb_c): YES (tests/host/meshlit2_test.c). To a double reference: NO.
+    WHAT THE SEND NEEDS. The same as ksma_mesh_send_lit (ksma_mesh_lit.h, included for its
+    vertex put, its screen matrix and the store-queue step):
+    - XMTRX holds Screen x View x World (ksma_screen_matrix).
+    - The mesh is strip-ordered, and ksma_mesh_classify called it KSMA_MESH_FAST under View x
+      World. A mesh that crosses the near plane or a guard plane must not come here: this send
+      does not clip, and the clipping path does not light. The caller draws such a mesh another
+      way. A mesh that fails the count check, or is not strip-ordered, sends nothing.
+    - normals holds one float[4] (nx, ny, nz, 0) for each record, on 8 bytes.
+    - FPSCR: PR = 0, SZ = 0 and FR = 0, the state GCC's -m4-single code keeps. The routine is
+      compiled C, so it does not change FPSCR; a debug build asserts it.
+    - The depth's reciprocal is FSRRA, whatever KSMA_MESH_RECIP says: the lit sends multiply
+      X and Y by it directly, so FDIV would buy no matching bits with ksma_mesh_send.
+
+    Inputs: amb, c0, c1 finite (negative values are clamped to 0 at make time); the normals and
+      the light vectors finite. A NaN input gives an unspecified colour byte.
+    Alignment: the light on 8 bytes, the normals on 8, the RAM destination on 4, the store-queue
+      address on 32.
+    Error bound: the float sum c is within a few ulps of the exact sum (one FIPR rounding for each
+      dot product, one for each FMAC), so a byte differs from trunc(255 min(c, 1)) worked in
+      double only when 255 c is that close to a whole number, and then by one. Measured over
+      50,000 random byte normals, lights and colours (tests/host/meshlit2_test.c): 0 bytes.
+    Bit-identical: the colour word equals ksma_mesh_lit2_argb_c's (the send calls it). x, y and
+      depth are within the bound ksma_mesh_lit.h states against ksma_mesh_send.
+    Cycles: not timed. No SH-4 interpreter check or console bench has run this routine yet; only
+      the host test (SH4ZAM's software back end) has.
+
+    Version: v0.10
+    The effect: a skinned figure lit by an ambient colour and two coloured lights, the colour
+      worked out as each vertex is sent.
+    Use it for: figures and weapons that are lit per vertex every frame, with no clipping.
 */
 
 #ifndef KSMA_MESH_LIT2_H
 #define KSMA_MESH_LIT2_H
 
 #include <assert.h>
-#include <stddef.h>
 #include <stdint.h>
 #include <sh4zam/shz_sh4zam.h>
 
+#include "ksma_cdefs.h"
 #include "ksma_mesh.h"
 #include "ksma_mesh_lit.h"
 
-#define KSMA_MESH_LIT2_BYTE   255.0f   /**< \brief A channel of 1 as a byte. */
-#define KSMA_MESH_LIT2_RED    16u      /**< \brief Shift of the red byte in the colour word. */
-#define KSMA_MESH_LIT2_GREEN  8u       /**< \brief Shift of the green byte. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define KSMA_MESH_LIT2_BYTE        255.0f       /**< \brief A channel of 1 as a byte. */
+#define KSMA_MESH_LIT2_RED         16u          /**< \brief Shift of the red byte. */
+#define KSMA_MESH_LIT2_GREEN       8u           /**< \brief Shift of the green byte. */
+#define KSMA_MESH_LIT2_ALPHA_MASK  0xff000000u  /**< \brief The alpha byte of a colour word. */
+#define KSMA_MESH_LIT2_FPSCR_MODE  0x00380000u  /**< \brief FPSCR's PR, SZ and FR bits. */
 
 /** \brief Two coloured lights and an ambient colour, for one object, on 8 bytes. */
 typedef struct ksma_mesh_light2 {
     shz_vec3_t l0;       /**< \brief The direction to light 0 in the object's space, scaled. */
     shz_vec3_t l1;       /**< \brief The same for light 1. */
-    float amb[3];        /**< \brief The ambient colour: red, green, blue. */
-    float c0[3];         /**< \brief Light 0's colour. */
-    float c1[3];         /**< \brief Light 1's colour. */
-    uint32_t alpha;      /**< \brief The alpha byte, already in bits 24 .. 31. */
+    float amb[3];        /**< \brief The ambient colour: red, green, blue, each >= 0. */
+    float c0[3];         /**< \brief Light 0's colour, each >= 0. */
+    float c1[3];         /**< \brief Light 1's colour, each >= 0. */
+    uint32_t alpha;      /**< \brief The alpha byte, in bits 24 .. 31; the rest 0. */
     uint32_t spare[2];
 } __attribute__((aligned(8))) ksma_mesh_light2_t;
 
-/** \brief Fill a light. dir0 and dir1: the directions to the lights in the object's space;
-    scale: what makes n . (scale dir) the cosine for the caller's normals (1 for unit normals,
-    1 / 127 for signed bytes). The colours are copied as they are. */
+typedef char ksma_mesh_lit2_chk_light_[(sizeof(ksma_mesh_light2_t) == 72u
+                                        && __alignof__(ksma_mesh_light2_t) == 8u) ? 1 : -1];
+
+/** \brief Fill a light, once for each object a frame. dir0 and dir1: the directions to the
+    lights in the object's space; scale: what makes n . (scale dir) the cosine for the caller's
+    normals (1 for unit normals, 1 / 127 for signed bytes). amb, c0 and c1 are copied with
+    negative values clamped to 0; alpha keeps its top byte only. Overwrites all of *out. */
 SHZ_INLINE void ksma_mesh_light2_make(ksma_mesh_light2_t *out, shz_vec3_t dir0, shz_vec3_t dir1,
                                       float scale, const float amb[3], const float c0[3],
                                       const float c1[3], uint32_t alpha) SHZ_NOEXCEPT {
@@ -68,37 +105,36 @@ SHZ_INLINE void ksma_mesh_light2_make(ksma_mesh_light2_t *out, shz_vec3_t dir0, 
     out->l0 = shz_vec3_scale(dir0, scale);
     out->l1 = shz_vec3_scale(dir1, scale);
     for (k = 0u; k < 3u; k++) {
-        out->amb[k] = amb[k];
-        out->c0[k] = c0[k];
-        out->c1[k] = c1[k];
+        out->amb[k] = shz_fmaxf(amb[k], 0.0f);
+        out->c0[k] = shz_fmaxf(c0[k], 0.0f);
+        out->c1[k] = shz_fmaxf(c1[k], 0.0f);
     }
-    out->alpha = alpha;
+    out->alpha = alpha & KSMA_MESH_LIT2_ALPHA_MASK;
     out->spare[0] = 0u;
     out->spare[1] = 0u;
 }
 
-/** \brief One channel's byte: trunc(255 min(amb + c0 d0 + c1 d1, 1)). */
+/** \brief One channel's byte: trunc(255 min(amb + c0 d0 + c1 d1, 1)), every input >= 0. The
+    float goes to int first: the SH-4's FTRC is a signed conversion. */
 SHZ_FORCE_INLINE uint32_t ksma_mesh_lit2_byte_(float amb, float c0, float c1, float d0,
                                                float d1) SHZ_NOEXCEPT {
     const float c = shz_fmaf(c1, d1, shz_fmaf(c0, d0, amb));
 
-    return (uint32_t)(shz_fminf(c, 1.0f) * KSMA_MESH_LIT2_BYTE);
+    return (uint32_t)(int)(shz_fminf(c, 1.0f) * KSMA_MESH_LIT2_BYTE);
 }
 
-/** \brief The colour word of one normal (n: x, y, z). Plain C on SH4ZAM; this is also the
-    reference the send is tested against. */
+/** \brief The colour word of one normal (n: x, y, z; n[3] is not read). Plain C on SH4ZAM; the
+    send calls it for each vertex. */
 SHZ_INLINE uint32_t ksma_mesh_lit2_argb_c(const float *n, const ksma_mesh_light2_t *light)
     SHZ_NOEXCEPT {
     const shz_vec2_t d = shz_vec3_dot2(shz_vec3_init(n[0], n[1], n[2]), light->l0, light->l1);
     const float d0 = shz_fmaxf(d.x, 0.0f);
     const float d1 = shz_fmaxf(d.y, 0.0f);
+    const uint32_t r = ksma_mesh_lit2_byte_(light->amb[0], light->c0[0], light->c1[0], d0, d1);
+    const uint32_t g = ksma_mesh_lit2_byte_(light->amb[1], light->c0[1], light->c1[1], d0, d1);
+    const uint32_t b = ksma_mesh_lit2_byte_(light->amb[2], light->c0[2], light->c1[2], d0, d1);
 
-    return light->alpha
-         | ksma_mesh_lit2_byte_(light->amb[0], light->c0[0], light->c1[0], d0, d1)
-               << KSMA_MESH_LIT2_RED
-         | ksma_mesh_lit2_byte_(light->amb[1], light->c0[1], light->c1[1], d0, d1)
-               << KSMA_MESH_LIT2_GREEN
-         | ksma_mesh_lit2_byte_(light->amb[2], light->c0[2], light->c1[2], d0, d1);
+    return light->alpha | r << KSMA_MESH_LIT2_RED | g << KSMA_MESH_LIT2_GREEN | b;
 }
 
 /** \brief Send one record lit by two lights to address a (ring: the store queues, toggled
@@ -118,7 +154,7 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit2_(const ksma_mesh_vtx_t *rec, const
     assert(p.z > 0.0f);
 #endif
     if (ring) {
-        a ^= 32u;
+        a ^= KSMA_MESH_LIT_SQ_STEP;
     }
     o = (ksma_strips_vtx_t *)a;
     o->flags = rec->cmd;
@@ -132,16 +168,18 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit2_(const ksma_mesh_vtx_t *rec, const
     if (ring) {
         KSMA_STRIPS_SQ_FLUSH_(o);
     } else {
-        a += 32u;
+        a += KSMA_MESH_LIT_SQ_STEP;
     }
     return a;
 }
 
-/** \brief Send a strip-ordered, FAST mesh lit by two lights. XMTRX holds the model-to-screen
-    matrix (ksma_mesh_lit.h); `normals` is one float[4] for each record, on 8 bytes; `addr` is
-    the destination, read and written back: with `ring` set the store-queue address, toggled
-    by 32 and sent with PREF for each vertex; otherwise RAM, 32 bytes a vertex. Sends
-    mesh->send_count vertices. */
+/** \brief Send a strip-ordered, FAST mesh lit by two lights.
+    Inputs: XMTRX holds Screen x View x World; `normals` is one float[4] for each record, on 8
+    bytes; `light` on 8 bytes. `addr` is the destination, read and written back: with `ring`
+    set the store-queue address, on 32, toggled by 32 and sent with PREF for each vertex;
+    otherwise RAM on 4, 32 bytes a vertex. Sends mesh->send_count vertices, or nothing for a
+    mesh that fails ksma_mesh_counts_ok_ or is not strip-ordered.
+    Overwrites: the destination only; XMTRX and FPSCR are left as they were. */
 SHZ_INLINE void ksma_mesh_send_lit2(const ksma_mesh_t *mesh, const ksma_mesh_view_t *view,
                                     const float (*normals)[4], const ksma_mesh_light2_t *light,
                                     uintptr_t *addr, int ring) SHZ_NOEXCEPT {
@@ -149,14 +187,28 @@ SHZ_INLINE void ksma_mesh_send_lit2(const ksma_mesh_t *mesh, const ksma_mesh_vie
     uintptr_t a = *addr;
     uint32_t i;
 
-    assert(mesh->form == KSMA_MESH_STRIPS);
-    KSMA_ASSERT_ALIGNED(a, ring ? 32 : 4);
+    KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
     KSMA_ASSERT_ALIGNED(normals, 8);
     KSMA_ASSERT_ALIGNED(light, 8);
+#if KSMA_SH4 && !defined(NDEBUG)
+    {
+        uint32_t fpscr;
+
+        __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr));
+        assert((fpscr & KSMA_MESH_LIT2_FPSCR_MODE) == 0u);
+    }
+#endif
+    if (!ksma_mesh_counts_ok_(mesh) || mesh->form != KSMA_MESH_STRIPS) {
+        return;
+    }
     for (i = 0; i < mesh->send_count; i++) {
         a = ksma_mesh_put_lit2_(&rec[i], normals[i], view, light, a, ring);
     }
     *addr = a;
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* KSMA_MESH_LIT2_H */

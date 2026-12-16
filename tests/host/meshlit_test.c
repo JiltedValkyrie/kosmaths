@@ -19,8 +19,8 @@
      in integers, alpha is unchanged, no channel exceeds 255
    - ksma_mesh_send_lit over 200 random strip-ordered meshes under random turned and moved
      matrices, to RAM, in both modes: the command, u, v and the offset colour words are
-     exactly those ksma_mesh_send_c sends for View x World; x, y and the depth word are within
-     a few ulps of ksma_mesh_send_c's (the screen matrix rounds X and Y once more); the
+     exactly those ksma_mesh_send_c sends for View x World; x and y are within 64 ulps or 2e-3
+     pixels of ksma_mesh_send_c's (the screen matrix rounds X and Y once more), depth within 4; the
      intensity words are the bits of the light term, the colour words are the scaled colours
    - the RAM path steps 32 bytes a vertex (the store-queue path needs the SH-4)
 */
@@ -211,6 +211,7 @@ static void random_mesh(ksma_mesh_t *mesh, uint32_t n) {
     mesh->vtx = recs;
     mesh->vtx_count = n;
     mesh->send_count = n;
+    mesh->strip_count = 1u;
     mesh->form = KSMA_MESH_STRIPS;
 }
 
@@ -266,7 +267,7 @@ static void check_send(const ksma_mesh_view_t *v) {
     }
 }
 
-static void check_ring(const ksma_mesh_view_t *v) {
+static void check_ram_step(const ksma_mesh_view_t *v) {
     ksma_mesh_t mesh;
     uintptr_t a;
     const uintptr_t start = (uintptr_t)out_a;
@@ -295,6 +296,6 @@ int main(void) {
     check_term();
     check_scale();
     check_send(&view);
-    check_ring(&view);
+    check_ram_step(&view);
     return t_done("meshlit_test");
 }
