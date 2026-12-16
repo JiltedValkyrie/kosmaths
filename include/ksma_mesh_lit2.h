@@ -33,9 +33,11 @@
       World. A mesh that crosses the near plane or a guard plane must not come here: this send
       does not clip, and the clipping path does not light. The caller draws such a mesh another
       way. A mesh that fails the count check, or is not strip-ordered, sends nothing.
+    - the bake guarantees send_count <= vtx_count, so the send reads only records that exist.
     - normals holds one float[4] (nx, ny, nz, 0) for each record, on 8 bytes.
-    - FPSCR: PR = 0, SZ = 0 and FR = 0, the state GCC's -m4-single code keeps. The routine is
-      compiled C, so it does not change FPSCR; a debug build asserts it.
+    - FPSCR: FR must be 0 on entry, the state GCC's -m4-single code keeps; a debug build
+      asserts it. The routine sets PR, SZ and RM to 0 itself, for its own maths, and puts the
+      caller's FPSCR back when it returns. It does this once for the whole mesh.
     - The depth's reciprocal is FSRRA, whatever KSMA_MESH_RECIP says: the lit sends multiply
       X and Y by it directly, so FDIV would buy no matching bits with ksma_mesh_send.
 
@@ -49,8 +51,10 @@
       50,000 random byte normals, lights and colours (tests/host/meshlit2_test.c): 0 bytes.
     Bit-identical: the colour word equals ksma_mesh_lit2_argb_c's (the send calls it). x, y and
       depth are within the bound ksma_mesh_lit.h states against ksma_mesh_send.
-    Cycles: not timed. No SH-4 interpreter check or console bench has run this routine yet; only
-      the host test (SH4ZAM's software back end) has.
+    Cycles: not timed. No console timing exists for this routine. tests/sh4/meshlit2_check.c
+      runs the SH-4 build in the interpreter (tests/sh4run). It checks the colour bytes against
+      the double reference, the RAM send against the host's send, the store-queue transfers,
+      and that FPSCR and XMTRX are unchanged.
 
     Version: v0.10
     The effect: a skinned figure lit by an ambient colour and two coloured lights, the colour
@@ -77,7 +81,6 @@ extern "C" {
 #define KSMA_MESH_LIT2_RED         16u          /**< \brief Shift of the red byte. */
 #define KSMA_MESH_LIT2_GREEN       8u           /**< \brief Shift of the green byte. */
 #define KSMA_MESH_LIT2_ALPHA_MASK  0xff000000u  /**< \brief The alpha byte of a colour word. */
-#define KSMA_MESH_LIT2_FPSCR_MODE  0x00380000u  /**< \brief FPSCR's PR, SZ and FR bits. */
 
 /** \brief Two coloured lights and an ambient colour, for one object, on 8 bytes. */
 typedef struct ksma_mesh_light2 {
@@ -102,8 +105,16 @@ SHZ_INLINE void ksma_mesh_light2_make(ksma_mesh_light2_t *out, shz_vec3_t dir0, 
                                       const float c1[3], uint32_t alpha) SHZ_NOEXCEPT {
     unsigned k;
 
-    out->l0 = shz_vec3_scale(dir0, scale);
-    out->l1 = shz_vec3_scale(dir1, scale);
+    const shz_vec3_t s0 = shz_vec3_scale(dir0, scale);
+    const shz_vec3_t s1 = shz_vec3_scale(dir1, scale);
+
+    /* Field by field: a whole-struct assignment would call memcpy on the SH-4. */
+    out->l0.x = s0.x;
+    out->l0.y = s0.y;
+    out->l0.z = s0.z;
+    out->l1.x = s1.x;
+    out->l1.y = s1.y;
+    out->l1.z = s1.z;
     for (k = 0u; k < 3u; k++) {
         out->amb[k] = shz_fmaxf(amb[k], 0.0f);
         out->c0[k] = shz_fmaxf(c0[k], 0.0f);
@@ -120,7 +131,7 @@ SHZ_FORCE_INLINE uint32_t ksma_mesh_lit2_byte_(float amb, float c0, float c1, fl
                                                float d1) SHZ_NOEXCEPT {
     const float c = shz_fmaf(c1, d1, shz_fmaf(c0, d0, amb));
 
-    return (uint32_t)(int)(shz_fminf(c, 1.0f) * KSMA_MESH_LIT2_BYTE);
+    return (uint32_t)(int)(shz_fminf(c, 1.0f) * KSMA_MESH_LIT2_BYTE) & 0xffu;
 }
 
 /** \brief The colour word of one normal (n: x, y, z; n[3] is not read). Plain C on SH4ZAM; the
@@ -186,24 +197,27 @@ SHZ_INLINE void ksma_mesh_send_lit2(const ksma_mesh_t *mesh, const ksma_mesh_vie
     const ksma_mesh_vtx_t *rec = mesh->vtx;
     uintptr_t a = *addr;
     uint32_t i;
+#if KSMA_SH4
+    uint32_t saved_fpscr;
+#endif
 
     KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
     KSMA_ASSERT_ALIGNED(normals, 8);
     KSMA_ASSERT_ALIGNED(light, 8);
-#if KSMA_SH4 && !defined(NDEBUG)
-    {
-        uint32_t fpscr;
-
-        __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr));
-        assert((fpscr & KSMA_MESH_LIT2_FPSCR_MODE) == 0u);
-    }
-#endif
     if (!ksma_mesh_counts_ok_(mesh) || mesh->form != KSMA_MESH_STRIPS) {
         return;
     }
+#if KSMA_SH4
+    saved_fpscr = ksma_mesh_lit_fpscr_get_();
+    assert((saved_fpscr & KSMA_MESH_LIT_FPSCR_FR) == 0u);
+    ksma_mesh_lit_fpscr_set_(saved_fpscr & ~KSMA_MESH_LIT_FPSCR_SET_ZERO);
+#endif
     for (i = 0; i < mesh->send_count; i++) {
         a = ksma_mesh_put_lit2_(&rec[i], normals[i], view, light, a, ring);
     }
+#if KSMA_SH4
+    ksma_mesh_lit_fpscr_set_(saved_fpscr);
+#endif
     *addr = a;
 }
 

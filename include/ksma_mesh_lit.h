@@ -41,7 +41,9 @@
     is always FSRRA, whatever KSMA_MESH_RECIP says: X and Y are multiplied by it directly, so
     FDIV would not give ksma_mesh_send's bits either. A vertex must lie in front of the eye
     (Z > 0); a build without NDEBUG stops on a failure. A mesh that fails the count check or is
-    not strip-ordered sends nothing. FPSCR must be GCC's -m4-single state (PR, SZ, FR all 0).
+    not strip-ordered sends nothing. On the SH-4 the send sets PR, SZ and RM to 0 for its maths
+    and puts the caller's FPSCR back when it returns, once for the whole mesh. FR must be 0 on
+    entry (GCC's -m4-single state); a debug build asserts it.
 
     Alignment: the light and the normals on 8 bytes, the RAM destination on 4, the store-queue
       address on 32.
@@ -76,7 +78,11 @@ extern "C" {
 #define KSMA_MESH_LIT_G_MASK    0x0000ff00u
 #define KSMA_MESH_LIT_A_MASK    0xff000000u
 #define KSMA_MESH_LIT_LANE_SHIFT 8u
-#define KSMA_MESH_LIT_SQ_STEP   32u  /**< rief Bytes of one sent vertex: a store queue. */
+/** \brief FPSCR's FR bit (21). Must be 0 on entry. */
+#define KSMA_MESH_LIT_FPSCR_FR   0x00200000u
+/* The FPSCR bits a send sets to 0 for its own maths: PR (19), SZ (20), RM (0 and 1). */
+#define KSMA_MESH_LIT_FPSCR_SET_ZERO 0x00180003u
+#define KSMA_MESH_LIT_SQ_STEP   32u  /**< \brief Bytes of one sent vertex: a store queue. */
 
 /** \brief The diffuse light of one object: the half light vector and the ambient term. */
 typedef struct ksma_mesh_light {
@@ -151,6 +157,23 @@ SHZ_FORCE_INLINE uint32_t ksma_mesh_lit_bits_(float s) SHZ_NOEXCEPT {
     return pun.u;
 }
 
+#if KSMA_SH4
+/** \brief FPSCR as it is now. The memory clobber keeps the loop's loads and stores where
+    they are written. */
+SHZ_FORCE_INLINE uint32_t ksma_mesh_lit_fpscr_get_(void) SHZ_NOEXCEPT {
+    uint32_t fpscr;
+
+    __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr) : : "memory");
+    return fpscr;
+}
+
+/** \brief Set FPSCR to fpscr. The memory clobber keeps the loop's loads and stores where
+    they are written. */
+SHZ_FORCE_INLINE void ksma_mesh_lit_fpscr_set_(uint32_t fpscr) SHZ_NOEXCEPT {
+    __asm__ __volatile__("lds     %0, fpscr" : : "r" (fpscr) : "memory");
+}
+#endif
+
 /** \brief Send one lit record to address a (ring: the store queues, toggled first; otherwise
     RAM, stepped after). Returns the next address. XMTRX holds Screen x View x World. */
 SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const float *n,
@@ -202,6 +225,9 @@ SHZ_INLINE void ksma_mesh_send_lit(const ksma_mesh_t *mesh, const ksma_mesh_view
     const ksma_mesh_vtx_t *rec = mesh->vtx;
     uintptr_t a = *addr;
     uint32_t i;
+#if KSMA_SH4
+    uint32_t saved_fpscr;
+#endif
 
     KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
     KSMA_ASSERT_ALIGNED(normals, 8);
@@ -209,9 +235,17 @@ SHZ_INLINE void ksma_mesh_send_lit(const ksma_mesh_t *mesh, const ksma_mesh_view
     if (!ksma_mesh_counts_ok_(mesh) || mesh->form != KSMA_MESH_STRIPS) {
         return;
     }
+#if KSMA_SH4
+    saved_fpscr = ksma_mesh_lit_fpscr_get_();
+    assert((saved_fpscr & KSMA_MESH_LIT_FPSCR_FR) == 0u);
+    ksma_mesh_lit_fpscr_set_(saved_fpscr & ~KSMA_MESH_LIT_FPSCR_SET_ZERO);
+#endif
     for (i = 0; i < mesh->send_count; i++) {
         a = ksma_mesh_put_lit_(&rec[i], normals[i], view, light, a, ring, mode);
     }
+#if KSMA_SH4
+    ksma_mesh_lit_fpscr_set_(saved_fpscr);
+#endif
     *addr = a;
 }
 

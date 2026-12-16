@@ -17,7 +17,9 @@
    ksma_mesh_view_t.
    t_lit2_send: dst is the destination, read and written back; ring 1 sends to the store
    queues, 0 to RAM.
-   t_lit2_argb: argb gets ksma_mesh_lit2_argb_c's word for each of vtx_count normals. */
+   t_lit2_argb: argb gets ksma_mesh_lit2_argb_c's word for each of vtx_count normals.
+   t_lit2_send_pr: as t_lit2_send, with FPSCR set to fpscr_in first; fpscr_out gets the FPSCR
+   the send returned with. The caller's FPSCR is put back before the return. */
 typedef struct {
     uint32_t vtx;
     uint32_t vtx_count;
@@ -30,6 +32,8 @@ typedef struct {
     uint32_t dst;
     uint32_t ring;
     uint32_t argb;
+    uint32_t fpscr_in;
+    uint32_t fpscr_out;
 } job_lit2_t;
 
 #endif /* MESHLIT2_JOBS_H */

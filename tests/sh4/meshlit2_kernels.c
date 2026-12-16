@@ -10,6 +10,8 @@
    - t_lit2_send: the public send, to RAM or to the store queues
    - t_lit2_argb: the colour word of each normal, as the send works it out on the SH-4
    - t_lit2_make: ksma_mesh_light2_make, from the light's own fields
+   - t_lit2_send_pr: the send with FPSCR set to the job's fpscr_in first (PR = 1 in the
+     check), so the send has to set its own state and put this one back
 */
 
 #include <ksma_mesh_lit2.h>
@@ -39,6 +41,30 @@ void t_lit2_send(job_lit2_t *j) {
     j->dst = (uint32_t)a;
 }
 
+static uint32_t fpscr_get(void) {
+    uint32_t fpscr;
+
+    __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr));
+    return fpscr;
+}
+
+static void fpscr_set(uint32_t fpscr) {
+    __asm__ __volatile__("lds     %0, fpscr" : : "r" (fpscr));
+}
+
+void t_lit2_send_pr(job_lit2_t *j) {
+    const uint32_t before = fpscr_get();
+    uintptr_t a = j->dst;
+
+    fpscr_set(j->fpscr_in);
+    ksma_mesh_send_lit2(mesh_of(j), P(const ksma_mesh_view_t *, j->view),
+                        P(const float (*)[4], j->normals),
+                        P(const ksma_mesh_light2_t *, j->light), &a, (int)j->ring);
+    j->fpscr_out = fpscr_get();
+    j->dst = (uint32_t)a;
+    fpscr_set(before);
+}
+
 void t_lit2_argb(job_lit2_t *j) {
     const float (*n)[4] = P(const float (*)[4], j->normals);
     const ksma_mesh_light2_t *light = P(const ksma_mesh_light2_t *, j->light);
@@ -51,20 +77,12 @@ void t_lit2_argb(job_lit2_t *j) {
 }
 
 /* Remakes the light in place from its own fields, with a scale of 1: the check compares it
-   with the host's make. */
+   with the host's make. The colour arrays are passed where they sit, so no local copy of
+   them is made (GCC turns such copies into a memcpy call). */
 void t_lit2_make(job_lit2_t *j) {
     ksma_mesh_light2_t *light = P(ksma_mesh_light2_t *, j->light);
-    const shz_vec3_t l0 = light->l0;
-    const shz_vec3_t l1 = light->l1;
-    float amb[3];
-    float c0[3];
-    float c1[3];
-    unsigned k;
+    const shz_vec3_t l0 = shz_vec3_init(light->l0.x, light->l0.y, light->l0.z);
+    const shz_vec3_t l1 = shz_vec3_init(light->l1.x, light->l1.y, light->l1.z);
 
-    for (k = 0u; k < 3u; k++) {
-        amb[k] = light->amb[k];
-        c0[k] = light->c0[k];
-        c1[k] = light->c1[k];
-    }
-    ksma_mesh_light2_make(light, l0, l1, 1.0f, amb, c0, c1, light->alpha);
+    ksma_mesh_light2_make(light, l0, l1, 1.0f, light->amb, light->c0, light->c1, light->alpha);
 }
