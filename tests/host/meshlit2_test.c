@@ -198,6 +198,7 @@ static void check_argb(void) {
     }
     printf("argb: %d byte and %d unit normals, worst channel difference %u, %u facing away "
            "from both, %u channels clamped\n", ARGB_CASES, UNIT_CASES, worst, away, clamped);
+    T_CHECK(worst == 0u, "worst colour byte difference against double: %u", worst);
 }
 
 static void check_zero(void) {

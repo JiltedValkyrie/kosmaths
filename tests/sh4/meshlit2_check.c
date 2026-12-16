@@ -18,6 +18,10 @@
      the queues alternating from the address given, each transfer the RAM send's words, and the
      address handed back the last transfer's
    - FPSCR and XMTRX the same after the call as before
+   - the same send with FPSCR set to PR = 1 first: the same RAM words, and FPSCR the same
+     inside and after the call
+   - a zero normal, zero-length lights, unit float normals, and a normal facing away from both
+     lights: the colour bytes against the double reference
    - 0, 1 and 2 vertices, and an indexed mesh: no word written, no transfer, address kept
    - ksma_mesh_light2_make on the SH-4: the host's fields, bit for bit
 */
@@ -40,6 +44,10 @@
 #define Z_TOL_ULPS   4u
 #define BYTE_NORMAL  127.0f
 #define WORD_ARGB    6u
+#define FPSCR_PR     0x00080000u
+#define SPECIAL_N    4u
+#define RAM_ALIGN    8u
+#define RAM_OFFSET   4u
 
 static ksma_mesh_vtx_t recs[MESH_MAX];
 static float normals[MESH_MAX][4] __attribute__((aligned(8)));
@@ -92,10 +100,7 @@ static shz_vec3_t random_dir(void) {
     return shz_vec3_init((float)(d[0] / len), (float)(d[1] / len), (float)(d[2] / len));
 }
 
-static void random_light(void) {
-    float amb[3];
-    float c0[3];
-    float c1[3];
+static void random_colours(float amb[3], float c0[3], float c1[3]) {
     unsigned k;
 
     for (k = 0; k < 3u; k++) {
@@ -103,8 +108,20 @@ static void random_light(void) {
         c0[k] = t_frand(0.0f, 0.6f);
         c1[k] = t_frand(0.0f, 0.6f);
     }
-    ksma_mesh_light2_make(&light, random_dir(), random_dir(), 1.0f / BYTE_NORMAL, amb, c0, c1,
-                          0xff000000u);
+}
+
+/* The light from two directions and random colours, with the given scale. */
+static void make_light(shz_vec3_t dir0, shz_vec3_t dir1, float scale) {
+    float amb[3];
+    float c0[3];
+    float c1[3];
+
+    random_colours(amb, c0, c1);
+    ksma_mesh_light2_make(&light, dir0, dir1, scale, amb, c0, c1, 0xff000000u);
+}
+
+static void random_light(void) {
+    make_light(random_dir(), random_dir(), 1.0f / BYTE_NORMAL);
 }
 
 /* n records in strips of up to 5 (the last takes what is left); returns the strip count. */
@@ -155,7 +172,7 @@ static uint32_t new_job(uint32_t n, uint32_t strips) {
     j->normals = put_words(normals, n * sizeof normals[0], 8u);
     j->light = put_words(&light, sizeof light, 8u);
     j->view = put_words(&view, sizeof view, 4u);
-    j->dst = ram((n + GUARD_RECS) * VTX_BYTES, 4u, 0);
+    j->dst = ram((n + GUARD_RECS) * VTX_BYTES, RAM_ALIGN, RAM_OFFSET);
     j->ring = 0u;
     j->argb = ram(n * 4u, 4u, 0);
     return aj;
@@ -334,6 +351,8 @@ static void check_sq(uint32_t aj, uint32_t n, uint32_t ram_out) {
     j->ring = 0u;
 }
 
+static void check_pr(uint32_t n, uint32_t strips, uint32_t out);
+
 static void check_meshes(void) {
     unsigned worst = 0u;
     uint32_t sent = 0u;
@@ -354,10 +373,110 @@ static void check_meshes(void) {
         worst = w > worst ? w : worst;
         out = check_ram(aj, n);
         check_sq(aj, n, out);
+        if (c == 0u) {
+            check_pr(n, strips, out);
+        }
         sent += n;
     }
     printf("meshes: %u, %u vertices; SH-4 colour bytes against double: worst %u\n",
            MESH_CASES, (unsigned)sent, worst);
+    T_CHECK(worst == 0u, "worst SH-4 colour byte difference against double: %u", worst);
+}
+
+/* One job over n records, with the normals and light already set in the host arrays; returns
+   the worst colour byte difference. */
+static unsigned check_colours(uint32_t n) {
+    const uint32_t strips = random_mesh(n);
+
+    return check_argb(new_job(n, strips), n);
+}
+
+/* The cases the random meshes rarely make, each checked against the double reference. */
+static void check_special(void) {
+    const shz_vec3_t zero = shz_vec3_init(0.0f, 0.0f, 0.0f);
+    const shz_vec3_t dir0 = shz_vec3_init(0.6f, 0.8f, 0.0f);
+    const shz_vec3_t dir1 = shz_vec3_init(0.6f, -0.8f, 0.0f);
+    unsigned worst = 0u;
+    unsigned w;
+    uint32_t i;
+
+    /* a zero normal, with the random light */
+    random_light();
+    for (i = 0; i < SPECIAL_N; i++) {
+        normals[i][0] = 0.0f;
+        normals[i][1] = 0.0f;
+        normals[i][2] = 0.0f;
+        normals[i][3] = 0.0f;
+    }
+    w = check_colours(SPECIAL_N);
+    worst = w > worst ? w : worst;
+
+    /* zero-length lights, with random byte normals */
+    make_light(zero, zero, 1.0f / BYTE_NORMAL);
+    w = check_colours(SPECIAL_N);
+    worst = w > worst ? w : worst;
+
+    /* unit float normals with a scale of 1 */
+    make_light(random_dir(), random_dir(), 1.0f);
+    for (i = 0; i < SPECIAL_N; i++) {
+        const shz_vec3_t d = random_dir();
+
+        normals[i][0] = d.x;
+        normals[i][1] = d.y;
+        normals[i][2] = d.z;
+        normals[i][3] = 0.0f;
+    }
+    w = check_colours(SPECIAL_N);
+    worst = w > worst ? w : worst;
+
+    /* a normal facing away from both lights */
+    make_light(dir0, dir1, 1.0f);
+    for (i = 0; i < SPECIAL_N; i++) {
+        normals[i][0] = -1.0f;
+        normals[i][1] = 0.0f;
+        normals[i][2] = 0.0f;
+        normals[i][3] = 0.0f;
+    }
+    w = check_colours(SPECIAL_N);
+    worst = w > worst ? w : worst;
+
+    printf("special cases: worst SH-4 colour byte difference against double: %u\n", worst);
+    T_CHECK(worst == 0u, "special cases: worst colour byte difference %u", worst);
+}
+
+/* The send with FPSCR set to PR = 1 first. Its RAM words must match the normal send's (out),
+   and FPSCR must be PR = 1 inside the call and the same after it. */
+static void check_pr(uint32_t n, uint32_t strips, uint32_t out) {
+    const uint32_t fpscr = sh4_fpscr(S);
+    const uint32_t wanted = fpscr | FPSCR_PR;
+    const uint32_t aj = new_job(n, strips);
+    job_lit2_t *j;
+    float before[16];
+    const uint32_t *want;
+    const uint32_t *got;
+    uint32_t dst;
+    uint32_t i;
+
+    sh4_xmtrx_get(S, before);
+    dst = ram(n * VTX_BYTES, RAM_ALIGN, RAM_OFFSET);
+    j = (job_lit2_t *)host(aj, sizeof *j);
+    j->dst = dst;
+    j->fpscr_in = wanted;
+    j->fpscr_out = 0u;
+    call("_t_lit2_send_pr", aj);
+    j = (job_lit2_t *)host(aj, sizeof *j);
+    T_CHECK(j->fpscr_out == wanted, "FPSCR inside the send %08x, set %08x",
+            (unsigned)j->fpscr_out, (unsigned)wanted);
+    same_state("send with PR set", fpscr, before);
+    want = (const uint32_t *)host(out, n * VTX_BYTES);
+    got = (const uint32_t *)host(dst, n * VTX_BYTES);
+    for (i = 0; i < n * VTX_WORDS; i++) {
+        if (got[i] != want[i]) {
+            T_CHECK(0, "PR send: word %u is %08x, the normal send %08x", (unsigned)i,
+                    (unsigned)got[i], (unsigned)want[i]);
+            break;
+        }
+    }
 }
 
 static void check_refused(void) {
@@ -420,8 +539,8 @@ static void check_make(void) {
     random_mesh(KSMA_MESH_STRIP_MIN);
     aj = new_job(KSMA_MESH_STRIP_MIN, 1u);
     call("_t_lit2_make", aj);
-    got = (const ksma_mesh_light2_t *)host(((const job_lit2_t *)host(aj, sizeof(job_lit2_t)))->light,
-                                           sizeof *got);
+    got = (const ksma_mesh_light2_t *)host(
+        ((const job_lit2_t *)host(aj, sizeof(job_lit2_t)))->light, sizeof *got);
     T_CHECK(t_bits(got->l0.z) == t_bits(want.l0.z) && t_bits(got->l1.x) == t_bits(want.l1.x),
             "SH-4 make: directions");
     T_CHECK(got->amb[1] == 0.0f && got->c0[2] == 0.0f && got->c1[0] == 0.0f
@@ -441,6 +560,7 @@ int main(int argc, char **argv) {
     make_view();
     check_make();
     check_meshes();
+    check_special();
     check_refused();
     return t_done("meshlit2_check");
 }
