@@ -51,7 +51,6 @@
 #include "ksma_cdefs.h"
 #include "ksma_mesh.h"
 #include "ksma_mesh_lit2.h"
-#include "ksma_scalar.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -79,9 +78,9 @@ SHZ_INLINE void ksma_light2_pass_consts_(float out[12], const ksma_mesh_light2_t
     unsigned k;
 
     for (k = 0u; k < 3u; k++) {
-        out[4u * k + 0u] = ksma_mulf(light->c0[k], KSMA_LIGHT2_HALF_BYTE);
-        out[4u * k + 1u] = ksma_mulf(light->c1[k], KSMA_LIGHT2_HALF_BYTE);
-        out[4u * k + 2u] = ksma_mulf(light->amb[k], KSMA_MESH_LIT2_BYTE);
+        out[4u * k + 0u] = light->c0[k] * KSMA_LIGHT2_HALF_BYTE;
+        out[4u * k + 1u] = light->c1[k] * KSMA_LIGHT2_HALF_BYTE;
+        out[4u * k + 2u] = light->amb[k] * KSMA_MESH_LIT2_BYTE;
         out[4u * k + 3u] = 0.0f;
     }
 }
