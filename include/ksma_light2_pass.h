@@ -17,33 +17,38 @@
     sending them with it costs less than lighting inside a C send. This pass is the light step
     of that split, as an SH-4 loop.
 
-    THE COLOUR, for a normal n and the light's fields (ksma_mesh_lit2.h):
-        d0 = FIPR(n, l0), d1 = FIPR(n, l1)           fv8 and fv12 hold l0 and l1, w = 0
-        m0 = d0 + |d0| = 2 max(d0, 0), m1 likewise   no branch
-        (R, G, B) = FTRV(colour matrix, (m0, m1, 1, 0))
-                    each row: (c0 255/2, c1 255/2, amb 255, 0) for its channel
-        byte = min(FTRC(channel), 255)               integer clamp, no branch
-    The word written is alpha | red << 16 | green << 8 | blue, as ksma_mesh_lit2_argb_c's.
+    THE COLOUR, for a normal n and the light's fields (ksma_mesh_lit2.h), in two passes over
+    runs of up to KSMA_LIGHT2_RUN vertices, through a scratch buffer that stays in the cache:
+      pass 1, XMTRX = the light matrix, rows (l0, l1, l0, l1):
+        FTRV n gives (d0, d1, d0, d1); m0 = d0 + |d0| = 2 max(d0, 0), m1 likewise; store m0, m1
+      pass 2, XMTRX = the colour matrix, row k = (c0[k] 255/4, c1[k] 255/4, amb[k] 255/2 -
+        255/2, 0) for red, green, blue, and blue again, so FTRV (m0, m1, 1, 0) gives
+        q = v / 2 - 255/2 for each channel, v the channel before its clamp:
+        channel = 255 + q - |q| = min(v, 255)                     clamp, no branch
+        red, green rounded to integers by adding and taking away 1.5 x 2^23
+        p = 256 (256 red + green + 255/256) + (q - |q|)_blue      exact: below 2^24
+        word = FTRC(p) | alpha                                     one FTRC a vertex
+    Every channel is worked out and packed in the FPU; the integer side only ORs the alpha in
+    and stores. Each pass works on two vertices at once, their instructions interleaved. The
+    colour word is alpha | red << 16 | green << 8 | blue, as ksma_mesh_lit2_argb_c's.
 
-    THE LOOP is pipelined one vertex deep: each pass loads normal k and works out its colour
-    with FIPR and FTRV, while the FTRC, clamp, pack and store of vertex k - 1 fill the gaps.
-    It prefetches the normals 64 bytes ahead and the colour word two steps ahead.
-
-    Inputs: normals, one float[4] (nx, ny, nz, 0) for each vertex, on 8 bytes (w must be 0);
+    Inputs: normals, one float[4] (nx, ny, nz, w) for each vertex, on 8 bytes (w is not read);
       the light made by ksma_mesh_light2_make (its colours are >= 0). dst: the first colour
       word, on 4 bytes, and the step in bytes between words (32 for the colour words of
-      ksma_mesh_vtx_t records). The prefetches may touch up to 64 bytes past the normals and
-      two steps past the last word; a prefetch never faults on RAM.
+      ksma_mesh_vtx_t records). The prefetches may touch up to 32 bytes past the normals and
+      two steps past the last word; a prefetch never faults on RAM. A NaN normal gives a
+      meaningless colour in its own word only; nothing else is written.
     Overwrites: count words at dst, dst + stride, ...; nothing else. XMTRX: overwritten when
-      count is at least 1 (it holds the colour matrix on return). FPSCR: PR, SZ and RM are set
-      to 0 for the whole call, set-up included, and the caller's FPSCR is given back. FR is
-      left as the caller had it.
-    Error bound: each channel within one byte step of ksma_mesh_lit2_argb_c's (FTRV and FIPR
-      round differently from shz_vec3_dot2 and shz_fmaf); alpha exact.
+      count is at least 1. FPSCR: PR, SZ and RM are 0 for the C set-up, the loops run with SZ
+      = 1 (paired moves), and the caller's FPSCR is given back. FR is left as the caller had
+      it.
+    Error bound: each channel within one byte step of ksma_mesh_lit2_argb_c's (FTRV rounds
+      differently from shz_vec3_dot2 and shz_fmaf, and red and green round to nearest where the
+      C form truncates); alpha exact.
     Bit-identical to ksma_light2_pass_c: NO, for the reason above.
-    Cycles: not timed.
+    Cycles: 34.7 a vertex in the interpreter's pipeline model (cache hits; v0.20 gave 54.0).
 
-    Version: v0.20
+    Version: v0.30
     The effect: every vertex of a mesh coloured by its two lights before the fast send.
     Use it for: props and figure parts lit per vertex every frame, sent by ksma_mesh_send.
 */
@@ -64,7 +69,14 @@
 extern "C" {
 #endif
 
-#define KSMA_LIGHT2_HALF_BYTE  127.5f   /**< \brief 255 / 2: m = 2 max(d, 0) carries the 2. */
+#define KSMA_LIGHT2_RUN        64u      /**< \brief Vertices a run: the scratch is 512 bytes. */
+#define KSMA_LIGHT2_QUARTER    63.75f   /**< \brief 255 / 4: q = v / 2, m = 2 max(d, 0). */
+#define KSMA_LIGHT2_HALF       127.5f   /**< \brief 255 / 2. */
+#define KSMA_LIGHT2_PACK       256.0f   /**< \brief One channel's step in the packed word. */
+#define KSMA_LIGHT2_MAGIC      12582912.0f   /**< \brief 1.5 x 2^23: rounds to an integer. */
+#define KSMA_LIGHT2_MAGIC_255  12583167.0f   /**< \brief 1.5 x 2^23 + 255. */
+#define KSMA_LIGHT2_BLUE_TOP   0.99609375f   /**< \brief 255 / 256: blue's 255 before the
+                                                  last multiply by 256. */
 
 /** \brief The plain C pass: ksma_mesh_lit2_argb_c for each normal, written at dst + k stride.
     The reference the SH-4 loop is checked against. */
@@ -79,145 +91,257 @@ SHZ_INLINE void ksma_light2_pass_c(uint32_t *dst, size_t stride, const float (*n
     }
 }
 
-/** \brief The two light vectors as FIPR reads them: (l0, 0) then (l1, 0). */
-SHZ_INLINE void ksma_light2_pass_dirs_(float out[8], const ksma_mesh_light2_t *light)
+/** \brief The light matrix: rows (l0, l1, l0, l1), so FTRV of a normal gives each dot
+    twice, and m = d + |d| needs no register copy. */
+SHZ_INLINE void ksma_light2_pass_light_matrix_(shz_mat4x4_t *m, const ksma_mesh_light2_t *light)
     SHZ_NOEXCEPT {
-    out[0] = light->l0.x;
-    out[1] = light->l0.y;
-    out[2] = light->l0.z;
-    out[3] = 0.0f;
-    out[4] = light->l1.x;
-    out[5] = light->l1.y;
-    out[6] = light->l1.z;
-    out[7] = 0.0f;
+    unsigned row;
+
+    shz_mat4x4_init_zero(m);
+    for (row = 0u; row < 4u; row += 2u) {
+        m->elem2D[0][row] = light->l0.x;
+        m->elem2D[1][row] = light->l0.y;
+        m->elem2D[2][row] = light->l0.z;
+        m->elem2D[0][row + 1u] = light->l1.x;
+        m->elem2D[1][row + 1u] = light->l1.y;
+        m->elem2D[2][row + 1u] = light->l1.z;
+    }
 }
 
-/** \brief XMTRX = the colour matrix: FTRV of (m0, m1, 1, 0) gives the three channels as
-    floats before the FTRC. Row k is (c0[k] 255/2, c1[k] 255/2, amb[k] 255, 0); row 3 is 0. */
-SHZ_INLINE void ksma_light2_pass_xmtrx_(const ksma_mesh_light2_t *light) SHZ_NOEXCEPT {
-    shz_mat4x4_t m __attribute__((aligned(8)));
+/** \brief The colour matrix: FTRV of (m0, m1, 1, 0) gives q = v / 2 - 255/2 for red, green,
+    blue and blue again (row 3 = row 2: the second copy is the one FABS turns into |q|), v the
+    channel before its clamp. */
+SHZ_INLINE void ksma_light2_pass_colour_matrix_(shz_mat4x4_t *m,
+                                                const ksma_mesh_light2_t *light) SHZ_NOEXCEPT {
     unsigned k;
 
-    shz_mat4x4_init_zero(&m);
+    shz_mat4x4_init_zero(m);
     for (k = 0u; k < 3u; k++) {
-        m.elem2D[0][k] = light->c0[k] * KSMA_LIGHT2_HALF_BYTE;
-        m.elem2D[1][k] = light->c1[k] * KSMA_LIGHT2_HALF_BYTE;
-        m.elem2D[2][k] = light->amb[k] * KSMA_MESH_LIT2_BYTE;
+        m->elem2D[0][k] = light->c0[k] * KSMA_LIGHT2_QUARTER;
+        m->elem2D[1][k] = light->c1[k] * KSMA_LIGHT2_QUARTER;
+        m->elem2D[2][k] = light->amb[k] * KSMA_LIGHT2_HALF - KSMA_LIGHT2_HALF;
     }
-    shz_xmtrx_load_4x4(&m);
+    m->elem2D[0][3] = m->elem2D[0][2];
+    m->elem2D[1][3] = m->elem2D[1][2];
+    m->elem2D[2][3] = m->elem2D[2][2];
 }
 
 #if KSMA_SH4
-/* One channel: FTRC of the FIPR result F into an integer, clamped at 255 with no branch
-   (above 255 the mask m is all ones: OR then AND 255 gives 255), left in R. */
-#define KSMA_LIGHT2_CHANNEL_(F, R) \
-    "ftrc    " F ", fpul\n\t" \
-    "sts     fpul, " R "\n\t" \
-    "cmp/hi  %[c255], " R "\n\t" \
-    "movt    %[m]\n\t" \
-    "neg     %[m], %[m]\n\t" \
-    "or      %[m], " R "\n\t" \
-    "and     %[c255], " R "\n\t"
-
-/* Loads the next normal into fv0 and prefetches the normals 64 bytes ahead. */
-#define KSMA_LIGHT2_LOAD_ \
-    "fmov.s  @%[n]+, fr0\n\t" \
-    "fmov.s  @%[n]+, fr1\n\t" \
-    "fmov.s  @%[n]+, fr2\n\t" \
-    "fmov.s  @%[n]+, fr3\n\t" \
+/* Pass 1 on two vertices, A in fv0 and B in fv4: load both normals, FTRV both, then
+   m = d + |d| from the doubled dots for both, and both pairs (m0, m1) stored. */
+#define KSMA_LIGHT2_P1_TWO_ \
+    "fmov    @%[n]+, dr0\n\t" \
     "mov     %[n], %[t]\n\t" \
+    "fmov    @%[n]+, dr2\n\t" \
     "add     #64, %[t]\n\t" \
-    "pref    @%[t]\n\t"
+    "fmov    @%[n]+, dr4\n\t" \
+    "ftrv    xmtrx, fv0\n\t" \
+    "fmov    @%[n]+, dr6\n\t" \
+    "pref    @%[t]\n\t" \
+    "ftrv    xmtrx, fv4\n\t" \
+    "fabs    fr2\n\t" \
+    "fabs    fr3\n\t" \
+    "fadd    fr2, fr0\n\t" \
+    "fabs    fr6\n\t" \
+    "fadd    fr3, fr1\n\t" \
+    "fabs    fr7\n\t" \
+    "fadd    fr6, fr4\n\t" \
+    "fadd    fr7, fr5\n\t" \
+    "fmov    dr0, @%[s]\n\t" \
+    "add     #8, %[s]\n\t" \
+    "fmov    dr4, @%[s]\n\t" \
+    "add     #8, %[s]\n\t"
 
-/* The two dots: d0 into fr7, d1 into fr3. The second FIPR reads fr3 = d0 as w, times 0. */
-#define KSMA_LIGHT2_DOTS_ \
-    "fipr    fv8, fv0\n\t" \
-    "fmov    fr3, fr7\n\t" \
-    "fipr    fv12, fv0\n\t"
+/* Pass 1 on the last vertex of an odd count, in fv0. */
+#define KSMA_LIGHT2_P1_ONE_ \
+    "fmov    @%[n]+, dr0\n\t" \
+    "fmov    @%[n]+, dr2\n\t" \
+    "ftrv    xmtrx, fv0\n\t" \
+    "fabs    fr2\n\t" \
+    "fabs    fr3\n\t" \
+    "fadd    fr2, fr0\n\t" \
+    "fadd    fr3, fr1\n\t" \
+    "fmov    dr0, @%[s]\n\t"
 
-/* m0 and m1 from the dots, then FTRV through the colour matrix: the channels in fr4 to fr6. */
-#define KSMA_LIGHT2_COLOUR_ \
-    "fmov    fr7, fr4\n\t" \
-    "fmov    fr3, fr5\n\t" \
-    "fmov    fr4, fr0\n\t" \
-    "fabs    fr0\n\t" \
-    "fadd    fr0, fr4\n\t" \
-    "fmov    fr5, fr1\n\t" \
-    "fabs    fr1\n\t" \
-    "fadd    fr1, fr5\n\t" \
-    "fldi1   fr6\n\t" \
-    "fldi0   fr7\n\t" \
-    "ftrv    xmtrx, fv4\n\t"
-
-/* The colour word of the vertex whose channels are in fr4 to fr6: clamped, packed with
-   alpha and stored at d. d steps on, and the word two steps on is prefetched. */
-#define KSMA_LIGHT2_STORE_ \
-    KSMA_LIGHT2_CHANNEL_("fr4", "%[r]") \
-    KSMA_LIGHT2_CHANNEL_("fr5", "%[g]") \
-    KSMA_LIGHT2_CHANNEL_("fr6", "%[b]") \
-    "shll16  %[r]\n\t" \
-    "shll8   %[g]\n\t" \
-    "or      %[alpha], %[b]\n\t" \
-    "or      %[r], %[g]\n\t" \
-    "or      %[g], %[b]\n\t" \
-    "mov.l   %[b], @%[d]\n\t" \
-    "add     %[stride], %[d]\n\t" \
-    "mov     %[d], %[t]\n\t" \
-    "add     %[stride], %[t]\n\t" \
-    "pref    @%[t]\n\t"
-
-/** \brief The SH-4 loop. dirs: the eight floats of ksma_light2_pass_dirs_, on 8 bytes.
-    XMTRX holds the colour matrix (ksma_light2_pass_xmtrx_). count at least 1. Runs with PR,
-    SZ and RM at 0, which ksma_light2_pass sets. Each pass of label 1 loads and colours
-    vertex k while it stores vertex k - 1; the store after label 2 is the last vertex's. */
-SHZ_INLINE void ksma_light2_pass_sh4(uint32_t *dst, size_t stride, const float (*normals)[4],
-                                     const float *dirs, uint32_t alpha, size_t count)
+/** \brief Pass 1: count pairs (m0, m1) into scratch. XMTRX = the light matrix. count >= 1. */
+SHZ_INLINE void ksma_light2_pass_dots_sh4(float *scratch, const float *normals, size_t count)
     SHZ_NOEXCEPT {
-    uint32_t *d = dst;
-    const float *n = normals[0];
-    const float *c = dirs;
-    size_t left = count;
-    uint32_t r;
-    uint32_t g;
-    uint32_t b;
-    uint32_t m;
+    float *s = scratch;
+    const float *n = normals;
+    size_t pairs = count >> 1;
+    const size_t odd = count & 1u;
     uint32_t t;
-    const uint32_t c255 = 255u;
 
     __asm__ __volatile__(
-        "fmov.s  @%[c]+, fr8\n\t"
-        "fmov.s  @%[c]+, fr9\n\t"
-        "fmov.s  @%[c]+, fr10\n\t"
-        "fmov.s  @%[c]+, fr11\n\t"
-        "fmov.s  @%[c]+, fr12\n\t"
-        "fmov.s  @%[c]+, fr13\n\t"
-        "fmov.s  @%[c]+, fr14\n\t"
-        "fmov.s  @%[c]+, fr15\n\t"
-        KSMA_LIGHT2_LOAD_
-        KSMA_LIGHT2_DOTS_
-        KSMA_LIGHT2_COLOUR_
-        "dt      %[left]\n\t"
+        "fschg\n\t"
+        "tst     %[pairs], %[pairs]\n\t"
         "bt      2f\n\t"
         "1:\n\t"
-        KSMA_LIGHT2_LOAD_
-        KSMA_LIGHT2_DOTS_
-        KSMA_LIGHT2_STORE_
-        KSMA_LIGHT2_COLOUR_
-        "dt      %[left]\n\t"
+        KSMA_LIGHT2_P1_TWO_
+        "dt      %[pairs]\n\t"
         "bf      1b\n\t"
         "2:\n\t"
-        KSMA_LIGHT2_STORE_
-        : [d] "+r" (d), [n] "+r" (n), [c] "+r" (c), [left] "+r" (left),
-          [r] "=&r" (r), [g] "=&r" (g), [b] "=&r" (b), [m] "=&r" (m), [t] "=&r" (t)
-        : [stride] "r" (stride), [alpha] "r" (alpha), [c255] "r" (c255)
+        "tst     %[odd], %[odd]\n\t"
+        "bt      3f\n\t"
+        KSMA_LIGHT2_P1_ONE_
+        "3:\n\t"
+        "fschg\n\t"
+        : [s] "+r" (s), [n] "+r" (n), [pairs] "+r" (pairs), [t] "=&r" (t)
+        : [odd] "r" (odd)
+        : "fr0", "fr1", "fr2", "fr3", "fr4", "fr5", "fr6", "fr7", "t", "memory");
+}
+
+/* Pass 2 on two vertices, P in fv4 (copies in fr8, fr9) and Q in fv12 (copies in fr10,
+   fr11); lane 3 of each holds blue's second copy. fr0 = 256, fr1 = 1.5 x 2^23 + 255,
+   fr2 = 1.5 x 2^23, fr3 = 255 / 256. Clamp, round and pack both in the FPU, interleaved,
+   then one FTRC each, the alpha ORed in and both words stored. */
+#define KSMA_LIGHT2_P2_TWO_ \
+    "fmov    @%[s]+, dr4\n\t" \
+    "fldi1   fr6\n\t" \
+    "fldi0   fr7\n\t" \
+    "ftrv    xmtrx, fv4\n\t" \
+    "fmov    @%[s]+, dr12\n\t" \
+    "fldi1   fr14\n\t" \
+    "fldi0   fr15\n\t" \
+    "ftrv    xmtrx, fv12\n\t" \
+    "mov     %[d], %[t]\n\t" \
+    "fmov    dr4, dr8\n\t" \
+    "add     %[step2], %[t]\n\t" \
+    "fabs    fr8\n\t" \
+    "fsub    fr8, fr4\n\t" \
+    "fabs    fr9\n\t" \
+    "fsub    fr9, fr5\n\t" \
+    "fabs    fr7\n\t" \
+    "fsub    fr7, fr6\n\t" \
+    "fmov    dr12, dr10\n\t" \
+    "fadd    fr1, fr4\n\t" \
+    "fabs    fr10\n\t" \
+    "fadd    fr1, fr5\n\t" \
+    "fabs    fr11\n\t" \
+    "fsub    fr10, fr12\n\t" \
+    "fabs    fr15\n\t" \
+    "fsub    fr11, fr13\n\t" \
+    "pref    @%[t]\n\t" \
+    "fsub    fr15, fr14\n\t" \
+    "fsub    fr2, fr4\n\t" \
+    "fsub    fr2, fr5\n\t" \
+    "fadd    fr1, fr12\n\t" \
+    "fadd    fr1, fr13\n\t" \
+    "fmac    fr0, fr4, fr5\n\t" \
+    "fsub    fr2, fr12\n\t" \
+    "fsub    fr2, fr13\n\t" \
+    "fadd    fr3, fr5\n\t" \
+    "fmac    fr0, fr12, fr13\n\t" \
+    "fmac    fr0, fr5, fr6\n\t" \
+    "fadd    fr3, fr13\n\t" \
+    "ftrc    fr6, fpul\n\t" \
+    "fmac    fr0, fr13, fr14\n\t" \
+    "sts     fpul, %[w]\n\t" \
+    "ftrc    fr14, fpul\n\t" \
+    "or      %[alpha], %[w]\n\t" \
+    "mov.l   %[w], @%[d]\n\t" \
+    "add     %[stride], %[d]\n\t" \
+    "sts     fpul, %[w]\n\t" \
+    "or      %[alpha], %[w]\n\t" \
+    "mov.l   %[w], @%[d]\n\t" \
+    "add     %[stride], %[d]\n\t"
+
+/* Pass 2 on the last vertex of an odd count, in fv4. */
+#define KSMA_LIGHT2_P2_ONE_ \
+    "fmov    @%[s]+, dr4\n\t" \
+    "fldi1   fr6\n\t" \
+    "fldi0   fr7\n\t" \
+    "ftrv    xmtrx, fv4\n\t" \
+    "fmov    dr4, dr8\n\t" \
+    "fabs    fr8\n\t" \
+    "fabs    fr9\n\t" \
+    "fabs    fr7\n\t" \
+    "fsub    fr8, fr4\n\t" \
+    "fsub    fr9, fr5\n\t" \
+    "fsub    fr7, fr6\n\t" \
+    "fadd    fr1, fr4\n\t" \
+    "fadd    fr1, fr5\n\t" \
+    "fsub    fr2, fr4\n\t" \
+    "fsub    fr2, fr5\n\t" \
+    "fmac    fr0, fr4, fr5\n\t" \
+    "fadd    fr3, fr5\n\t" \
+    "fmac    fr0, fr5, fr6\n\t" \
+    "ftrc    fr6, fpul\n\t" \
+    "sts     fpul, %[w]\n\t" \
+    "or      %[alpha], %[w]\n\t" \
+    "mov.l   %[w], @%[d]\n\t"
+
+/** \brief Pass 2: count colour words from scratch. XMTRX = the colour matrix. consts: 256,
+    1.5 x 2^23 + 255, 1.5 x 2^23, 255 / 256, on 8 bytes. count >= 1. */
+SHZ_INLINE void ksma_light2_pass_colour_sh4(uint32_t *dst, size_t stride, const float *scratch,
+                                            const float *consts, uint32_t alpha, size_t count)
+    SHZ_NOEXCEPT {
+    uint32_t *d = dst;
+    const float *s = scratch;
+    const float *c = consts;
+    size_t pairs = count >> 1;
+    const size_t odd = count & 1u;
+    const size_t step2 = 4u * stride;
+    uint32_t t;
+    uint32_t w;
+
+    __asm__ __volatile__(
+        "fschg\n\t"
+        "fmov    @%[c]+, dr0\n\t"
+        "fmov    @%[c]+, dr2\n\t"
+        "tst     %[pairs], %[pairs]\n\t"
+        "bt      2f\n\t"
+        "1:\n\t"
+        KSMA_LIGHT2_P2_TWO_
+        "dt      %[pairs]\n\t"
+        "bf      1b\n\t"
+        "2:\n\t"
+        "tst     %[odd], %[odd]\n\t"
+        "bt      3f\n\t"
+        KSMA_LIGHT2_P2_ONE_
+        "3:\n\t"
+        "fschg\n\t"
+        : [d] "+r" (d), [s] "+r" (s), [c] "+r" (c), [pairs] "+r" (pairs), [t] "=&r" (t),
+          [w] "=&r" (w)
+        : [stride] "r" (stride), [step2] "r" (step2), [alpha] "r" (alpha), [odd] "r" (odd)
         : "fr0", "fr1", "fr2", "fr3", "fr4", "fr5", "fr6", "fr7", "fr8", "fr9", "fr10",
           "fr11", "fr12", "fr13", "fr14", "fr15", "fpul", "t", "memory");
 }
-#undef KSMA_LIGHT2_LOAD_
-#undef KSMA_LIGHT2_DOTS_
-#undef KSMA_LIGHT2_COLOUR_
-#undef KSMA_LIGHT2_STORE_
-#undef KSMA_LIGHT2_CHANNEL_
+#undef KSMA_LIGHT2_P1_TWO_
+#undef KSMA_LIGHT2_P1_ONE_
+#undef KSMA_LIGHT2_P2_TWO_
+#undef KSMA_LIGHT2_P2_ONE_
+
+/** \brief The SH-4 form: runs of up to KSMA_LIGHT2_RUN vertices, each through pass 1 and
+    pass 2. Runs with PR, SZ and RM at 0 outside the loops (ksma_light2_pass sets them). */
+SHZ_INLINE void ksma_light2_pass_sh4(uint32_t *dst, size_t stride, const float (*normals)[4],
+                                     const ksma_mesh_light2_t *light, size_t count)
+    SHZ_NOEXCEPT {
+    shz_mat4x4_t light_m __attribute__((aligned(8)));
+    shz_mat4x4_t colour_m __attribute__((aligned(8)));
+    float scratch[KSMA_LIGHT2_RUN * 2u] __attribute__((aligned(8)));
+    float consts[4] __attribute__((aligned(8)));
+    uint8_t *out = (uint8_t *)dst;
+    size_t done = 0u;
+
+    consts[0] = KSMA_LIGHT2_PACK;
+    consts[1] = KSMA_LIGHT2_MAGIC_255;
+    consts[2] = KSMA_LIGHT2_MAGIC;
+    consts[3] = KSMA_LIGHT2_BLUE_TOP;
+    ksma_light2_pass_light_matrix_(&light_m, light);
+    ksma_light2_pass_colour_matrix_(&colour_m, light);
+    while (done < count) {
+        const size_t left = count - done;
+        const size_t run = left < KSMA_LIGHT2_RUN ? left : KSMA_LIGHT2_RUN;
+
+        shz_xmtrx_load_4x4(&light_m);
+        ksma_light2_pass_dots_sh4(scratch, normals[done], run);
+        shz_xmtrx_load_4x4(&colour_m);
+        ksma_light2_pass_colour_sh4((uint32_t *)(void *)(out + done * stride), stride, scratch,
+                                    consts, light->alpha, run);
+        done += run;
+    }
+}
 #endif
 
 /** \brief Colour count vertices: word k at (uint8_t *)dst + k stride gets the colour of
@@ -233,7 +357,6 @@ SHZ_INLINE void ksma_light2_pass(uint32_t *dst, size_t stride, const float (*nor
     }
 #if KSMA_SH4
     {
-        float dirs[8] __attribute__((aligned(8)));
         uint32_t caller_fpscr;
         uint32_t plain_fpscr;
 
@@ -241,9 +364,7 @@ SHZ_INLINE void ksma_light2_pass(uint32_t *dst, size_t stride, const float (*nor
         __asm__ __volatile__("sts     fpscr, %0" : "=r" (caller_fpscr));
         plain_fpscr = caller_fpscr & ~(uint32_t)0x180003u;
         __asm__ __volatile__("lds     %0, fpscr" : : "r" (plain_fpscr) : "memory");
-        ksma_light2_pass_dirs_(dirs, light);
-        ksma_light2_pass_xmtrx_(light);
-        ksma_light2_pass_sh4(dst, stride, normals, dirs, light->alpha, count);
+        ksma_light2_pass_sh4(dst, stride, normals, light, count);
         __asm__ __volatile__("lds     %0, fpscr" : : "r" (caller_fpscr) : "memory");
     }
 #else
