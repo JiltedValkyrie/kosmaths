@@ -250,6 +250,18 @@ def step_host(env):
                 env.expect(f"{topic}_test_{tag}", [exe], f"{topic}_test OK", cwd=str(env.repo), timeout=3600)
 
 
+def no_libc_mem(env, src, tag):
+    """1 when the object has no undefined reference to memcpy, memmove or memset."""
+    obj = env.build / f"{src.stem}_{tag}.o"
+    proc = subprocess.run([env.sh("nm"), "-u", str(obj)], capture_output=True, text=True)
+    bad = [l.strip() for l in proc.stdout.splitlines() if re.search(r"_?mem(cpy|move|set)", l)]
+    if proc.returncode == 0 and not bad:
+        return 1
+    print(f"FAIL {src.stem}_{tag}: calls libc: {' '.join(bad) or proc.stderr.strip()}")
+    env.failed.append(f"{src.stem}_{tag}_nolibc")
+    return 0
+
+
 def step_compile(env):
     headers = [h for h in sorted((LIB / "include").glob("*.h"))
                if not env.only or h.stem.replace("ksma_", "") in env.only or h.stem in ("ksma", "ksma_cdefs")]
@@ -264,6 +276,8 @@ def step_compile(env):
         for src in sources:
             ok, _ = env.must(f"{src.stem}_{tag}_cc", env.sh4_cc(opt, flags) + ["-c", str(src), "-o", str(env.build / f"{src.stem}_{tag}.o")])
             n, total = n + ok, total + 1
+            if ok:   # no call to the slow libc copy and fill routines may be left in the object
+                n, total = n + no_libc_mem(env, src, tag), total + 1
     print(f"  compile: {n} of {total} SH-4 compiles clean (-ml -m4-single, -O2 / -O3, strict / -ffast-math, -Wall -Wextra -Werror)")
 
 

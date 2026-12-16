@@ -418,6 +418,19 @@ SHZ_INLINE void ksma_mesh_sphere_(ksma_mesh_t *mesh) SHZ_NOEXCEPT {
     mesh->radius = (shz_sqrtf(far2) + size * KSMA_MESH_RADIUS_SIZE) * KSMA_MESH_RADIUS_GROW;
 }
 
+/** \brief Copies a polygon header, eight words, as eight plain stores. A loop here would be
+    turned into a call to memcpy. */
+SHZ_INLINE void ksma_mesh_copy_hdr_(shz_alias_uint32_t *d, const uint32_t *s) SHZ_NOEXCEPT {
+    d[0] = s[0];
+    d[1] = s[1];
+    d[2] = s[2];
+    d[3] = s[3];
+    d[4] = s[4];
+    d[5] = s[5];
+    d[6] = s[6];
+    d[7] = s[7];
+}
+
 /** \brief Bakes `src` into `vtx` (vtx_cap records, on a multiple of 32 by their type) and
     `strips` (strips_cap entries, on a multiple of 2) in `form`, and fills `mesh` to point at
     them, with the bounding sphere and a copy of the 32-byte header `hdr` (on a multiple of 4).
@@ -433,7 +446,6 @@ SHZ_INLINE int ksma_mesh_bake(ksma_mesh_t *SHZ_RESTRICT mesh, ksma_mesh_vtx_t *S
     const uint32_t *hw = (const uint32_t *)hdr;
     uint32_t vtx_n;
     uint32_t strips_n;
-    uint32_t i;
 
     if (!mesh || !vtx || !strips || !src || !hdr
         || !ksma_mesh_bake_size(src, form, &vtx_n, &strips_n)
@@ -448,9 +460,7 @@ SHZ_INLINE int ksma_mesh_bake(ksma_mesh_t *SHZ_RESTRICT mesh, ksma_mesh_vtx_t *S
     } else {
         ksma_mesh_bake_indexed_(vtx, strips, src);
     }
-    for (i = 0u; i < KSMA_MESH_HDR_WORDS; i++) {
-        mesh->hdr.w[i] = hw[i];
-    }
+    ksma_mesh_copy_hdr_(mesh->hdr.w, hw);
     mesh->vtx = vtx;
     mesh->strips = strips;
     mesh->vtx_count = vtx_n;
@@ -518,9 +528,7 @@ SHZ_INLINE int ksma_mesh_adopt(ksma_mesh_t *SHZ_RESTRICT mesh, const ksma_mesh_v
     if (ksma_mesh_check_(&src, &send, &strip_n) != KSMA_MESH_VALID) {
         return 0;
     }
-    for (i = 0u; i < KSMA_MESH_HDR_WORDS; i++) {
-        mesh->hdr.w[i] = hw[i];
-    }
+    ksma_mesh_copy_hdr_(mesh->hdr.w, hw);
     mesh->vtx = vtx;
     mesh->strips = strips;
     mesh->vtx_count = vtx_count;
@@ -1346,15 +1354,12 @@ SHZ_INLINE int ksma_mesh_walk_top_up_(ksma_strips_t *s, uint32_t *held) SHZ_NOEX
 SHZ_INLINE uintptr_t ksma_mesh_put_hdr_(const ksma_mesh_hdr_t *hdr, uintptr_t a,
                                         int ring) SHZ_NOEXCEPT {
     shz_alias_uint32_t *o;
-    unsigned i;
 
     if (ring) {
         a ^= 32u;
     }
     o = (shz_alias_uint32_t *)a;
-    for (i = 0u; i < KSMA_MESH_HDR_WORDS; i++) {
-        o[i] = hdr->w[i];
-    }
+    ksma_mesh_copy_hdr_(o, hdr->w);
     if (ring) {
         KSMA_STRIPS_SQ_FLUSH_(o);
     } else {
