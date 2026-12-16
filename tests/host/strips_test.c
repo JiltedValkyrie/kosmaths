@@ -152,13 +152,14 @@ int main(void) {
     init(&s, back3, 4, 1000, 0);
     T_CHECK(walk(&s, clips, &nc) == 3, "back3 without cull");
 
-    /* a strip of 6 (4 triangles); the third (2 3 4) rejected: its three codes share a bit */
+    /* a strip of 6 (4 triangles); the third (2 3 4) rejected: its three codes share a bit.
+       The fourth (3 4 5) is odd and opens a run, so it goes out alone, turned round: 4 3 5. */
     codes[2] = codes[3] = codes[4] = 2;
     init(&s, long6, 7, 1000, 1);
     n = walk(&s, clips, &nc);
     T_CHECK(n == 7 && is(&out[3], 3, KSMA_STRIPS_VERTEX_EOL) &&
-                is(&out[4], 3, KSMA_STRIPS_VERTEX) &&
-                is(&out[5], 4, KSMA_STRIPS_VERTEX) && is(&out[6], 5, KSMA_STRIPS_VERTEX_EOL),
+                is(&out[4], 4, KSMA_STRIPS_VERTEX) &&
+                is(&out[5], 3, KSMA_STRIPS_VERTEX) && is(&out[6], 5, KSMA_STRIPS_VERTEX_EOL),
             "long6 with a rejected triangle: %u vertices", n);
     T_CHECK(s.triangles == 3 && s.strips == 2, "long6: counts %u %u", (unsigned)s.triangles,
             (unsigned)s.strips);

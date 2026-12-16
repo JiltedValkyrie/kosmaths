@@ -11,7 +11,8 @@
              bounding sphere and its own polygon header, ready for a fast send path that needs
              no clipping and for the clipping path the library already has.
 
-    This part of the header holds the types, the bake, the sphere test (ksma_mesh_classify),
+    This part of the header holds the types, the bake, ksma_mesh_adopt (an indexed mesh over
+    the caller's own arrays, without a copy), the sphere test (ksma_mesh_classify),
     which picks a mesh's path from its bounding sphere: culled, the fast path, or the clipping
     path, the fast path's send loops in plain C (ksma_mesh_send_c) and on the SH-4
     (ksma_mesh_send_strips_sh4, ksma_mesh_send_indexed_sh4), ksma_mesh_send, which picks the
@@ -47,9 +48,31 @@
     It is the source layout ksma_project_vertices reads at a stride of 32 (x y z, then words 3
     and 4 carried, word 5 copied out), so the clipping path reads the same array and the mesh
     needs no second copy.
+    In the KSMA_MESH_INDEXED form, the send loops and the clipping path read only words 0 to 5
+    of a record and never read or write words 6 and 7, so a caller that adopts its own records
+    (ksma_mesh_adopt) may keep data of its own there. The KSMA_MESH_STRIPS form reads word 6 as
+    each vertex's command.
 
     The strip list: strips one after another, each a 16-bit count n (3 or more), then n 16-bit
     record indices: the index list ksma_strips walks.
+
+    Winding. A strip is sent in the order it is stored, and the tile accelerator reads it from
+    its first vertex: triangle 0 is (v0, v1, v2) as sent, triangle 1 is (v1, v2, v3) with its
+    first two corners swapped, triangle 2 is (v2, v3, v4) as sent, and so on, so every odd
+    triangle is swapped back. A strip of consistently wound triangles therefore keeps one
+    winding all along. A header whose culling is PVR_CULLING_CW drops the triangles that run
+    clockwise on the screen and keeps the counter-clockwise ones (screen x to the right, y up
+    as the viewer sees it). So a strip must be stored so that its even triangles, as sent, run
+    counter-clockwise on the screen when they face the eye. Example, five vertices on the screen
+    v0 (0,0), v1 (1,0), v2 (0,1), v3 (1,1), v4 (0,2): triangle 0 (v0 v1 v2), triangle 1 (v2 v1
+    v3, swapped) and triangle 2 (v2 v3 v4) all run counter-clockwise, so all three face the eye
+    and are kept; the same strip stored in the mirror order is all clockwise and all dropped.
+    The same holds for the indexed form: its strip list is the order sent. The facing test of
+    the strip walk is the same rule in view space (x right, y up, z away): a triangle (a, b, c)
+    faces the eye when a . (b x c) > 0, with the odd triangles taken swapped, as the walk takes
+    them. The clipping path keeps every triangle's winding even when it drops a triangle in the
+    middle of a strip: a triangle that would start a run on an odd place is sent on its own,
+    swapped. The matrix must not mirror the mesh, or every facing reverses.
 
     Two forms, chosen per mesh when it is baked:
     - KSMA_MESH_STRIPS (the default): the records in the order they are sent, a vertex shared
@@ -142,7 +165,8 @@ typedef struct ksma_mesh_hdr {
     uint32_t w[KSMA_MESH_HDR_WORDS];
 } __attribute__((aligned(32))) ksma_mesh_hdr_t;
 
-/** \brief A baked mesh. Filled by ksma_mesh_bake; the caller reads it, never writes it. */
+/** \brief A baked mesh. Filled by ksma_mesh_bake or ksma_mesh_adopt; the caller reads it, never
+    writes it. */
 typedef struct ksma_mesh {
     ksma_mesh_hdr_t hdr;          /**< \brief Sent before the mesh's first vertex. */
     const ksma_mesh_vtx_t *vtx;   /**< \brief The records. */
@@ -195,36 +219,91 @@ typedef struct ksma_mesh_src {
     uint32_t strips_len;
 } ksma_mesh_src_t;
 
-/** \brief Walks the source's strip list. Returns 1 when every strip has at least
-    KSMA_MESH_STRIP_MIN vertices, ends inside the list, and indexes records below vtx_count,
-    and the list ends exactly at strips_len; then *send gets the vertices sent and *strips the
-    strip count. Returns 0 otherwise, *send and *strips then undefined. */
-SHZ_INLINE int ksma_mesh_walk_(const ksma_mesh_src_t *src, uint32_t *send,
-                               uint32_t *strips) SHZ_NOEXCEPT {
+/** \brief What ksma_mesh_validate returns: 0 for a source that ksma_mesh_bake and
+    ksma_mesh_adopt accept, or the first fault found. */
+enum {
+    KSMA_MESH_VALID = 0,         /**< \brief No fault. */
+    KSMA_MESH_ERR_NULL,          /**< \brief The records or the strip list is NULL. */
+    KSMA_MESH_ERR_ALIGN,         /**< \brief The records are not on a multiple of 32, or the
+                                      strip list not on a multiple of 2. */
+    KSMA_MESH_ERR_VTX_COUNT,     /**< \brief No records, or more than a 16-bit index reaches
+                                      (KSMA_MESH_INDEX_MAX + 1). */
+    KSMA_MESH_ERR_LIST_EMPTY,    /**< \brief The strip list has no entries. */
+    KSMA_MESH_ERR_STRIP_SHORT,   /**< \brief A strip has fewer than KSMA_MESH_STRIP_MIN
+                                      vertices. */
+    KSMA_MESH_ERR_STRIP_END,     /**< \brief A strip runs past the end of the list. */
+    KSMA_MESH_ERR_INDEX          /**< \brief An index is not below the record count. */
+};
+
+/** \brief Checks the source and walks its strip list. Returns KSMA_MESH_VALID when the records
+    and the list are on their alignments, the record count is 1 to KSMA_MESH_INDEX_MAX + 1, every
+    strip has at least KSMA_MESH_STRIP_MIN vertices, ends inside the list, and indexes records
+    below vtx_count, and the list ends exactly at strips_len; then *send gets the vertices sent
+    and *strips the strip count. Otherwise the first fault, *send and *strips then undefined. */
+SHZ_INLINE int ksma_mesh_check_(const ksma_mesh_src_t *src, uint32_t *send,
+                                uint32_t *strips) SHZ_NOEXCEPT {
     uint32_t at = 0u;
 
     *send = 0u;
     *strips = 0u;
-    if (!src->strips || !src->vtx || src->vtx_count == 0u) {
-        return 0;
+    if (!src->strips || !src->vtx) {
+        return KSMA_MESH_ERR_NULL;
+    }
+    if (!KSMA_IS_ALIGNED(src->vtx, 32) || !KSMA_IS_ALIGNED(src->strips, 2)) {
+        return KSMA_MESH_ERR_ALIGN;
+    }
+    if (src->vtx_count == 0u || src->vtx_count > KSMA_MESH_INDEX_MAX + 1u) {
+        return KSMA_MESH_ERR_VTX_COUNT;
+    }
+    if (src->strips_len == 0u) {
+        return KSMA_MESH_ERR_LIST_EMPTY;
     }
     while (at < src->strips_len) {
         const uint32_t n = src->strips[at];
         uint32_t k;
 
-        if (n < KSMA_MESH_STRIP_MIN || n > src->strips_len - at - 1u) {
-            return 0;
+        if (n < KSMA_MESH_STRIP_MIN) {
+            return KSMA_MESH_ERR_STRIP_SHORT;
+        }
+        if (n > src->strips_len - at - 1u) {
+            return KSMA_MESH_ERR_STRIP_END;
         }
         for (k = 1u; k <= n; k++) {
             if (src->strips[at + k] >= src->vtx_count) {
-                return 0;
+                return KSMA_MESH_ERR_INDEX;
             }
         }
         *send += n;
         *strips += 1u;
         at += n + 1u;
     }
-    return *strips > 0u;
+    return KSMA_MESH_VALID;
+}
+
+/** \brief 1 when ksma_mesh_check_ finds the source valid; *send and *strips as there. */
+SHZ_INLINE int ksma_mesh_walk_(const ksma_mesh_src_t *src, uint32_t *send,
+                               uint32_t *strips) SHZ_NOEXCEPT {
+    return ksma_mesh_check_(src, send, strips) == KSMA_MESH_VALID;
+}
+
+/** \brief Checks records and a strip list before a mesh is built from them, the checks of
+    ksma_mesh_bake and ksma_mesh_adopt on their source (the header, the capacities and the
+    sphere are checked by those calls). `vtx`: vtx_count records on a multiple of 32; `strips`:
+    strips_len 16-bit entries on a multiple of 2, each strip a count of at least
+    KSMA_MESH_STRIP_MIN then that many indices below vtx_count. Returns 0 (KSMA_MESH_VALID) for a
+    good source, or a KSMA_MESH_ERR_ code naming the first fault. Load time: one walk of the
+    list, reading no record. */
+SHZ_INLINE int ksma_mesh_validate(const ksma_mesh_vtx_t *vtx, uint32_t vtx_count,
+                                  const uint16_t *strips, uint32_t strips_len) SHZ_NOEXCEPT {
+    ksma_mesh_src_t src;
+    uint32_t send;
+    uint32_t strip_n;
+
+    src.vtx = vtx;
+    src.vtx_count = vtx_count;
+    src.strips = strips;
+    src.strips_len = strips_len;
+    return ksma_mesh_check_(&src, &send, &strip_n);
 }
 
 /** \brief How many records and 16-bit strip entries ksma_mesh_bake writes for `src` in `form`.
@@ -344,7 +423,9 @@ SHZ_INLINE void ksma_mesh_sphere_(ksma_mesh_t *mesh) SHZ_NOEXCEPT {
     them, with the bounding sphere and a copy of the 32-byte header `hdr` (on a multiple of 4).
     The capacities must be at least what ksma_mesh_bake_size gives. Returns 1 when baked; 0
     when the source is not a valid strip mesh for the form, a capacity is too small or a
-    pointer is NULL, and then nothing is written. Load time only: it walks the list twice. */
+    pointer is NULL, and then nothing is written. The source is checked as ksma_mesh_validate
+    does, so its records must be on a multiple of 32 and its strip list on a multiple of 2.
+    Load time only: it walks the list twice. */
 SHZ_INLINE int ksma_mesh_bake(ksma_mesh_t *SHZ_RESTRICT mesh, ksma_mesh_vtx_t *SHZ_RESTRICT vtx,
                               uint32_t vtx_cap, uint16_t *SHZ_RESTRICT strips,
                               uint32_t strips_cap, const ksma_mesh_src_t *src, uint32_t form,
@@ -377,6 +458,84 @@ SHZ_INLINE int ksma_mesh_bake(ksma_mesh_t *SHZ_RESTRICT mesh, ksma_mesh_vtx_t *S
     (void)ksma_mesh_walk_(src, &mesh->send_count, &mesh->strip_count);
     mesh->form = form;
     ksma_mesh_sphere_(mesh);
+    return 1;
+}
+
+/** \brief A float's exponent bits: all set is inf or NaN. */
+#define KSMA_MESH_EXP_MASK 0x7f800000u
+
+/** \brief 1 when a bounding sphere given as {cx, cy, cz, r} is usable: every value finite and
+    the radius not negative. The test reads the bits, so -ffast-math cannot drop it. */
+SHZ_INLINE int ksma_mesh_sphere_ok_(const float *sphere) SHZ_NOEXCEPT {
+    const shz_alias_uint32_t *bits = (const shz_alias_uint32_t *)sphere;
+    uint32_t k;
+
+    for (k = 0u; k < 4u; k++) {
+        if ((bits[k] & KSMA_MESH_EXP_MASK) == KSMA_MESH_EXP_MASK) {
+            return 0;
+        }
+    }
+    return sphere[3] >= 0.0f;
+}
+
+/** \brief Makes `mesh` an indexed mesh over the caller's own records and strip list, without
+    copying them: the indexed form of ksma_mesh_bake, for a caller that already holds its
+    vertices in the record layout.
+
+    `vtx`: vtx_count records (1 to KSMA_MESH_INDEX_MAX + 1), on a multiple of 32. Words 0 to 5
+    must hold x y z, u v and argb. Words 6 and 7 are the caller's: the indexed send and the
+    clipping path never read or write them (see the record layout above). `strips`: the strip
+    list (strips_len entries, on a multiple of 2), each strip at least KSMA_MESH_STRIP_MIN long
+    and every index below vtx_count, as ksma_mesh_bake checks. `hdr`: the 32-byte polygon
+    header (on a multiple of 4), copied into the mesh. `sphere`: NULL to work out the bounding
+    sphere from the records as ksma_mesh_bake does, or {cx, cy, cz, r} in model space, taken as
+    given; it must hold every record, grown as the file comment says, or the sphere test can
+    send a mesh that crosses the near plane down the fast path.
+
+    The mesh points at the caller's arrays: they must outlive the mesh and must not be moved,
+    and their words 0 to 5 and the strip list must not change while the mesh is drawn (change
+    them, then adopt again). Returns 1 when done; 0, with nothing written to `mesh`, when a
+    pointer is NULL or misaligned, a count is out of range, the strip list is not valid, or
+    `sphere` is not finite or has a negative radius. Load time: one walk of the strip list,
+    and with `sphere` NULL two passes over the records. */
+SHZ_INLINE int ksma_mesh_adopt(ksma_mesh_t *SHZ_RESTRICT mesh, const ksma_mesh_vtx_t *vtx,
+                               uint32_t vtx_count, const uint16_t *strips, uint32_t strips_len,
+                               const void *hdr, const float *sphere) SHZ_NOEXCEPT {
+    const uint32_t *hw = (const uint32_t *)hdr;
+    ksma_mesh_src_t src;
+    uint32_t send;
+    uint32_t strip_n;
+    uint32_t i;
+
+    if (!mesh || !hdr || !KSMA_IS_ALIGNED(hdr, 4)
+        || (sphere && !ksma_mesh_sphere_ok_(sphere))) {
+        return 0;
+    }
+    src.vtx = vtx;
+    src.vtx_count = vtx_count;
+    src.strips = strips;
+    src.strips_len = strips_len;
+    if (ksma_mesh_check_(&src, &send, &strip_n) != KSMA_MESH_VALID) {
+        return 0;
+    }
+    for (i = 0u; i < KSMA_MESH_HDR_WORDS; i++) {
+        mesh->hdr.w[i] = hw[i];
+    }
+    mesh->vtx = vtx;
+    mesh->strips = strips;
+    mesh->vtx_count = vtx_count;
+    mesh->strips_len = strips_len;
+    mesh->send_count = send;
+    mesh->strip_count = strip_n;
+    mesh->form = KSMA_MESH_INDEXED;
+    if (!sphere) {
+        ksma_mesh_sphere_(mesh);
+        return 1;
+    }
+    for (i = 0u; i < 3u; i++) {
+        mesh->centre[i] = sphere[i];
+    }
+    mesh->radius = sphere[3];
     return 1;
 }
 

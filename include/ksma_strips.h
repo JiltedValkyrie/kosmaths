@@ -41,6 +41,11 @@
        counted), then each triangle adds its third (budget - 1, one triangle counted). The
        last vertex of a run is held back until the next is known, so it goes out with the
        end-of-strip flag. A run also ends at its strip's end.
+       The tile accelerator reads a run's first triangle as even, and its cull mode goes by
+       that winding. So an odd triangle that would start a run (after a rejected or handed-back
+       one) is sent alone as b a c, c with the end-of-strip flag (budget - 3, one strip and one
+       triangle counted), and the next triangle starts a new run. Every triangle sent then
+       winds as its source triangle does.
     The walk stops when the list ends or when budget is not above reserve (checked before
     every triangle and every strip), and then returns 0.
 
@@ -299,6 +304,17 @@ SHZ_INLINE int ksma_strips_walk_c(ksma_strips_t *s, uintptr_t *addr, int ring) S
             s->clipped[2] = ic;
             ret = 1;
             break;
+        }
+        if (pend < 0 && o) {
+            /* The tile accelerator reads a run's first triangle as even: an odd triangle
+               that would open a run goes out alone, turned round, to keep its winding. */
+            a = ksma_strips_put_c(s, a, ring, ib, KSMA_STRIPS_VERTEX);
+            a = ksma_strips_put_c(s, a, ring, ia, KSMA_STRIPS_VERTEX);
+            a = ksma_strips_put_c(s, a, ring, ic, KSMA_STRIPS_VERTEX_EOL);
+            vl -= 3u;
+            strips++;
+            tris++;
+            continue;
         }
         if (pend < 0) {
             a = ksma_strips_put_c(s, a, ring, ia, KSMA_STRIPS_VERTEX);
@@ -754,6 +770,26 @@ SHZ_INLINE uint32_t ksma_strips_near_send(const ksma_strips_t *s, uint32_t *sq,
     cl ":\n\t" \
     KSMA_ST_OUT_(first, second, parity)
 
+/* The odd block with no run open: a drawn triangle goes out alone as b a c, c with the
+   end-of-strip flag, because the tile accelerator reads a run's first triangle as even. No
+   run is left open, so a drawn triangle goes on as a rejected one does. */
+#define KSMA_ST_ALONE_(lbl, first, second, nc, rj, cl, parity, rej_se, rej_next, dest, fin) \
+    lbl ":\n\t" \
+    KSMA_ST_HEAD_(first, second, nc, rj, cl) \
+    KSMA_ST_SEND_("r2", KSMA_ST_VTX_, dest, fin) \
+    "swap.w  r10, r10\n\t" /* one run more, while the low half is not negative */ \
+    "add     #1, r10\n\t" \
+    "swap.w  r10, r10\n\t" \
+    "add     #-3, r10\n\t" \
+    KSMA_ST_SEND_("r1", KSMA_ST_VTX_, dest, fin) \
+    KSMA_ST_EOLWORD_ \
+    KSMA_ST_SEND_("r3", KSMA_ST_EOL_, dest, fin) \
+    rj ":\n\t" \
+    KSMA_ST_ROT_ \
+    KSMA_ST_ON_(rej_se, rej_next) \
+    cl ":\n\t" \
+    KSMA_ST_OUT_(first, second, parity)
+
 /* A block with a run open (its held-back vertex is b, r2): a drawn triangle sends b; a
    rejected or handed-back one sends b as the run's last. */
 #define KSMA_ST_OPEN_(lbl, first, second, nc, rj, cl, parity, vis_se, vis_next, \
@@ -857,8 +893,7 @@ SHZ_INLINE uint32_t ksma_strips_near_send(const ksma_strips_t *s, uint32_t *sq,
         dest, fin) \
     KSMA_ST_OPEN_("11", "r1", "r2", "111", "121", "131", "1", "32f", "13f", "34f", "12f",\
         dest, fin) \
-    KSMA_ST_SHUT_("12", "r2", "r1", "112", "122", "132", "0", "31f", "11b", "33f", "10b",\
-        dest, fin) \
+    KSMA_ST_ALONE_("12", "r2", "r1", "112", "122", "132", "0", "33f", "10b", dest, fin) \
     KSMA_ST_OPEN_("13", "r2", "r1", "113", "123", "133", "0", "31f", "11b", "33f", "10b",\
         dest, fin) \
     "31:\n\t" \
@@ -977,6 +1012,7 @@ SHZ_INLINE int ksma_strips_capture_sh4(ksma_strips_t *s, void **dst) SHZ_NOEXCEP
 #undef KSMA_ST_ROT_
 #undef KSMA_ST_OUT_
 #undef KSMA_ST_SHUT_
+#undef KSMA_ST_ALONE_
 #undef KSMA_ST_OPEN_
 #undef KSMA_ST_WALK_
 #undef KSMA_ST_CLOBBERS_

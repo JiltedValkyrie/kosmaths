@@ -69,6 +69,14 @@ void t_mesh_indexed_fdiv_sh4(job_mesh_t *j) {
     j->sq = (uint32_t)a;
 }
 
+/* the source records and strip list taken as they are, as an indexed mesh (ksma_mesh_adopt) */
+void t_mesh_adopt(job_mesh_t *j) {
+    j->ok = (uint32_t)ksma_mesh_adopt(P(ksma_mesh_t *, j->mesh),
+                                      P(const ksma_mesh_vtx_t *, j->src_vtx), j->src_count,
+                                      P(const uint16_t *, j->src_list), j->list_len,
+                                      P(const void *, j->hdr), NULL);
+}
+
 /* the plain C form of the mesh's own form, FSRRA, to RAM */
 void t_mesh_c_fsrra(job_mesh_t *j) {
     uintptr_t a = j->out;

@@ -167,6 +167,15 @@ strips_plain_tri(job_strips_t *j, strips_plain_state_t *t, const uint8_t *xo, ui
             return strips_clip_stub(j, a, ring, ib, ia, ic, &t->vl);
         return strips_clip_stub(j, a, ring, ia, ib, ic, &t->vl);
     }
+    if (t->pending < 0 && odd) {
+        /* an odd triangle that would open a run goes out alone as b a c */
+        a = strips_plain_send(&t->s, a, ring, ib, KSMA_STRIPS_VERTEX);
+        a = strips_plain_send(&t->s, a, ring, ia, KSMA_STRIPS_VERTEX);
+        a = strips_plain_send(&t->s, a, ring, ic, KSMA_STRIPS_VERTEX_EOL);
+        t->vl -= 3;
+        t->acc += (1u << 20) + 1u;
+        return a;
+    }
     if (t->pending < 0) {
         a = strips_plain_send(&t->s, a, ring, ia, KSMA_STRIPS_VERTEX);
         t->pending = (int32_t)ib;

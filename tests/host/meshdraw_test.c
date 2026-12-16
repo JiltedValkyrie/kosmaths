@@ -203,6 +203,32 @@ static uint32_t long_index(const uint32_t *w, const uint32_t *fast) {
     return LONG_N;
 }
 
+/* One run of the long strip, its `len` source indices: either a stretch of the strip that
+   starts on an even triangle (the tile accelerator reads a run's first triangle as even), or
+   an odd triangle x sent alone turned round, as x+1 x x+2. Counts each triangle in drawn;
+   0 for any other run. */
+static int long_run(const uint32_t *idx, uint32_t len, uint8_t *drawn, uint32_t *alone) {
+    uint32_t j;
+
+    if (len < 3u)
+        return 0;
+    if (len == 3u && (idx[1] & 1u) && idx[0] == idx[1] + 1u && idx[2] == idx[1] + 2u) {
+        drawn[idx[1]]++;
+        (*alone)++;
+        return 1;
+    }
+    if (idx[0] & 1u)
+        return 0;
+    for (j = 1u; j < len; j++) {
+        if (idx[j] != idx[0] + j)
+            return 0;
+    }
+    for (j = 0u; j + 2u < len; j++) {
+        drawn[idx[j]]++;
+    }
+    return 1;
+}
+
 /* A long strip wholly in front, forced down the clipping path with the walk topped up every
    few triangles. */
 static void check_long_strip(const ksma_mesh_view_t *v) {
@@ -213,9 +239,10 @@ static void check_long_strip(const ksma_mesh_view_t *v) {
     uint32_t budget = BIG_BUDGET;
     uint32_t n;
     uint32_t k;
+    static uint32_t seen[3u * LONG_N];
     uint32_t run_first = 0u;
-    uint32_t prev = 0u;
     uint32_t runs = 0u;
+    uint32_t alone = 0u;
     int ok = 1;
 
     src_list[0] = LONG_N;
@@ -231,20 +258,13 @@ static void check_long_strip(const ksma_mesh_view_t *v) {
     T_CHECK(same(out, m.hdr.w, 8u), "long strip header");
     T_CHECK(BIG_BUDGET - budget == (n - 8u) / 8u, "long strip budget drop");
     T_CHECK(BIG_BUDGET - budget <= ksma_mesh_fallback_need(&m), "long strip within need");
-    for (k = 0; k < (n - 8u) / 8u; k++) {
+    for (k = 0; k < (n - 8u) / 8u && ok; k++) {
         const uint32_t *w = out + 8u + 8u * k;
-        const uint32_t i = long_index(w, fast);
 
-        if (i == LONG_N || (k > run_first && i != prev + 1u)) {
-            ok = 0;
-            break;
-        }
-        if (k >= run_first + 2u) {
-            drawn[i - 2u]++;
-        }
-        prev = i;
-        if (w[0] == KSMA_MESH_VERTEX_EOL) {
-            ok &= k >= run_first + 2u;
+        seen[k] = long_index(w, fast);
+        ok = seen[k] != LONG_N;
+        if (ok && w[0] == KSMA_MESH_VERTEX_EOL) {
+            ok = long_run(seen + run_first, k + 1u - run_first, drawn, &alone);
             run_first = k + 1u;
             runs++;
         }
@@ -252,8 +272,11 @@ static void check_long_strip(const ksma_mesh_view_t *v) {
     for (k = 0; k + 2u < LONG_N; k++) {
         ok &= drawn[k] == 1u;
     }
-    T_CHECK(ok && run_first == (n - 8u) / 8u, "long strip: runs of the strip, each triangle once");
+    T_CHECK(ok && run_first == (n - 8u) / 8u,
+            "long strip: runs of the strip opened on even triangles, each triangle once");
     T_CHECK(runs > 1u, "long strip: the top-ups ended runs (%u runs)", runs);
+    T_CHECK(alone > 0u, "long strip: a run stopped before an odd triangle (%u sent alone)",
+            alone);
 }
 
 /* The refusals: a mesh whose counts the bake cannot give, and a clipped mesh larger than the

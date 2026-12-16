@@ -26,6 +26,12 @@
    - entered with FPSCR.PR = 1, the words are the same and PR = 1 comes back; entered with
      RM = 1 (round to zero), the words are the same and RM = 1 comes back; entered with
      PR = 0, FPSCR comes back as it went in
+   Then small meshes of one to four records with a pattern in words 6 and 7, adopted in place
+   on the SH-4 (ksma_mesh_adopt), for the indexed loop (both reciprocals, and RM = 1), the
+   public call and both C forms:
+   - neither the adopt nor any send reads words 6 or 7 of a record (a watch on each), and the
+     pattern is unchanged afterwards
+   - the loops' words are the C form's, as above
 */
 
 #include <ksma_mesh.h>
@@ -42,6 +48,15 @@
 #define FPSCR_SZ  0x00100000u
 #define FPSCR_RM  0x00000003u
 
+/* Adopted meshes: at most four records, one watch each beside the four around the arrays (the
+   interpreter has eight), with a pattern in words 6 and 7. */
+#define ADOPT_MAX   4u
+#define ADOPT_N     40u
+#define SPARE_AT    24u
+#define SPARE_BYTES 8u
+#define WORD6       0xdeadbeefu
+#define WORD7       0x0badf00du
+
 /* How a loop is entered: FPSCR as the check left it, with PR = 1, or with RM = 1. */
 #define ENTRY_PLAIN 0
 #define ENTRY_PR1   1
@@ -53,6 +68,8 @@ static uint32_t list_len;
 static uint32_t send_count;
 static uint32_t mesh_form;      /* the form of the mesh baked last */
 static uint32_t mesh_records;   /* records in its baked array */
+static uint32_t spare_watch[ADOPT_MAX];   /* words 6 and 7 of each adopted record */
+static uint32_t spare_watch_n;
 
 static void random_vertices(uint32_t n) {
     uint32_t i;
@@ -183,6 +200,20 @@ static uint32_t want_prefetches(void) {
     return send_count > ahead ? send_count - ahead : 0u;
 }
 
+/* Watch the 32 bytes before and after the records and the strip list, and words 6 and 7 of
+   each adopted record. */
+static void watch_arrays(const job_mesh_t *j) {
+    uint32_t k;
+
+    sh4_watch(S, j->vtx - 32u, j->vtx);
+    sh4_watch(S, j->vtx + mesh_records * 32u, j->vtx + mesh_records * 32u + 32u);
+    sh4_watch(S, j->list - 32u, j->list);
+    sh4_watch(S, j->list + list_len * 2u, j->list + list_len * 2u + 32u);
+    for (k = 0; k < spare_watch_n; k++) {
+        sh4_watch(S, spare_watch[k], spare_watch[k] + SPARE_BYTES);
+    }
+}
+
 /* Run `name` to the store queues and compare its transfers with the C form's words. */
 static void run_cmp(const char *what, const char *name, uint32_t aj, int entry) {
     job_mesh_t *j = (job_mesh_t *)host(aj, sizeof *j);
@@ -195,10 +226,7 @@ static void run_cmp(const char *what, const char *name, uint32_t aj, int entry) 
 
     j->sq = SQ_BASE;
     j->fpscr = 0;
-    sh4_watch(S, j->vtx - 32u, j->vtx);
-    sh4_watch(S, j->vtx + mesh_records * 32u, j->vtx + mesh_records * 32u + 32u);
-    sh4_watch(S, j->list - 32u, j->list);
-    sh4_watch(S, j->list + list_len * 2u, j->list + list_len * 2u + 32u);
+    watch_arrays(j);
     sh4_sq_log_reset(S);
     sh4_sq_reset(S, 0xdeadbeefu);
     call(name, aj);
@@ -304,6 +332,102 @@ static void check_mesh(uint32_t nv, const char *what) {
     sh4_alloc_reset(S);
 }
 
+/* The source copied to SH-4 RAM with 32 bytes of room either side, words 6 and 7 of each
+   record holding the pattern, and adopted there on the SH-4 (ksma_mesh_adopt) under the
+   watch; returns the job. */
+static uint32_t adopt(uint32_t nv) {
+    const uint32_t aj = ram(sizeof(job_mesh_t), 4u, 0);
+    job_mesh_t *j = (job_mesh_t *)host(aj, sizeof *j);
+    ksma_mesh_vtx_t *rec;
+    uint16_t *entries;
+    uint32_t hdr[8];
+    uint32_t i;
+
+    for (i = 0; i < 8u; i++) {
+        hdr[i] = t_rand();
+    }
+    j->src_vtx = ram(nv * 32u + 64u, 32u, 32u);
+    rec = (ksma_mesh_vtx_t *)host(j->src_vtx, nv * 32u);
+    for (i = 0; i < nv; i++) {
+        rec[i] = src[i];
+        rec[i].cmd = WORD6;
+        rec[i].spare = WORD7;
+        spare_watch[i] = j->src_vtx + i * 32u + SPARE_AT;
+    }
+    spare_watch_n = nv;
+    j->src_count = nv;
+    j->src_list = ram(list_len * 2u + 64u, 2u, 32u);
+    entries = (uint16_t *)host(j->src_list, list_len * 2u);
+    for (i = 0; i < list_len; i++) {
+        entries[i] = list[i];
+    }
+    j->list_len = list_len;
+    mesh_form = KSMA_MESH_INDEXED;
+    mesh_records = nv;
+    j->form = KSMA_MESH_INDEXED;
+    j->vtx = j->src_vtx;
+    j->vtx_cap = nv;
+    j->list = j->src_list;
+    j->list_cap = list_len;
+    j->hdr = put_words(hdr, 32u, 32u);
+    j->mesh = ram(MESH_RAM, 32u, 0);
+    j->view = new_view();
+    j->sq = SQ_BASE;
+    j->out = ram(send_count * 32u, 32u, 0);
+    watch_arrays(j);
+    call("_t_mesh_adopt", aj);
+    sh4_watch(S, 0, 0);
+    j = (job_mesh_t *)host(aj, sizeof *j);
+    T_CHECK(j->ok == 1u, "adopt on the SH-4");
+    return aj;
+}
+
+/* 1: words 6 and 7 of every adopted record still hold the pattern. */
+static int pattern_kept(const job_mesh_t *j) {
+    const ksma_mesh_vtx_t *rec = (const ksma_mesh_vtx_t *)host(j->vtx, mesh_records * 32u);
+    uint32_t i;
+
+    for (i = 0; i < mesh_records; i++) {
+        if (rec[i].cmd != WORD6 || rec[i].spare != WORD7) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The C form named `c_form` to RAM under the watch, then the out address set back. */
+static void run_c(const char *c_form, uint32_t aj) {
+    job_mesh_t *j = (job_mesh_t *)host(aj, sizeof *j);
+
+    watch_arrays(j);
+    call(c_form, aj);
+    sh4_watch(S, 0, 0);
+    j = (job_mesh_t *)host(aj, sizeof *j);
+    j->out -= send_count * 32u;
+}
+
+/* An adopted mesh: no send loop, C or SH-4, reads words 6 and 7 of a record (the watch), the
+   loops agree with the C form, and the pattern is unchanged. */
+static void check_adopted(uint32_t nv, const char *what) {
+    const uint32_t aj = adopt(nv);
+    char label[96];
+
+    run_c("_t_mesh_c_fsrra", aj);
+    snprintf(label, sizeof label, "%s, adopted, indexed loop", what);
+    run_cmp(label, "_t_mesh_indexed_sh4", aj, ENTRY_PLAIN);
+    snprintf(label, sizeof label, "%s, adopted, indexed loop, RM = 1", what);
+    run_cmp(label, "_t_rm1_mesh_indexed_sh4", aj, ENTRY_RM1);
+    snprintf(label, sizeof label, "%s, adopted, ksma_mesh_send", what);
+    run_cmp(label, "_t_mesh_send", aj, ENTRY_PLAIN);
+    run_c("_t_mesh_c_fdiv", aj);
+    snprintf(label, sizeof label, "%s, adopted, indexed loop, FDIV", what);
+    run_cmp(label, "_t_mesh_indexed_fdiv_sh4", aj, ENTRY_PLAIN);
+    T_CHECK(pattern_kept((const job_mesh_t *)host(aj, sizeof(job_mesh_t))),
+            "%s, adopted: words 6 and 7 unchanged", what);
+    spare_watch_n = 0;
+    sh4_alloc_reset(S);
+}
+
 int main(int argc, char **argv) {
     static const uint32_t one_strip[] = { 3u, 4u, 5u, 40u };
     const int open = check_open(argc, argv);
@@ -334,6 +458,20 @@ int main(int argc, char **argv) {
         snprintf(what, sizeof what, "random mesh %u (%u sent)", (unsigned)i,
                  (unsigned)send_count);
         check_mesh(nv, what);
+    }
+    for (i = 0; i < ADOPT_N; i++) {
+        const uint32_t nv = 1u + t_rand() % ADOPT_MAX;
+
+        random_vertices(nv);
+        list_len = 0;
+        send_count = 0;
+        do {
+            add_strip(3u + t_rand() % 10u, nv);
+        } while (list_len + 13u < LIST_MAX && t_rand() % 3u != 0u);
+        random_xmtrx();
+        snprintf(what, sizeof what, "adopted mesh %u (%u records, %u sent)", (unsigned)i,
+                 (unsigned)nv, (unsigned)send_count);
+        check_adopted(nv, what);
     }
     return t_done("mesh_check");
 }

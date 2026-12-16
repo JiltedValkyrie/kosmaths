@@ -501,14 +501,16 @@ typedef struct {
     uint32_t run;
 } nc_tris_t;
 
-/* The last vertex of the next triangle, or NULL at the stream's end. */
-static const ksma_strips_vtx_t *nc_tri_next(nc_tris_t *t) {
+/* The last vertex of the next triangle, or NULL at the stream's end. *odd: 1 when it is an odd
+   triangle of its run, which the tile accelerator winds the other way. */
+static const ksma_strips_vtx_t *nc_tri_next(nc_tris_t *t, int *odd) {
     while (t->i < t->n) {
         const ksma_strips_vtx_t *v = &t->v[t->i++];
         int ends_one;
 
         t->run++;
         ends_one = t->run >= 3u;
+        *odd = (int)((t->run - 3u) & 1u);
         if (v->flags == KSMA_STRIPS_VERTEX_EOL)
             t->run = 0u;
         if (ends_one)
@@ -517,8 +519,17 @@ static const ksma_strips_vtx_t *nc_tri_next(nc_tris_t *t) {
     return NULL;
 }
 
-/* 1 when two streams send the same triangles in the same order, each vertex's seven data words
-   the same, however their runs are split, and both end with an end-of-strip vertex. */
+/* Corner k (0 to 2) of the triangle ending at p, in the tile accelerator's winding. */
+static const ksma_strips_vtx_t *nc_corner(const ksma_strips_vtx_t *p, int odd, int k) {
+    static const int even_at[3] = { -2, -1, 0 };
+    static const int odd_at[3] = { -1, -2, 0 };
+
+    return p + (odd ? odd_at[k] : even_at[k]);
+}
+
+/* 1 when two streams send the same triangles in the same order and the same winding, each
+   vertex's seven data words the same, however their runs are split, and both end with an
+   end-of-strip vertex. */
 static int nc_same_triangles(const ksma_strips_vtx_t *a, uint32_t na,
                              const ksma_strips_vtx_t *b, uint32_t nb) {
     nc_tris_t ta = { a, na, 0u, 0u };
@@ -529,14 +540,16 @@ static int nc_same_triangles(const ksma_strips_vtx_t *a, uint32_t na,
     if (a[na - 1u].flags != KSMA_STRIPS_VERTEX_EOL || b[nb - 1u].flags != KSMA_STRIPS_VERTEX_EOL)
         return 0;
     for (;;) {
-        const ksma_strips_vtx_t *p = nc_tri_next(&ta);
-        const ksma_strips_vtx_t *q = nc_tri_next(&tb);
+        int p_odd = 0;
+        int q_odd = 0;
+        const ksma_strips_vtx_t *p = nc_tri_next(&ta, &p_odd);
+        const ksma_strips_vtx_t *q = nc_tri_next(&tb, &q_odd);
         int k;
 
         if (p == NULL || q == NULL)
             return p == q;
-        for (k = -2; k <= 0; k++) {
-            if (memcmp(&p[k].x, &q[k].x, 28) != 0)
+        for (k = 0; k < 3; k++) {
+            if (memcmp(&nc_corner(p, p_odd, k)->x, &nc_corner(q, q_odd, k)->x, 28) != 0)
                 return 0;
         }
     }
