@@ -37,6 +37,9 @@
     Version: v0.10
     The effect: nothing on screen by itself; a bent joint's seam skinned for less time.
     Use it for: the blended seam vertices of a skinned figure, sorted by bone pair at bake.
+    Recommended: skinned characters. Bake each bone's own triangles as a mesh sent with that
+      bone's matrix, and skin only the seam vertices with this routine ("RECOMMENDED PATH" in
+      ksma_mesh.h).
 */
 
 #ifndef KSMA_SEAM_PAIR_H

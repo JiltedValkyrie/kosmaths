@@ -77,6 +77,29 @@
     triangle in the middle of a strip: a triangle that would start a run on an odd place is sent
     on its own, swapped. The matrix must not mirror the mesh, or every facing reverses.
 
+    RECOMMENDED PATH for objects that move: props (crates, barrels, pickups) and characters,
+    and for the objects of a world, all through the same send. Bake every mesh once at load
+    time, then each frame, for each object:
+      1. Test the object's bounding sphere against the view first (ksma_planes6 does a batch)
+         and do no setup for an object that is out of view.
+      2. Load XMTRX with View x World for that object (one matrix load), then
+         ksma_mesh_classify: culled, the fast path, or the clipping path.
+      3. Send a polygon header once for each material, not once for each object that shares it.
+      4. Fast path: ksma_mesh_send. It is the scheduled SH-4 loop; do not write a send loop of
+         your own and do not run the vertices through a second pass in RAM.
+    Lit objects: write the lit colours straight into the records with ksma_light2_pass
+    (ksma_light2_pass.h), load XMTRX again (the pass uses it), then ksma_mesh_send. This needs
+    no copy of the mesh. The records are rewritten before each send, so objects that share a
+    mesh must be sent one at a time and the send must finish before the next object's light
+    pass. ksma_mesh_send sends the records' colour words as they are, so a lit object needs
+    its pass first.
+    Skinned characters: bake one mesh for each bone's own triangles and send it with that
+    bone's matrix. Triangles that join two bones go in a separate mesh whose vertices are
+    skinned each frame, ksma_seam_pair for the vertices on two bones, and then sent with the
+    figure's matrix (ksma_seam.h, ksma_seam_pair.h).
+    Distant characters: use a lower detail mesh, light only the nearest few and give the rest
+    a single flat colour, and leave out held items once the character is a few pixels tall.
+
     Two forms, chosen per mesh when it is baked:
     - KSMA_MESH_STRIPS (the default): the records in the order they are sent, a vertex shared
       by two strips stored twice, each record's command word set. The fast path reads the

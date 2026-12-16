@@ -51,6 +51,9 @@
     Version: v0.30
     The effect: every vertex of a mesh coloured by its two lights before the fast send.
     Use it for: props and figure parts lit per vertex every frame, sent by ksma_mesh_send.
+    Recommended: lit props and the nearest characters. Run the pass on the mesh's own records,
+      load XMTRX with View x World again, then ksma_mesh_send (see "RECOMMENDED PATH" in
+      ksma_mesh.h). Do not copy the mesh first.
 */
 
 #ifndef KSMA_LIGHT2_PASS_H
