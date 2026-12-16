@@ -42,8 +42,8 @@
     FDIV would not give ksma_mesh_send's bits either. A vertex must lie in front of the eye
     (Z > 0); a build without NDEBUG stops on a failure. A mesh that fails the count check or is
     not strip-ordered sends nothing. On the SH-4 the send sets PR, SZ and RM to 0 for its maths
-    and puts the caller's FPSCR back when it returns, once for the whole mesh. FR must be 0 on
-    entry (GCC's -m4-single state); a debug build asserts it.
+    and puts the caller's FPSCR back when it returns, once for the whole mesh. FR may be
+    either value: SH4ZAM's XMTRX calls leave it flipped, and the send reads XMTRX as it finds it.
 
     Alignment: the light and the normals on 8 bytes, the RAM destination on 4, the store-queue
       address on 32.
@@ -78,8 +78,6 @@ extern "C" {
 #define KSMA_MESH_LIT_G_MASK    0x0000ff00u
 #define KSMA_MESH_LIT_A_MASK    0xff000000u
 #define KSMA_MESH_LIT_LANE_SHIFT 8u
-/** \brief FPSCR's FR bit (21). Must be 0 on entry. */
-#define KSMA_MESH_LIT_FPSCR_FR   0x00200000u
 /* The FPSCR bits a send sets to 0 for its own maths: PR (19), SZ (20), RM (0 and 1). */
 #define KSMA_MESH_LIT_FPSCR_SET_ZERO 0x00180003u
 #define KSMA_MESH_LIT_SQ_STEP   32u  /**< \brief Bytes of one sent vertex: a store queue. */
@@ -237,7 +235,6 @@ SHZ_INLINE void ksma_mesh_send_lit(const ksma_mesh_t *mesh, const ksma_mesh_view
     }
 #if KSMA_SH4
     saved_fpscr = ksma_mesh_lit_fpscr_get_();
-    assert((saved_fpscr & KSMA_MESH_LIT_FPSCR_FR) == 0u);
     ksma_mesh_lit_fpscr_set_(saved_fpscr & ~KSMA_MESH_LIT_FPSCR_SET_ZERO);
 #endif
     for (i = 0; i < mesh->send_count; i++) {

@@ -35,8 +35,7 @@
       way. A mesh that fails the count check, or is not strip-ordered, sends nothing.
     - the bake guarantees send_count <= vtx_count, so the send reads only records that exist.
     - normals holds one float[4] (nx, ny, nz, 0) for each record, on 8 bytes.
-    - FPSCR: FR must be 0 on entry, the state GCC's -m4-single code keeps; a debug build
-      asserts it. The routine sets PR, SZ and RM to 0 itself, for its own maths, and puts the
+    - FPSCR: FR may be either value (SH4ZAM's XMTRX calls leave it flipped). The routine sets PR, SZ and RM to 0 itself, for its own maths, and puts the
       caller's FPSCR back when it returns. It does this once for the whole mesh.
     - The depth's reciprocal is FSRRA, whatever KSMA_MESH_RECIP says: the lit sends multiply
       X and Y by it directly, so FDIV would buy no matching bits with ksma_mesh_send.
@@ -209,7 +208,6 @@ SHZ_INLINE void ksma_mesh_send_lit2(const ksma_mesh_t *mesh, const ksma_mesh_vie
     }
 #if KSMA_SH4
     saved_fpscr = ksma_mesh_lit_fpscr_get_();
-    assert((saved_fpscr & KSMA_MESH_LIT_FPSCR_FR) == 0u);
     ksma_mesh_lit_fpscr_set_(saved_fpscr & ~KSMA_MESH_LIT_FPSCR_SET_ZERO);
 #endif
     for (i = 0; i < mesh->send_count; i++) {
