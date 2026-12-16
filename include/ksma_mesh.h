@@ -392,9 +392,7 @@ SHZ_INLINE void ksma_mesh_bake_indexed_(ksma_mesh_vtx_t *SHZ_RESTRICT vtx,
     for (i = 0u; i < src->vtx_count; i++) {
         ksma_mesh_copy_vtx_(&vtx[i], &src->vtx[i], KSMA_MESH_VERTEX);
     }
-    for (i = 0u; i < src->strips_len; i++) {
-        strips[i] = src->strips[i];
-    }
+    shz_memcpy2(strips, src->strips, src->strips_len * sizeof(uint16_t));
 }
 
 /** \brief The bounding sphere of the records: the middle of their box, and the largest

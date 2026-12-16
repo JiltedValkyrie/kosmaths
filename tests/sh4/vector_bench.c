@@ -177,10 +177,8 @@ void bench_lerp_shz(shz_vec3_t *R out, const shz_vec3_t *R a, const shz_vec3_t *
 }
 
 void bench_copy_shz(shz_vec3_t *R out, const shz_vec3_t *R in, const void *unused, size_t n) {
-    size_t i;
     (void)unused;
-    for (i = 0; i < n; i++)
-        out[i] = in[i];
+    shz_memcpy4(out, in, n * sizeof(shz_vec3_t));
 }
 
 /* ---- measured and NOT shipped: one-call FIPR forms that did not reach a 15% gain (see the header's file comment) ---- */
