@@ -49,10 +49,10 @@ extern "C" {
 
 /* A NaN, tested on its bits (a compare folds away under fast-math). */
 SHZ_FORCE_INLINE int ksma_line2_nan_(float x) SHZ_NOEXCEPT {
-    uint32_t u;
+    union { float value; uint32_t bits; } pun;
 
-    __builtin_memcpy(&u, &x, sizeof u);
-    return (u & 0x7fffffffu) > 0x7f800000u;
+    pun.value = x;
+    return (pun.bits & 0x7fffffffu) > 0x7f800000u;
 }
 
 /* One edge of the clip: p is the step toward the outside, q the distance of a inside it, inv_p the reciprocal of p (unused when p is 0).

@@ -155,18 +155,19 @@ SHZ_INLINE float ksma_vertex_fmaf_sw(float a, float b, float c) SHZ_NOEXCEPT {
     volatile double vt3 = vc - vbb;
     const double hi = vhi;
     const double lo = vt2 + vt3;
-    double h = hi;
+    union { double value; uint64_t bits; } pun;
     uint64_t bits;
 
+    pun.value = hi;
     if (lo != 0.0) {
-        memcpy(&bits, &hi, sizeof bits);
+        bits = pun.bits;
         if (!(bits & 1u)) {   /* even last bit: step one double toward the side the exact sum is on (magnitude up when lo has hi's sign) */
             const uint64_t mag = (bits & 0x7fffffffffffffffu) + (((lo > 0.0) == (hi > 0.0)) ? 1u : (uint64_t)-1);
             bits = (bits & 0x8000000000000000u) | mag;
-            memcpy(&h, &bits, sizeof h);
+            pun.bits = bits;
         }
     }
-    return (float)h;
+    return (float)pun.value;
 }
 #endif
 
