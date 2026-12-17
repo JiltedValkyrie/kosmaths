@@ -39,10 +39,40 @@ Checks, all hidden and one at a time (host tests, SH-4 compile checks, the SH-4 
 | `ksma_mesh.h` | `ksma_mesh_bake`, `ksma_mesh_classify`, `ksma_mesh_send`, `ksma_mesh_draw` (a mesh baked once into 32-byte records and strip lists; each frame one sphere test picks culled, fast or clipped, and the fast path sends the records through XMTRX to the store queues) | YES for the header words; the screen words are ksma_strips_put_c's, step for step | not timed |
 | `ksma_mesh_lit.h` | `ksma_mesh_send_lit`, `ksma_screen_matrix` (the fast path with one diffuse light term for each vertex, from a stream of object-space normals; XMTRX holds Screen x View x World) | NO: x and y within 64 ulps or 2e-3 pixels of `ksma_mesh_send` | not timed |
 | `ksma_mesh_lit2.h` | `ksma_mesh_send_lit2`, `ksma_mesh_light2_make` (the same fast path, each vertex coloured by an ambient colour and two coloured lights) | colour word: the same as `ksma_mesh_lit2_argb_c`; x, y as `ksma_mesh_lit.h` | not timed |
+| `ksma_light2_pass.h` | `ksma_light2_pass` (writes the colour word of every vertex of a mesh from an ambient colour and two coloured lights, as an SH-4 loop over the mesh's own records; the fast send then sends them) | NO: each channel within one byte step of `ksma_mesh_lit2_argb_c` | model, see the header |
+| `ksma_seam.h` | `ksma_seam_blend` (a seam vertex skinned by two bones, position and normal) | NO | not timed |
+| `ksma_seam_pair.h` | `ksma_seam_pair` (a run of seam vertices that share two bones, skinned with one matrix load a bone) | NO | not timed |
 
 Cycles E are estimates from a model of the SH7750 pipeline on the compiled code, every memory access a cache hit: for comparing two routines, not a console measurement. Code that must reproduce a result bit for bit takes only the routines that say YES.
 
 **Timed on a console.** Where SH4ZAM or KallistiOS already has a call that is faster, use theirs. Of the names this layer adds (all but the wrappers below), two have been timed on a console: `ksma_pvr_project` (kept: faster than its plain form, and KallistiOS has nothing that writes PVR vertices) and `ksma_xmtrx_project_point3_batch` (demoted: slower than `mat_transform`). Every other added name in the table above is **untimed, not for hot paths**: its cycles are the model's only, until a console page shows a gain over the SH4ZAM or KallistiOS call for the same job. The header comments that carry a console's numbers say "Do not overwrite or replace in a SH4ZAM sync pass without re-measuring on a console".
+
+## Drawing things that move: props, characters and world objects
+
+Use the same send for all of them. Bake each mesh once at load time. Each frame, for each object:
+
+1. Test its bounding sphere first (`ksma_planes6` does a batch) and do no setup for an object
+   that is out of view.
+2. Load XMTRX with View x World, then call `ksma_mesh_classify`: culled, the fast path, or the
+   clipping path.
+3. Send a polygon header once for each material, not once for each object. A mesh points at its
+   header (`ksma_mesh_t::hdr`); it is shared, not copied.
+4. On the fast path call `ksma_mesh_send`. Do not write a send loop of your own, and do not
+   run the vertices through a second pass in RAM.
+
+Lit objects: write the colours into the mesh's own records with `ksma_light2_pass`, load XMTRX
+again (the pass uses it), then `ksma_mesh_send`. Objects that share a mesh must be sent one at a
+time, because the records are rewritten before each send. Objects whose colours are baked need
+no light pass; send them as they are.
+
+Skinned characters: bake one mesh for each bone's own triangles and send it with that bone's
+matrix. The triangles that join two bones go in a separate mesh whose vertices are skinned each
+frame (`ksma_seam_pair` for vertices on two bones, sorted by bone pair at load) and then sent.
+
+Distant characters: use a lower detail mesh, light only the nearest few, give the rest one flat
+colour, and leave out held items once the character is a few pixels tall.
+
+`ksma_mesh.h` has the same notes at the top, under "RECOMMENDED PATH".
 
 ## SH4ZAM first, and the override switches
 
