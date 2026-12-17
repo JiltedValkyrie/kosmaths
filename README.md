@@ -36,7 +36,7 @@ Checks, all hidden and one at a time (host tests, SH-4 compile checks, the SH-4 
 | `ksma_sqsend.h` | `ksma_sqsend_begin`, `_end`, `_vtx`, `_vtx_oargb`, `_vtx_col`, `_ground`, `_model`, `_model_batch` (direct SH-4 store-queue ping-pong vertex and strip emitters for the tile accelerator, with plain-C reference sinks and SoA-to-AoS packers) | YES against the plain-C reference sinks on the SH-4 (all 32 bytes per transfer, store-queue order, return value; `ksma_sqsend_vtx_oargb` matches `ksma_sqsend_vtx` except the explicit offset colour word) | `ksma_sqsend_vtx_oargb` (float stores through one pre-decrement pointer): a vertex in a copy loop, against plain C stores, 19 -> 19 cycles, 33 -> 26 instructions; no console figure |
 | `ksma_sqsend.h` (headers) | `ksma_sqsend_hdr`, `_hdr32` (one 32-byte polygon, sprite, modifier volume or intensity header through the same store-queue ping-pong, so a header can sit between strips inside one `ksma_sqsend_begin` / `_end` run; `_hdr` takes KallistiOS's `pvr_poly_hdr_t`, `_hdr32` any 32 bytes on a multiple of 4; plain-C reference `ksma_sqsend_ref_emit_hdr`) | YES: the eight words are copied as they are; header, strip, header, strip checked transfer by transfer on the SH-4 | no console figure |
 | `ksma_skin.h` | `ksma_skin_blend2` (positions skinned by up to two bones a vertex: a 32-bit skin word in each record gives the two bone indices and the first bone's weight; one FTRV a vertex on one bone, FTRV and three FIPR a blended one; XMTRX loaded only when the first bone changes, and overwritten; `_c` the loop of SH4ZAM's calls) | YES for a vertex on one bone (the same XMTRX, the same FTRV); NO for a blended one (FIPR against fmul and fmac): (w (PA + abs RA) + (1 - w) (PB + abs RB)) x 2^-20 + abs x' x 2^-22; a weight of 0.999 or more takes the first bone alone, (1 - w) abs(RB - RA) from the exact blend | a vertex (-O2): one bone 36.9 -> 17.0, blended 87.9 -> 66.5, every third blended 53.7 -> 33.3, a new first bone every vertex 66.0 -> 39.5 |
-| `ksma_mesh.h` | `ksma_mesh_bake`, `ksma_mesh_classify`, `ksma_mesh_send`, `ksma_mesh_draw` (a mesh baked once into 32-byte records and strip lists; each frame one sphere test picks culled, fast or clipped, and the fast path sends the records through XMTRX to the store queues) | YES for the header words; the screen words are ksma_strips_put_c's, step for step | not timed |
+| `ksma_mesh.h` | `ksma_mesh_bake`, `ksma_mesh_classify`, `ksma_mesh_send`, `ksma_mesh_draw` (a mesh baked once into 32-byte records and strip lists; each frame one sphere test picks culled, fast or clipped, and the fast path sends the records through XMTRX to the store queues) | YES for the header words; the screen words are ksma_strips_put_c's, step for step | Console map comparison and settings below |
 | `ksma_mesh_lit.h` | `ksma_mesh_send_lit`, `ksma_screen_matrix` (the fast path with one diffuse light term for each vertex, from a stream of object-space normals; XMTRX holds Screen x View x World) | NO: x and y within 64 ulps or 2e-3 pixels of `ksma_mesh_send` | not timed |
 | `ksma_mesh_lit2.h` | `ksma_mesh_send_lit2`, `ksma_mesh_light2_make` (the same fast path, each vertex coloured by an ambient colour and two coloured lights) | colour word: the same as `ksma_mesh_lit2_argb_c`; x, y as `ksma_mesh_lit.h` | not timed |
 | `ksma_light2_pass.h` | `ksma_light2_pass` (writes the colour word of every vertex of a mesh from an ambient colour and two coloured lights, as an SH-4 loop over the mesh's own records; the fast send then sends them) | NO: each channel within one byte step of `ksma_mesh_lit2_argb_c` | model, see the header |
@@ -45,7 +45,96 @@ Checks, all hidden and one at a time (host tests, SH-4 compile checks, the SH-4 
 
 Cycles E are estimates from a model of the SH7750 pipeline on the compiled code, every memory access a cache hit: for comparing two routines, not a console measurement. Code that must reproduce a result bit for bit takes only the routines that say YES.
 
-**Timed on a console.** Where SH4ZAM or KallistiOS already has a call that is faster, use theirs. Of the names this layer adds (all but the wrappers below), two have been timed on a console: `ksma_pvr_project` (kept: faster than its plain form, and KallistiOS has nothing that writes PVR vertices) and `ksma_xmtrx_project_point3_batch` (demoted: slower than `mat_transform`). Every other added name in the table above is **untimed, not for hot paths**: its cycles are the model's only, until a console page shows a gain over the SH4ZAM or KallistiOS call for the same job. The header comments that carry a console's numbers say "Do not overwrite or replace in a SH4ZAM sync pass without re-measuring on a console".
+**Choose from console figures.** Where SH4ZAM or KallistiOS already have a faster call, use that call. `ksma_pvr_project` beats its plain form; `ksma_xmtrx_project_point3_batch` loses to `mat_transform`. The mesh path, store-queue senders and packed-normal lighting also have console comparisons linked below. A model's cycle count alone proves no game speed gain.
+
+## Fast vertices: settings and world objects
+
+For a game that draws world geometry, props and characters, start with the baked mesh path in [`ksma_mesh.h`](include/ksma_mesh.h). It transforms and sends each fast-path vertex straight to the PVR, with no transformed mesh written to RAM first. Keep clipping for objects that need it.
+
+### Settings to start with
+
+| Setting | Start with | Why |
+|---|---|---|
+| Mesh form | `KSMA_MESH_STRIPS` (`0`, default) | Store records in send order. Shared vertices take extra RAM, but the fast loop reads straight through with no index lookup or loop per strip. Use `KSMA_MESH_INDEXED` (`1`) when RAM matters more. |
+| Depth reciprocal | `KSMA_MESH_RECIP=KSMA_MESH_RECIP_FSRRA` (`0`, default) | Keep the fast path's reciprocal the same as the clipping path. The console comparison gives no clear speed reason to choose `KSMA_MESH_RECIP_FDIV` (`1`). |
+| Prefetch distance | `KSMA_MESH_PREF_AHEAD=3` (default) | Keep the default. Values `4` and `5` be options for a console comparison, with no promised gain. |
+| Prefetch before the sphere test | `KSMA_MESH_PREF_HEAD=0` (default) | Avoid fetching vertices for objects then culled. Try `1` only with a same-scene console comparison. |
+| Object stretch bound | `view.scale=1.0f` for rotation and translation only | Avoid finding a bound from XMTRX for each draw. For scaled objects, give a safe upper bound for the whole View x World matrix's stretch, or use `0.0f` to find one. Never give a bound below the true stretch. |
+| Vertex alignment | 32 bytes (`ksma_mesh_vtx_t`) | Keep records on whole cache lines. Allocate bake output and clipping scratch at load time. |
+
+Call `ksma_mesh_view_set` after filling the camera's view settings. The automatic stretch bound (`scale=0`) can be up to sqrt(3) too large, so more objects may need clipping. Use a known tight bound when possible.
+
+### Set up the world to keep objects on the fast path
+
+1. Bake meshes once at load with `ksma_mesh_bake_size` and `ksma_mesh_bake`. Keep their arrays alive. Store static lighting in the vertex colours so the send needs no light work each frame.
+2. Split the world into small pieces drawn together, called batches. Keep nearby geometry together and group it by material. Give each piece a sphere that closely covers its vertices, so the renderer can skip pieces outside the camera view. One sphere around a whole level can touch the near plane even when most of the level needs no clipping. Too many tiny pieces add sphere tests, matrix loads and headers. The console map comparison limited each piece to 256 source vertices, the corner points stored before baking. Try that size first; it need not be best for every game.
+3. Reject objects outside the view before light or matrix setup. Use `ksma_planes6_cull_batch` to test many world-space bounding spheres in one call, with radii that cover each object's scale. Choose a lower-detail mesh for distant objects. Skip small held items when their character takes only a few pixels.
+4. Load XMTRX once per kept object with View x World, through SH4ZAM. For static pieces already stored in world space, reuse the View matrix. Avoid separate world, view and projection passes over vertices in RAM.
+5. Use `ksma_mesh_draw` for the sphere test, budget check, header and choice of send path. Only call `ksma_mesh_send` directly after `ksma_mesh_classify` returns `KSMA_MESH_FAST` under the same matrix and view. A sphere touching the near plane or a guard plane needs the clipping path. Never force it fast.
+6. Keep triangle strips and let PVR culling drop back faces on the fast path. Use `PVR_CULLING_CW` for meshes with the winding described in `ksma_mesh.h`; keep two-sided materials two-sided. Draw opaque pieces near to far, keep cut-outs in the punch-through list, and keep blended pieces in the translucent list with their required order.
+7. Group draws by material where draw order allows. `ksma_mesh_draw` sends its mesh's header each time. To share one header across several fast meshes, use the lower-level classify and send calls, with the same budget checks. Send headers through `ksma_sqsend_hdr` or `_hdr32`; end each store-queue run before closing its direct list. Never use this path in a vertex-DMA list.
+8. For moving lit props and nearby characters, write colour straight into their records with `ksma_light2_pass`, then reload View x World before sending: the light pass overwrites XMTRX. When objects share writable records, light and send one object before lighting the next. The map figures below cover baked colours, with no cost claim for this light pass.
+
+For characters, keep triangles belonging to one rigid bone in a mesh drawn with that bone's matrix. Skin only triangles that join bones, using `ksma_seam_pair` for two-bone seam vertices. Keep light sources fixed where possible, and cache work that depends only on a fixed light and a fixed object.
+
+Track the vertex budget and handle `KSMA_MESH_NO_ROOM` and `KSMA_MESH_REFUSED`. Clipping scratch must hold `vtx_count` records; its budget check reserves up to six sent vertices per triangle. Count polygon headers separately when sizing TA memory. In the map comparison, opaque tile lists used 16 words with 3 extra sets; removing the extra sets lost whole tiles. Keep those settings for that comparison, then size a game's buffers from its own worst views.
+
+### SH4DER-PVR test numbers
+
+**For this test map, the fastest choice be `KSMA_MESH_STRIPS`.** CPU work falls from 35.1 ms to 13.8 ms per frame. Drawing one whole frame falls from 47.7 ms to 28.0 ms. Smaller times mean faster drawing.
+
+The [full test report](https://github.com/JiltedValkyrie/sh4der-pvr/blob/HEAD/wiki/research/fast-vertex-path-bench.md#results-ms-per-frame-240-frame-mean-fsrra-build-console-run) compares three ways to draw the same map on one Dreamcast:
+
+- **Separate steps:** transform vertices into a temporary RAM buffer, then read them back and send them to the graphics chip.
+- **Send in strip order (`KSMA_MESH_STRIPS`):** store vertices in drawing order, then transform and send them straight to the chip. Shared vertices can take more than one record, which uses more RAM.
+- **Send through indices (`KSMA_MESH_INDEXED`):** store each source vertex once and use a list of vertex numbers to choose what to send. This saves RAM, but adds lookups. A vertex used by several strips gets transformed for each use.
+
+The map be split into **521 small pieces, called batches**. Each piece holds at most **256 source vertices** before baking. A batch be a unit of geometry the renderer tests and draws together, not a frame or a whole game object. One wall, room or object can need several batches. Baking into strip order can repeat shared vertices, so 256 source vertices need not mean 256 records sent. All three choices draw the same pieces, using 42 materials (surface settings) and 41 texture images.
+
+Each choice runs 30 frames to settle, then measures 240 frames. The table gives the average time for one frame. One millisecond (ms) be one thousandth of a second.
+
+| Way to draw the map | CPU work | Wait for graphics chip | Whole frame |
+|---|---|---|---|
+| Separate steps with a RAM buffer | 35.1 ms | 12.6 ms | 47.7 ms |
+| Straight to chip, in strip order | 13.8 ms | 14.1 ms | 28.0 ms |
+| Straight to chip, through indices | 20.7 ms | 13.7 ms | 34.5 ms |
+
+**CPU work** includes choosing visible pieces, sorting them, transforming their vertices and sending them. **Wait for graphics chip** means time spent waiting for the previous picture to finish. **Whole frame** includes both. Small differences in the sums come from rounding.
+
+Strip order saves about **21 ms of CPU work per frame**, or **61%**, against separate steps. It also saves about **7 ms** against indices, at the cost of extra RAM. The graphics wait grows a little because the fast path leaves back-face removal to the chip. The whole frame still takes about **41% less time** than separate steps.
+
+This test draws the map only. It includes no game logic, sound, physics or characters. It also waits for the chip before starting the next frame's CPU work, rather than letting both work at once. Use these numbers to compare the three choices in this test. Measure a game's own full frame before choosing its detail level. Strip order and indices give identical pictures; small picture differences against separate steps be described in the full report.
+
+### What the smaller tests teach
+
+These tests time one job at a time. Their numbers cannot be added to the map table to predict a game's frame time. A CPU cycle be one processor clock tick; a nanosecond (ns) be one billionth of a second. Smaller numbers mean less time per vertex.
+
+**Keep temporary buffers from fighting over the CPU cache.** The cache holds recently used RAM close to the CPU. Source and output buffers a multiple of 16 KB apart can use the same cache entries and keep pushing each other out. An 8 KB offset modulo 16 KB helps separate two such buffers. The projection test ([SH4-023](https://github.com/JiltedValkyrie/sh4der-pvr/blob/HEAD/wiki/hardware/ledger-sh4.md#transforms)) gives:
+
+| Project one vertex | Data in cache | Data outside cache |
+|---|---|---|
+| `ksma_pvr_project` | 21.15 cycles | 58.09 cycles |
+| Plain reference loop | 43.19 cycles | 74.07 cycles |
+
+**Send prepared vertices together.** The store-queue test ([BUS-056](https://github.com/JiltedValkyrie/sh4der-pvr/blob/HEAD/wiki/hardware/ledger-bus-dma.md#the-direct-store-queue-senders-spike-runs-11000-vertices-a-frame)) compares sending records already built in RAM. It excludes transforming vertices.
+
+| Send one prepared vertex | Large data set, 352 KB | Small data set, under 14 KB |
+|---|---|---|
+| Scheduled senders named in BUS-056 | 162 ns | 159 ns |
+| KallistiOS direct render | 228 ns | 191 ns |
+
+Those figures belong to the exact sender variants named in the linked test row. They give no timing for every current sender or for the whole mesh draw.
+
+**Packing normals can save RAM without saving time.** A normal gives a surface's facing direction for lighting. The packed format stores that direction in one 32-bit word. The lighting test ([SH4-092](https://github.com/JiltedValkyrie/sh4der-pvr/blob/HEAD/wiki/hardware/ledger-sh4.md)) gives these times per vertex:
+
+| Lighting work | Data already in cache | Data starting outside cache |
+|---|---|---|
+| One light, packed normals | 224 ns | 232 ns |
+| One light, float normals | 170 ns | 193 ns |
+| Four lights, packed normals | 380 ns | 395 ns |
+| Four lights, four float passes | 613 ns | 709 ns |
+
+For one light, float normals win this test. For four lights, the packed routine wins against four float passes. These be the best times from 80 runs, so they show the fastest observed case rather than an average frame.
 
 ## Drawing things that move: props, characters and world objects
 
