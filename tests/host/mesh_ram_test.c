@@ -160,6 +160,13 @@ static void test_layout(void) {
     T_CHECK(ksma_meshr_attr_at(0) == 8u && ksma_meshr_attr_at(3) == 32u, "carried words");
 }
 
+/* The non-zero elements of ksma_meshr_proj's matrix, as indices into elem. */
+#define PROJ_X_SCALE  1u
+#define PROJ_Y_SCALE  6u
+#define PROJ_X_CENTRE 9u
+#define PROJ_Y_CENTRE 10u
+#define PROJ_W_FROM_Z 11u
+
 static void test_proj(void) {
     const ksma_mesh_view_t v = random_view();
     shz_mat4x4_t p;
@@ -172,12 +179,23 @@ static void test_proj(void) {
         float want = 0.0f;
 
         switch (i) {
-        case 1u: want = v.sx * shz_invf(v.zs); break;
-        case 9u: want = v.cx * shz_invf(v.zs); break;
-        case 6u: want = -v.sy * shz_invf(v.zs); break;
-        case 10u: want = v.cy * shz_invf(v.zs); break;
-        case 11u: want = shz_invf(v.zs); break;
-        default: break;
+        case PROJ_X_SCALE:
+            want = v.sx * shz_invf(v.zs);
+            break;
+        case PROJ_X_CENTRE:
+            want = v.cx * shz_invf(v.zs);
+            break;
+        case PROJ_Y_SCALE:
+            want = -v.sy * shz_invf(v.zs);
+            break;
+        case PROJ_Y_CENTRE:
+            want = v.cy * shz_invf(v.zs);
+            break;
+        case PROJ_W_FROM_Z:
+            want = shz_invf(v.zs);
+            break;
+        default:
+            break;
         }
         bad |= t_bits(p.elem[i]) != t_bits(want);
     }

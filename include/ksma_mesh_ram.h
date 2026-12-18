@@ -1,4 +1,4 @@
-/* KOSMOS Maths: a mesh stream projected and sent 64 bits at a time, to the tile accelerator or to RAM
+/* KOSMOS Maths: a mesh stream projected and sent 64 bits at a time, to the TA or to RAM
 
    ksma_mesh_ram.h
    Copyright (c) 2026 Jilted Valkyrie

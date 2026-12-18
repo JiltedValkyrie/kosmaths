@@ -145,12 +145,15 @@ static inline void fpscr_set(uint32_t v) {
         j->fpscr = fpscr_get();                    \
         fpscr_set(keep);                           \
     }
-ENTRY(pr1, 0x00080000u, meshr_ta_sh4, t_meshr_ta_sh4)
-ENTRY(pr1, 0x00080000u, meshr_ram2_sh4, t_meshr_ram2_sh4)
-ENTRY(rm1, 0x00000001u, meshr_ta_sh4, t_meshr_ta_sh4)
-ENTRY(rm1, 0x00000001u, meshr_ram_sh4, t_meshr_ram_sh4)
-ENTRY(pr1, 0x00080000u, meshrl_ta_sh4, t_meshrl_ta_sh4)
-ENTRY(rm1, 0x00000001u, meshrl_ta_sh4, t_meshrl_ta_sh4)
+#define FPSCR_PR_BIT  0x00080000u   /* double precision */
+#define FPSCR_RM_ZERO 0x00000001u   /* round to zero */
+
+ENTRY(pr1, FPSCR_PR_BIT, meshr_ta_sh4, t_meshr_ta_sh4)
+ENTRY(pr1, FPSCR_PR_BIT, meshr_ram2_sh4, t_meshr_ram2_sh4)
+ENTRY(rm1, FPSCR_RM_ZERO, meshr_ta_sh4, t_meshr_ta_sh4)
+ENTRY(rm1, FPSCR_RM_ZERO, meshr_ram_sh4, t_meshr_ram_sh4)
+ENTRY(pr1, FPSCR_PR_BIT, meshrl_ta_sh4, t_meshrl_ta_sh4)
+ENTRY(rm1, FPSCR_RM_ZERO, meshrl_ta_sh4, t_meshrl_ta_sh4)
 
 /* the compile check of the rest of the header */
 uint32_t t_meshr_bake(ksma_meshr_blk_t *s, uint32_t cap, const ksma_mesh_t *mesh,

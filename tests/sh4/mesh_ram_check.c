@@ -25,7 +25,8 @@
    - entered with FPSCR.PR = 1 or RM = 1, the same words, and the mode handed back; entered
      with PR = 0, FPSCR comes back as it went in
    - the lit form (ksma_mesh_ram_lit.h) the same way against ksma_meshr_lit_send_c, with three
-     stream PREFs every two vertices and the intensity word within LIT_TOL (FIPR against a plain sum)
+     stream PREFs every two vertices and the intensity word within LIT_TOL (FIPR against a
+     plain sum)
 */
 
 #include <ksma_mesh_ram.h>
@@ -198,7 +199,12 @@ static void check_fpscr(const char *what, const job_meshr_t *j, int entry) {
 
 /* Destinations of a run: the tile accelerator's ring, one RAM buffer, two in one pass, or two
    one after the other. */
-enum { DEST_TA, DEST_RAM, DEST_RAM2, DEST_RAM_TWICE };
+enum {
+    DEST_TA,
+    DEST_RAM,
+    DEST_RAM2,
+    DEST_RAM_TWICE
+};
 
 static void run(const char *what, const char *name, uint32_t aj, int dest, int entry) {
     job_meshr_t *j = (job_meshr_t *)host(aj, sizeof *j);
