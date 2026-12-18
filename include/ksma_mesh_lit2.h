@@ -154,33 +154,10 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit2_(const ksma_mesh_vtx_t *rec, const
                                                const ksma_mesh_view_t *v,
                                                const ksma_mesh_light2_t *light, uintptr_t a,
                                                int ring) SHZ_NOEXCEPT {
-    const shz_alias_uint32_t *rw = (const shz_alias_uint32_t *)rec;
     const shz_vec3_t p = shz_xmtrx_transform_point3(shz_vec3_init(rec->x, rec->y, rec->z));
-    const float inv = shz_invf_fsrra(p.z);
     const uint32_t argb = ksma_mesh_lit2_argb_c(n, light);
-    ksma_strips_vtx_t *o;
 
-#ifndef NDEBUG
-    assert(p.z > 0.0f);
-#endif
-    if (ring) {
-        a ^= KSMA_MESH_LIT_SQ_STEP;
-    }
-    o = (ksma_strips_vtx_t *)a;
-    o->flags = rec->cmd;
-    o->x = p.x * inv;
-    o->y = p.y * inv;
-    o->z = inv * v->zs;
-    o->u = rw[3];
-    o->v = rw[4];
-    o->argb = argb;
-    o->oargb = v->oargb;
-    if (ring) {
-        KSMA_STRIPS_SQ_FLUSH_(o);
-    } else {
-        a += KSMA_MESH_LIT_SQ_STEP;
-    }
-    return a;
+    return ksma_mesh_put_lit_word_(rec, p, v, argb, a, ring);
 }
 
 /** \brief Send a strip-ordered, FAST mesh lit by two lights.
@@ -200,21 +177,18 @@ SHZ_INLINE void ksma_mesh_send_lit2(const ksma_mesh_t *mesh, const ksma_mesh_vie
     uint32_t saved_fpscr;
 #endif
 
-    KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
-    KSMA_ASSERT_ALIGNED(normals, 8);
-    KSMA_ASSERT_ALIGNED(light, 8);
-    if (!ksma_mesh_counts_ok_(mesh) || mesh->form != KSMA_MESH_STRIPS) {
+    if (!ksma_mesh_lit_ready_(mesh, a, normals, light, ring)) {
         return;
     }
 #if KSMA_SH4
-    saved_fpscr = ksma_mesh_lit_fpscr_get_();
-    ksma_mesh_lit_fpscr_set_(saved_fpscr & ~KSMA_MESH_LIT_FPSCR_SET_ZERO);
+    saved_fpscr = ksma_fpscr_get();
+    ksma_fpscr_set(saved_fpscr & ~KSMA_FPSCR_PR_SZ_RM);
 #endif
     for (i = 0; i < mesh->send_count; i++) {
         a = ksma_mesh_put_lit2_(&rec[i], normals[i], view, light, a, ring);
     }
 #if KSMA_SH4
-    ksma_mesh_lit_fpscr_set_(saved_fpscr);
+    ksma_fpscr_set(saved_fpscr);
 #endif
     *addr = a;
 }

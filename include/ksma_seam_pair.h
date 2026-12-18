@@ -178,20 +178,6 @@ SHZ_INLINE void ksma_seam_pair_pass_b_sh4(float *op, float *on, const float *p, 
 #undef KSMA_SEAM_PAIR_BLEND_
 #undef KSMA_SEAM_PAIR_STORE4_
 #undef KSMA_SEAM_PAIR_LOAD4_
-
-/* FPSCR with PR, SZ and RM cleared; FR is kept. */
-#define KSMA_SEAM_PAIR_FPSCR_CLEAR 0x00180003u
-
-SHZ_FORCE_INLINE uint32_t ksma_seam_pair_fpscr_(void) SHZ_NOEXCEPT {
-    uint32_t fpscr;
-
-    __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr));
-    return fpscr;
-}
-
-SHZ_FORCE_INLINE void ksma_seam_pair_fpscr_set_(uint32_t fpscr) SHZ_NOEXCEPT {
-    __asm__ __volatile__("lds     %0, fpscr" : : "r" (fpscr) : "memory");
-}
 #endif
 
 /** \brief Skin count seam vertices on bones a and b: out = w A p + (1 - w) B p for each
@@ -210,14 +196,14 @@ SHZ_INLINE void ksma_seam_pair(float (*out_pos)[4], float (*out_nrm)[4],
     }
 #if KSMA_SH4
     {
-        const uint32_t caller_fpscr = ksma_seam_pair_fpscr_();
+        const uint32_t caller_fpscr = ksma_fpscr_get();
 
-        ksma_seam_pair_fpscr_set_(caller_fpscr & ~KSMA_SEAM_PAIR_FPSCR_CLEAR);
+        ksma_fpscr_set(caller_fpscr & ~KSMA_FPSCR_PR_SZ_RM);
         shz_xmtrx_load_rows_3x4(&a->row[0], &a->row[1], &a->row[2]);
         ksma_seam_pair_pass_a_sh4(out_pos[0], out_nrm[0], pos[0], nrm[0], count);
         shz_xmtrx_load_rows_3x4(&b->row[0], &b->row[1], &b->row[2]);
         ksma_seam_pair_pass_b_sh4(out_pos[0], out_nrm[0], pos[0], nrm[0], weight, count);
-        ksma_seam_pair_fpscr_set_(caller_fpscr);
+        ksma_fpscr_set(caller_fpscr);
     }
 #else
     ksma_seam_pair_c(out_pos, out_nrm, pos, nrm, weight, a, b, count);

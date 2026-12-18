@@ -151,27 +151,6 @@ typedef struct ksma_meshr_blk {
 typedef char ksma_meshr_chk_blk_size_[sizeof(ksma_meshr_blk_t) == 32u ? 1 : -1];
 typedef char ksma_meshr_chk_blk_align_[__alignof__(ksma_meshr_blk_t) == 32u ? 1 : -1];
 
-/** \brief A float's bits, and the float of some bits. */
-SHZ_FORCE_INLINE uint32_t ksma_meshr_fbits_(float f) SHZ_NOEXCEPT {
-    union {
-        float f;
-        uint32_t u;
-    } b;
-
-    b.f = f;
-    return b.u;
-}
-
-SHZ_FORCE_INLINE float ksma_meshr_bitsf_(uint32_t u) SHZ_NOEXCEPT {
-    union {
-        float f;
-        uint32_t u;
-    } b;
-
-    b.u = u;
-    return b.f;
-}
-
 /** \brief Blocks a stream of n vertices takes: n + 1. 0 for n = 0. */
 SHZ_FORCE_INLINE uint32_t ksma_meshr_blocks(uint32_t n) SHZ_NOEXCEPT {
     return n ? n + 1u : 0u;
@@ -197,9 +176,9 @@ SHZ_INLINE void ksma_meshr_put(ksma_meshr_blk_t *s, uint32_t i, float x, float y
     uint32_t *const p = &w[ksma_meshr_pos_at(i)];
     uint32_t *const a = &w[ksma_meshr_attr_at(i)];
 
-    p[0] = ksma_meshr_fbits_(x);
-    p[1] = ksma_meshr_fbits_(y);
-    p[2] = ksma_meshr_fbits_(z);
+    p[0] = ksma_float_bits(x);
+    p[1] = ksma_float_bits(y);
+    p[2] = ksma_float_bits(z);
     p[3] = last ? KSMA_MESHR_W_EOL : KSMA_MESHR_W;
     a[0] = u;
     a[1] = v;
@@ -247,8 +226,8 @@ SHZ_INLINE uint32_t ksma_meshr_bake(ksma_meshr_blk_t *SHZ_RESTRICT s, uint32_t c
 
         for (k = 0u; k < n; k++) {
             const ksma_mesh_vtx_t *r = &mesh->vtx[list[k]];
-            const uint32_t u = ksma_meshr_fbits_(r->u);
-            const uint32_t v = ksma_meshr_fbits_(r->v);
+            const uint32_t u = ksma_float_bits(r->u);
+            const uint32_t v = ksma_float_bits(r->v);
 
             ksma_meshr_put(s, i, r->x, r->y, r->z, k + 1u == n, u, v, r->argb, oargb);
             i++;
@@ -309,8 +288,8 @@ SHZ_INLINE void ksma_meshr_send_c(const ksma_meshr_blk_t *s, uint32_t n, uintptr
         const shz_alias_uint32_t *p = &w[ksma_meshr_pos_at(i)];
         const shz_alias_uint32_t *c = &w[ksma_meshr_attr_at(i)];
         const shz_vec4_t q = shz_xmtrx_transform_vec4(
-            shz_vec4_init(ksma_meshr_bitsf_(p[0]), ksma_meshr_bitsf_(p[1]),
-                          ksma_meshr_bitsf_(p[2]), ksma_meshr_bitsf_(p[3])));
+            shz_vec4_init(ksma_bits_float(p[0]), ksma_bits_float(p[1]),
+                          ksma_bits_float(p[2]), ksma_bits_float(p[3])));
         const float inv = shz_invf_fsrra(q.w);
         const uint32_t eol = (p[3] & KSMA_MESHR_EOL_BIT) << KSMA_MESHR_EOL_SHIFT;
         shz_alias_uint32_t *o;
@@ -318,9 +297,9 @@ SHZ_INLINE void ksma_meshr_send_c(const ksma_meshr_blk_t *s, uint32_t n, uintptr
         a = ring ? (a ^ 32u) : (a + 32u);
         o = (shz_alias_uint32_t *)a;
         o[0] = KSMA_MESH_VERTEX | eol;
-        o[1] = ksma_meshr_fbits_(q.y * inv);
-        o[2] = ksma_meshr_fbits_(q.z * inv);
-        o[3] = ksma_meshr_fbits_(inv);
+        o[1] = ksma_float_bits(q.y * inv);
+        o[2] = ksma_float_bits(q.z * inv);
+        o[3] = ksma_float_bits(inv);
         o[4] = c[0];
         o[5] = c[1];
         o[6] = c[2];

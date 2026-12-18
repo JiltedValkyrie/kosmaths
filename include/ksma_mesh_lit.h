@@ -78,8 +78,6 @@ extern "C" {
 #define KSMA_MESH_LIT_G_MASK    0x0000ff00u
 #define KSMA_MESH_LIT_A_MASK    0xff000000u
 #define KSMA_MESH_LIT_LANE_SHIFT 8u
-/* The FPSCR bits a send sets to 0 for its own maths: PR (19), SZ (20), RM (0 and 1). */
-#define KSMA_MESH_LIT_FPSCR_SET_ZERO 0x00180003u
 #define KSMA_MESH_LIT_SQ_STEP   32u  /**< \brief Bytes of one sent vertex: a store queue. */
 
 /** \brief The diffuse light of one object: the half light vector and the ambient term. */
@@ -144,44 +142,14 @@ SHZ_FORCE_INLINE uint32_t ksma_mesh_lit_scale(uint32_t argb, float s) SHZ_NOEXCE
            | (g & KSMA_MESH_LIT_G_MASK);
 }
 
-/** \brief A float's bits as a word, through a union (no copy call). */
-SHZ_FORCE_INLINE uint32_t ksma_mesh_lit_bits_(float s) SHZ_NOEXCEPT {
-    union {
-        float f;
-        uint32_t u;
-    } pun;
-
-    pun.f = s;
-    return pun.u;
-}
-
-#if KSMA_SH4
-/** \brief FPSCR as it is now. The memory clobber keeps the loop's loads and stores where
-    they are written. */
-SHZ_FORCE_INLINE uint32_t ksma_mesh_lit_fpscr_get_(void) SHZ_NOEXCEPT {
-    uint32_t fpscr;
-
-    __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr) : : "memory");
-    return fpscr;
-}
-
-/** \brief Set FPSCR to fpscr. The memory clobber keeps the loop's loads and stores where
-    they are written. */
-SHZ_FORCE_INLINE void ksma_mesh_lit_fpscr_set_(uint32_t fpscr) SHZ_NOEXCEPT {
-    __asm__ __volatile__("lds     %0, fpscr" : : "r" (fpscr) : "memory");
-}
-#endif
-
-/** \brief Send one lit record to address a (ring: the store queues, toggled first; otherwise
-    RAM, stepped after). Returns the next address. XMTRX holds Screen x View x World. */
-SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const float *n,
-                                              const ksma_mesh_view_t *v,
-                                              const ksma_mesh_light_t *light, uintptr_t a,
-                                              int ring, int mode) SHZ_NOEXCEPT {
+/** \brief Write one lit vertex to address a (ring: the store queues, toggled first; otherwise
+    RAM, stepped after) and return the next address. p is the record's point already through
+    XMTRX (Screen x View x World); argb is word 6, made by the caller. Shared by the lit sends. */
+SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_word_(const ksma_mesh_vtx_t *rec, shz_vec3_t p,
+                                                   const ksma_mesh_view_t *v, uint32_t argb,
+                                                   uintptr_t a, int ring) SHZ_NOEXCEPT {
     const shz_alias_uint32_t *rw = (const shz_alias_uint32_t *)rec;
-    const shz_vec3_t p = shz_xmtrx_transform_point3(shz_vec3_init(rec->x, rec->y, rec->z));
     const float inv = shz_invf_fsrra(p.z);
-    const float s = ksma_mesh_lit_term(n, light);
     ksma_strips_vtx_t *o;
 
 #ifndef NDEBUG
@@ -197,11 +165,7 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const 
     o->z = inv * v->zs;
     o->u = rw[3];
     o->v = rw[4];
-    if (mode == KSMA_MESH_LIT_ARGB) {
-        o->argb = ksma_mesh_lit_scale(rec->argb, s);
-    } else {
-        o->argb = ksma_mesh_lit_bits_(s);
-    }
+    o->argb = argb;
     o->oargb = v->oargb;
     if (ring) {
         KSMA_STRIPS_SQ_FLUSH_(o);
@@ -209,6 +173,40 @@ SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const 
         a += KSMA_MESH_LIT_SQ_STEP;
     }
     return a;
+}
+
+/** \brief The checks every lit send makes before it sends: the alignments (debug builds),
+    then the mesh's counts and its strip order. Returns 0 when the mesh must send nothing. */
+SHZ_FORCE_INLINE int ksma_mesh_lit_ready_(const ksma_mesh_t *mesh, uintptr_t a,
+                                          const float (*normals)[4], const void *light,
+                                          int ring) SHZ_NOEXCEPT {
+    KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
+    KSMA_ASSERT_ALIGNED(normals, 8);
+    KSMA_ASSERT_ALIGNED(light, 8);
+    /* Read only by the asserts: an NDEBUG build would call them unused. */
+    (void)a;
+    (void)normals;
+    (void)light;
+    (void)ring;
+    return ksma_mesh_counts_ok_(mesh) && mesh->form == KSMA_MESH_STRIPS;
+}
+
+/** \brief Send one lit record to address a (ring: the store queues, toggled first; otherwise
+    RAM, stepped after). Returns the next address. XMTRX holds Screen x View x World. */
+SHZ_FORCE_INLINE uintptr_t ksma_mesh_put_lit_(const ksma_mesh_vtx_t *rec, const float *n,
+                                              const ksma_mesh_view_t *v,
+                                              const ksma_mesh_light_t *light, uintptr_t a,
+                                              int ring, int mode) SHZ_NOEXCEPT {
+    const shz_vec3_t p = shz_xmtrx_transform_point3(shz_vec3_init(rec->x, rec->y, rec->z));
+    const float s = ksma_mesh_lit_term(n, light);
+    uint32_t argb;
+
+    if (mode == KSMA_MESH_LIT_ARGB) {
+        argb = ksma_mesh_lit_scale(rec->argb, s);
+    } else {
+        argb = ksma_float_bits(s);
+    }
+    return ksma_mesh_put_lit_word_(rec, p, v, argb, a, ring);
 }
 
 /** \brief Send a strip-ordered, FAST mesh with a light term for each vertex. XMTRX holds the
@@ -227,21 +225,18 @@ SHZ_INLINE void ksma_mesh_send_lit(const ksma_mesh_t *mesh, const ksma_mesh_view
     uint32_t saved_fpscr;
 #endif
 
-    KSMA_ASSERT_ALIGNED(a, ring ? KSMA_MESH_LIT_SQ_STEP : 4u);
-    KSMA_ASSERT_ALIGNED(normals, 8);
-    KSMA_ASSERT_ALIGNED(light, 8);
-    if (!ksma_mesh_counts_ok_(mesh) || mesh->form != KSMA_MESH_STRIPS) {
+    if (!ksma_mesh_lit_ready_(mesh, a, normals, light, ring)) {
         return;
     }
 #if KSMA_SH4
-    saved_fpscr = ksma_mesh_lit_fpscr_get_();
-    ksma_mesh_lit_fpscr_set_(saved_fpscr & ~KSMA_MESH_LIT_FPSCR_SET_ZERO);
+    saved_fpscr = ksma_fpscr_get();
+    ksma_fpscr_set(saved_fpscr & ~KSMA_FPSCR_PR_SZ_RM);
 #endif
     for (i = 0; i < mesh->send_count; i++) {
         a = ksma_mesh_put_lit_(&rec[i], normals[i], view, light, a, ring, mode);
     }
 #if KSMA_SH4
-    ksma_mesh_lit_fpscr_set_(saved_fpscr);
+    ksma_fpscr_set(saved_fpscr);
 #endif
     *addr = a;
 }

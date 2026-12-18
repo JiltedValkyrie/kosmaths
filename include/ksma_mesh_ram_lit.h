@@ -108,16 +108,16 @@ SHZ_INLINE void ksma_meshr_lit_put(uint32_t *s, uint32_t i, const float pos[3], 
     uint32_t *const q = &s[ksma_meshr_lit_nrm_at(i)];
     uint32_t *const t = &s[ksma_meshr_lit_uv_at(i)];
 
-    p[0] = ksma_meshr_fbits_(pos[0]);
-    p[1] = ksma_meshr_fbits_(pos[1]);
-    p[2] = ksma_meshr_fbits_(pos[2]);
+    p[0] = ksma_float_bits(pos[0]);
+    p[1] = ksma_float_bits(pos[1]);
+    p[2] = ksma_float_bits(pos[2]);
     p[3] = last ? KSMA_MESHR_W_EOL : KSMA_MESHR_W;
     q[0] = 0u;
-    q[1] = ksma_meshr_fbits_(nrm[2]);
-    q[2] = ksma_meshr_fbits_(nrm[0]);
-    q[3] = ksma_meshr_fbits_(nrm[1]);
-    t[0] = ksma_meshr_fbits_(u);
-    t[1] = ksma_meshr_fbits_(v);
+    q[1] = ksma_float_bits(nrm[2]);
+    q[2] = ksma_float_bits(nrm[0]);
+    q[3] = ksma_float_bits(nrm[1]);
+    t[0] = ksma_float_bits(u);
+    t[1] = ksma_float_bits(v);
 }
 
 /** \brief Writes vertex n, read past the last of n vertices: vertex n - 1's position with
@@ -183,12 +183,12 @@ SHZ_INLINE void ksma_meshr_lit_send_c(const uint32_t *s, uint32_t n,
         const shz_alias_uint32_t *q = &w[ksma_meshr_lit_nrm_at(i)];
         const shz_alias_uint32_t *t = &w[ksma_meshr_lit_uv_at(i)];
         const shz_vec4_t v = shz_xmtrx_transform_vec4(
-            shz_vec4_init(ksma_meshr_bitsf_(p[0]), ksma_meshr_bitsf_(p[1]),
-                          ksma_meshr_bitsf_(p[2]), ksma_meshr_bitsf_(p[3])));
+            shz_vec4_init(ksma_bits_float(p[0]), ksma_bits_float(p[1]),
+                          ksma_bits_float(p[2]), ksma_bits_float(p[3])));
         const float inv = shz_invf_fsrra(v.w);
         const float d = shz_dot8f(light->l[0], light->l[1], light->amb, light->l[2],
-                                  ksma_meshr_bitsf_(q[2]), ksma_meshr_bitsf_(q[3]),
-                                  ksma_meshr_bitsf_(q[0]), ksma_meshr_bitsf_(q[1]));
+                                  ksma_bits_float(q[2]), ksma_bits_float(q[3]),
+                                  ksma_bits_float(q[0]), ksma_bits_float(q[1]));
         const float lit = shz_fabsf(d) + (d + light->amb);
         const uint32_t eol = (p[3] & KSMA_MESHR_EOL_BIT) << KSMA_MESHR_EOL_SHIFT;
         shz_alias_uint32_t *o;
@@ -196,12 +196,12 @@ SHZ_INLINE void ksma_meshr_lit_send_c(const uint32_t *s, uint32_t n,
         a = ring ? (a ^ 32u) : (a + 32u);
         o = (shz_alias_uint32_t *)a;
         o[0] = KSMA_MESH_VERTEX | eol;
-        o[1] = ksma_meshr_fbits_(v.y * inv);
-        o[2] = ksma_meshr_fbits_(v.z * inv);
-        o[3] = ksma_meshr_fbits_(inv);
+        o[1] = ksma_float_bits(v.y * inv);
+        o[2] = ksma_float_bits(v.z * inv);
+        o[3] = ksma_float_bits(inv);
         o[4] = t[0];
         o[5] = t[1];
-        o[6] = ksma_meshr_fbits_(lit);
+        o[6] = ksma_float_bits(lit);
         o[7] = 0u;
         if (ring) {
             KSMA_STRIPS_SQ_FLUSH_(o);

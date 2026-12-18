@@ -360,15 +360,12 @@ SHZ_INLINE void ksma_light2_pass(uint32_t *dst, size_t stride, const float (*nor
     }
 #if KSMA_SH4
     {
-        uint32_t caller_fpscr;
-        uint32_t plain_fpscr;
+        const uint32_t caller_fpscr = ksma_fpscr_get();
 
         /* The set-up below is compiled float code: run it with PR, SZ and RM at 0 too. */
-        __asm__ __volatile__("sts     fpscr, %0" : "=r" (caller_fpscr));
-        plain_fpscr = caller_fpscr & ~(uint32_t)0x180003u;
-        __asm__ __volatile__("lds     %0, fpscr" : : "r" (plain_fpscr) : "memory");
+        ksma_fpscr_set(caller_fpscr & ~KSMA_FPSCR_PR_SZ_RM);
         ksma_light2_pass_sh4(dst, stride, normals, light, count);
-        __asm__ __volatile__("lds     %0, fpscr" : : "r" (caller_fpscr) : "memory");
+        ksma_fpscr_set(caller_fpscr);
     }
 #else
     ksma_light2_pass_c(dst, stride, normals, light, count);

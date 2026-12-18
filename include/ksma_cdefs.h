@@ -119,4 +119,67 @@ SHZ_FORCE_INLINE float ksma_opaquef(float value) SHZ_NOEXCEPT {
     host, in a test, before a console stops on it without a word. */
 #define KSMA_ASSERT_ALIGNED(ptr, n) assert(KSMA_IS_ALIGNED((ptr), (n)))
 
+/** \brief A float's bits as a word, through a union (no copy call). */
+SHZ_FORCE_INLINE uint32_t ksma_float_bits(float value) SHZ_NOEXCEPT {
+    union {
+        float f;
+        uint32_t u;
+    } pun;
+
+    pun.f = value;
+    return pun.u;
+}
+
+/** \brief The float whose bits are `bits`, through a union (no copy call). */
+SHZ_FORCE_INLINE float ksma_bits_float(uint32_t bits) SHZ_NOEXCEPT {
+    union {
+        float f;
+        uint32_t u;
+    } pun;
+
+    pun.u = bits;
+    return pun.f;
+}
+
+#if KSMA_SH4
+/** \brief The FPSCR bits a routine clears for its own compiled float maths: PR (bit 19),
+    SZ (bit 20) and RM (bits 0 and 1). FR is kept. */
+#define KSMA_FPSCR_PR_SZ_RM 0x00180003u
+
+/** \brief FPSCR as it is now. The memory clobber keeps loads and stores on their side of it. */
+SHZ_FORCE_INLINE uint32_t ksma_fpscr_get(void) SHZ_NOEXCEPT {
+    uint32_t fpscr;
+
+    __asm__ __volatile__("sts     fpscr, %0" : "=r" (fpscr) : : "memory");
+    return fpscr;
+}
+
+/** \brief Set FPSCR to `fpscr`. The memory clobber keeps loads and stores on their side of
+    it. */
+SHZ_FORCE_INLINE void ksma_fpscr_set(uint32_t fpscr) SHZ_NOEXCEPT {
+    __asm__ __volatile__("lds     %0, fpscr" : : "r" (fpscr) : "memory");
+}
+#endif
+
+/** \brief Store-queue address control registers QACR0 and QACR1 (SH-4 manual). */
+#define KSMA_SQ_QACR0      0xff000038u
+#define KSMA_SQ_QACR1      0xff00003cu
+/** \brief The area bits of a QACR register (bits 2 to 4). */
+#define KSMA_SQ_QACR_MASK  0x1cu
+/** \brief The area bits when the queue points at the tile accelerator (area 4). */
+#define KSMA_SQ_QACR_TA    0x10u
+
+/** \brief Assert that both store queues point at the tile accelerator. Debug builds on the
+    SH-4 only; define KSMA_SQSEND_NO_QACR_CHECK where the registers cannot be read (the
+    interpreter tests). Elsewhere it does nothing. */
+SHZ_FORCE_INLINE void ksma_sq_check_ta(void) SHZ_NOEXCEPT {
+#if KSMA_SH4 && !defined(NDEBUG) && !defined(KSMA_SQSEND_NO_QACR_CHECK)
+    const uint32_t qacr0 = *(volatile uint32_t *)(uintptr_t)KSMA_SQ_QACR0;
+    const uint32_t qacr1 = *(volatile uint32_t *)(uintptr_t)KSMA_SQ_QACR1;
+
+    assert((qacr0 & KSMA_SQ_QACR_MASK) == KSMA_SQ_QACR_TA);
+    assert((qacr1 & KSMA_SQ_QACR_MASK) == KSMA_SQ_QACR_TA);
+#endif
+}
+
 #endif /* KSMA_CDEFS_H */

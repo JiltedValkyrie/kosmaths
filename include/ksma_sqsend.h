@@ -772,10 +772,7 @@ typedef char ksma_sqsend_chk_hdr_[sizeof(pvr_poly_hdr_t) == 32u ? 1 : -1];
     the senders' vertices go there. A debug build checks both registers here (define
     KSMA_SQSEND_NO_QACR_CHECK where they cannot be read: the interpreter tests). */
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_begin(void) SHZ_NOEXCEPT {
-#if !defined(NDEBUG) && !defined(KSMA_SQSEND_NO_QACR_CHECK)
-    assert((*(volatile uint32_t *)(uintptr_t)0xff000038u & 0x1cu) == 0x10u);
-    assert((*(volatile uint32_t *)(uintptr_t)0xff00003cu & 0x1cu) == 0x10u);
-#endif
+    ksma_sq_check_ta();
     return (uint32_t)pvr_dr_addr;
 }
 

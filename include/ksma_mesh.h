@@ -1543,16 +1543,6 @@ SHZ_INLINE uintptr_t ksma_mesh_fallback_(const ksma_mesh_t *mesh, const ksma_mes
     return a;
 }
 
-/** \brief Check that both store queues point at the tile accelerator, as ksma_sqsend_begin
-    does: a debug build on the SH-4 only, and not with KSMA_SQSEND_NO_QACR_CHECK (the
-    interpreter tests, which cannot read the registers). */
-SHZ_INLINE void ksma_mesh_check_queues_(void) SHZ_NOEXCEPT {
-#if KSMA_SH4 && !defined(NDEBUG) && !defined(KSMA_SQSEND_NO_QACR_CHECK)
-    assert((*(volatile uint32_t *)(uintptr_t)0xff000038u & 0x1cu) == 0x10u);
-    assert((*(volatile uint32_t *)(uintptr_t)0xff00003cu & 0x1cu) == 0x10u);
-#endif
-}
-
 /** \brief ksma_mesh_draw_with to any address: ring 1 the store queues, ring 0 RAM, one vertex
     after another (the host test reads what was sent). */
 SHZ_INLINE int ksma_mesh_draw_to_(const ksma_mesh_t *mesh, const ksma_mesh_view_t *view,
@@ -1610,7 +1600,7 @@ SHZ_INLINE int ksma_mesh_draw_with(const ksma_mesh_t *mesh, const ksma_mesh_view
     int path;
 
     KSMA_ASSERT_ALIGNED(a, 32);
-    ksma_mesh_check_queues_();
+    ksma_sq_check_ta();
     path = ksma_mesh_draw_to_(mesh, view, scratch, &a, 1, budget, how);
     *sq = (uint32_t)a;
     return path;

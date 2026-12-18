@@ -155,8 +155,8 @@ static int same_word(uint32_t got, uint32_t want, uint32_t w, int lit) {
     if (!lit || w != LIT_WORD) {
         return 0;
     }
-    a = ksma_meshr_bitsf_(got);
-    b = ksma_meshr_bitsf_(want);
+    a = ksma_bits_float(got);
+    b = ksma_bits_float(want);
     return fabsf(a - b) <= LIT_TOL;
 }
 
