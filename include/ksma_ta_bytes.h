@@ -23,9 +23,11 @@
       ksma_mesh_ta_clip_bytes  the clipping path's worst case: KSMA_MESH_TRI_MOST vertices for
                                each triangle, as pieces of one triangle
     Work both out once at load time. Each frame, ksma_ta_budget_start, then
-    ksma_ta_budget_take before each mesh is sent, with the count of the path it takes. Send
-    meshes nearest first, so the meshes the near plane cuts, which are near, are charged
-    before the budget runs low.
+    ksma_ta_budget_take before each fast-path mesh is sent. For a clipped mesh, pre-check with
+    ksma_ta_budget_fits against ksma_mesh_ta_clip_bytes so the buffer never fills, then call
+    ksma_ta_budget_charge_clip with the vertex count actually emitted so bytes reserved for
+    dropped or culled faces stay available to later meshes. Send meshes nearest first, so the
+    meshes the near plane cuts, which are near, are charged before the budget runs low.
 
     Plain integer C: no SH-4 code and no KallistiOS. tests/host/ta_bytes_test.c checks it.
 
@@ -156,6 +158,42 @@ SHZ_INLINE int ksma_ta_budget_take(ksma_ta_budget_t *b, uint32_t bytes) SHZ_NOEX
     }
     b->left -= bytes;
     return 1;
+}
+
+/** \brief Upper bound on TA vertex-buffer bytes stored for `emitted_verts` emitted by the
+    clipping path (worst case: every three vertices form a separate one-triangle piece with its
+    own 12-byte header). Textured vertices bound at 28 bytes a vertex; plain at 20. */
+SHZ_INLINE uint32_t ksma_ta_emitted_bytes(uint32_t emitted_verts,
+                                          uint32_t vtx_bytes) SHZ_NOEXCEPT {
+    uint64_t pieces;
+    uint64_t bytes;
+
+    if (emitted_verts == 0u) {
+        return 0u;
+    }
+    pieces = ((uint64_t)emitted_verts + KSMA_TA_TRI_VERTS - 1u) / KSMA_TA_TRI_VERTS;
+    bytes = (uint64_t)emitted_verts * vtx_bytes + pieces * KSMA_TA_PIECE_HDR_BYTES;
+    return ksma_ta_clamp_(bytes);
+}
+
+/** \brief Returns 1 when `bytes` is valid and fits in `b` without charging it. */
+SHZ_INLINE int ksma_ta_budget_fits(const ksma_ta_budget_t *b, uint32_t bytes) SHZ_NOEXCEPT {
+    return bytes != KSMA_TA_BAD && bytes <= b->left ? 1 : 0;
+}
+
+/** \brief Charges a clipped mesh after drawing: takes the smaller of the pre-checked worst
+    case `clip_bytes` and the emitted-vertex upper bound so bytes reserved for dropped or
+    culled faces stay in `b`. Returns the bytes charged. */
+SHZ_INLINE uint32_t ksma_ta_budget_charge_clip(ksma_ta_budget_t *b, uint32_t clip_bytes,
+                                               uint32_t emitted_verts,
+                                               uint32_t vtx_bytes) SHZ_NOEXCEPT {
+    const uint32_t actual = ksma_ta_emitted_bytes(emitted_verts, vtx_bytes);
+    const uint32_t charge = actual < clip_bytes ? actual : clip_bytes;
+
+    if (!ksma_ta_budget_take(b, charge)) {
+        b->left = 0u;
+    }
+    return charge;
 }
 
 #ifdef __cplusplus

@@ -104,11 +104,39 @@ static void test_budget(void) {
     T_CHECK(ksma_ta_budget_take(&b, 1u) == 0, "one byte refused");
 }
 
+static void test_budget_clip(void) {
+    ksma_ta_budget_t b;
+
+    T_CHECK(ksma_ta_emitted_bytes(0u, TEX) == 0u, "emitted zero");
+    T_CHECK(ksma_ta_emitted_bytes(3u, TEX) == 84u, "emitted 3 textured");
+    T_CHECK(ksma_ta_emitted_bytes(6u, TEX) == 168u, "emitted 6 textured");
+    T_CHECK(ksma_ta_emitted_bytes(3u, UV16) == 72u, "emitted 3 UV16");
+    T_CHECK(ksma_ta_emitted_bytes(3u, PLAIN) == 60u, "emitted 3 plain");
+    T_CHECK(ksma_ta_emitted_bytes(0xffffffffu, TEX) == KSMA_TA_BAD, "emitted overflow");
+
+    ksma_ta_budget_start(&b, 1000u, 0u);
+    T_CHECK(ksma_ta_budget_fits(&b, 1000u) == 1, "fits exact");
+    T_CHECK(ksma_ta_budget_fits(&b, 1001u) == 0, "does not fit");
+    T_CHECK(ksma_ta_budget_fits(&b, KSMA_TA_BAD) == 0, "bad never fits");
+    T_CHECK(b.left == 1000u, "fits leaves budget unchanged");
+
+    /* Refund unused clip bytes when fewer vertices are emitted than worst case. */
+    T_CHECK(ksma_ta_budget_charge_clip(&b, 500u, 3u, TEX) == 84u, "charge emitted bound");
+    T_CHECK(b.left == 916u, "unused clip bytes kept");
+    /* Clamp to clip_bytes when emitted bound exceeds clip_bytes. */
+    T_CHECK(ksma_ta_budget_charge_clip(&b, 50u, 3u, TEX) == 50u, "clamp to clip_bytes");
+    T_CHECK(b.left == 866u, "clamped charge subtracted");
+    /* Zero emitted vertices charges nothing. */
+    T_CHECK(ksma_ta_budget_charge_clip(&b, 300u, 0u, TEX) == 0u, "zero emitted charges zero");
+    T_CHECK(b.left == 866u, "budget unchanged on zero emitted");
+}
+
 int main(void) {
     test_single_strips();
     test_long_strip_rates();
     test_lists();
     test_mesh();
     test_budget();
+    test_budget_clip();
     return t_done("ta_bytes_test");
 }
