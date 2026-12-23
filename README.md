@@ -45,6 +45,11 @@ Checks, all hidden and one at a time (host tests, SH-4 compile checks, the SH-4 
 | `ksma_ta_bytes.h` | `ksma_mesh_ta_bytes`, `ksma_mesh_ta_clip_bytes`, `ksma_ta_strips_bytes`, `ksma_ta_budget_start`, `_take` (the bytes a mesh stores in the tile accelerator's vertex buffer with strip length 6, on the fast path and the clipping path's worst case, and a per-frame budget that leaves out a mesh that does not fit) | YES: integer counts, checked against worked answers on the host | load time and one compare a mesh; not timed |
 | `ksma_seam.h` | `ksma_seam_blend` (a seam vertex skinned by two bones, position and normal) | NO | not timed |
 | `ksma_seam_pair.h` | `ksma_seam_pair` (a run of seam vertices that share two bones, skinned with one matrix load a bone) | NO | not timed |
+| `ksma_pointlight.h` | `ksma_pointlight_batch` (up to four dynamic positive or subtractive point lights with quadratic attenuation; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: FSRRA within `5e-3` RGB of `_c` | ~30-45 cyc/vtx/light (est.) |
+| `ksma_overbright.h` | `ksma_overbright_batch` (baked AO tint, Fresnel rim, and 2.0x overbright split into `argb` + `oargb`; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | YES on matching rounding | ~20 cyc/vtx, 0 ms fill (est.) |
+| `ksma_envmap.h` | `ksma_envmap_batch` (view-space spherical or cylindrical env-map UVs via `XMTRX`; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: FTRV within `1e-4` UV of `_c` | ~14 cyc/vtx (est.) |
+| `ksma_proj_uv.h` | `ksma_proj_uv_batch` (orthographic scrolling UV projection via `XMTRX`; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: FTRV within `1e-4` UV of `_c` | ~12 cyc/vtx (est.) |
+| `ksma_refract_uv.h` | `ksma_refract_uv_batch` (view-space screen UV refraction offset via `XMTRX`; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: FTRV within `1e-4` UV of `_c` | ~16 cyc/vtx (est.) |
 
 Cycles E are estimates from a model of the SH7750 pipeline on the compiled code, every memory access a cache hit: for comparing two routines, not a console measurement. Code that must reproduce a result bit for bit takes only the routines that say YES.
 
