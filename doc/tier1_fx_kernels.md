@@ -14,6 +14,7 @@ each with a plain-C `_c` reference implementation and verified by `tests/host/ti
 | `ksma_overbright.h` | Baked AO tint (`vcol / 128`), Fresnel rim, and 2.0x overbright split into `argb` + `oargb` | 4 B | exact / `<= 1` byte | ~20 cyc/vtx, 0 ms fill |
 | `ksma_envmap.h` | View-space spherical or cylindrical env-map UVs via `XMTRX` | `mv` 8 B, arrays 4 B | `< 1e-4` UV | ~14 cyc/vtx |
 | `ksma_proj_uv.h` | Orthographic scrolling UV projection via `XMTRX` | `proj` 8 B, arrays 4 B | `< 1e-4` UV | ~12 cyc/vtx |
+| `ksma_refract_uv.h` | View-space screen UV refraction offset via `XMTRX` | `mv` 8 B, arrays 4 B | `< 1e-4` UV | ~16 cyc/vtx |
 
 ## Recommended Settings
 

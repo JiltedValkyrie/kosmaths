@@ -12,6 +12,7 @@
 #include <ksma_overbright.h>
 #include <ksma_pointlight.h>
 #include <ksma_proj_uv.h>
+#include <ksma_refract_uv.h>
 
 #define NV 37u
 
@@ -133,6 +134,20 @@ static void test_envmap_and_proj_uv(void) {
     for (i = 0u; i < NV; i++) {
         T_CHECK(fabs((double)uv[i][0] - (double)uv_c[i][0]) < 1e-4, "proj_uv u v=%zu", i);
         T_CHECK(fabs((double)uv[i][1] - (double)uv_c[i][1]) < 1e-4, "proj_uv v v=%zu", i);
+    }
+    {
+        float base_uv[NV][2];
+
+        for (i = 0u; i < NV; i++) {
+            base_uv[i][0] = t_frand(0.05f, 0.95f);
+            base_uv[i][1] = t_frand(0.05f, 0.95f);
+        }
+        ksma_refract_uv_batch(uv, base_uv, nrm, NV, &mv, 0.035f);
+        ksma_refract_uv_batch_c(uv_c, base_uv, nrm, NV, &mv, 0.035f);
+        for (i = 0u; i < NV; i++) {
+            T_CHECK(fabs((double)uv[i][0] - (double)uv_c[i][0]) < 1e-4, "refract u v=%zu", i);
+            T_CHECK(fabs((double)uv[i][1] - (double)uv_c[i][1]) < 1e-4, "refract v v=%zu", i);
+        }
     }
 }
 
