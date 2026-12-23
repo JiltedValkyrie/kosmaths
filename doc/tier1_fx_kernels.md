@@ -27,3 +27,9 @@ each with a plain-C `_c` reference implementation and verified by `tests/host/ti
   64x64 twiddled matcap for wet metal; cylindrical mode for hair and anisotropic sheen.
 - **`ksma_proj_uv.h`:** Bake `u_scroll` and `v_scroll` into `ksma_proj_uv_make()` once per
   frame (`u_scale = v_scale = 0.08f`, ~12.5 m per tile).
+
+## `ksma_fog_linear.h` — Signed-Near Linear-Z to PVR2 Fog Table
+
+Converts linear-Z `(near_m, far_m, min_opacity, max_opacity)` directly into the 128-entry PowerVR2
+`1/w` fog table (`pvr_fog_table_custom`) using `ksma_exp2f`. Supports negative `near_m` for
+non-zero baseline atmospheric haze at close range.
