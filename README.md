@@ -51,6 +51,8 @@ Checks, all hidden and one at a time (host tests, SH-4 compile checks, the SH-4 
 | `ksma_proj_uv.h` | `ksma_proj_uv_batch` (orthographic scrolling UV projection via `XMTRX`; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: FTRV within `1e-4` UV of `_c` | ~12 cyc/vtx (est.) |
 | `ksma_refract_uv.h` | `ksma_refract_uv_batch` (view-space screen UV refraction offset via `XMTRX`; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: FTRV within `1e-4` UV of `_c` | ~16 cyc/vtx (est.) |
 | `ksma_fog_linear.h` | `ksma_fog_linear_table` (signed-near linear-Z to PowerVR2 128-entry `1/w` fog table builder; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | NO: within `1e-4` of `_c` | load-time only |
+| `ksma_light_zone.h` | `ksma_lz_eval_zone`, `ksma_lz_smooth`, `ksma_lz_shadow_priority` (AABB-culled dir/point/spot/capsule/negative-sphere light zone evaluator with temporal smoothing; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | SH4ZAM-only | ~120-260 cyc/active light (est.) |
+| `ksma_decal_proj.h` | `ksma_decal_build_frame`, `ksma_decal_project_quad`, `ksma_decal_project_shadow` (surface-aligned orthonormal tangent-frame decal quad & ground shadow projector; docs in [`doc/tier1_fx_kernels.md`](doc/tier1_fx_kernels.md)) | SH4ZAM-only | ~90 cyc/quad (est.) |
 
 Cycles E are estimates from a model of the SH7750 pipeline on the compiled code, every memory access a cache hit: for comparing two routines, not a console measurement. Code that must reproduce a result bit for bit takes only the routines that say YES.
 

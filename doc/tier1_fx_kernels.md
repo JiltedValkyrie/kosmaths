@@ -33,3 +33,17 @@ each with a plain-C `_c` reference implementation and verified by `tests/host/ti
 Converts linear-Z `(near_m, far_m, min_opacity, max_opacity)` directly into the 128-entry PowerVR2
 `1/w` fog table (`pvr_fog_table_custom`) using `ksma_exp2f`. Supports negative `near_m` for
 non-zero baseline atmospheric haze at close range.
+
+## `ksma_light_zone.h` — AABB-Culled Multi-Type Light Zone Evaluator
+
+Evaluates directional, point, spot, capsule, and negative-sphere zone lights with AABB culling,
+Rec.601 shadow-caster priority scoring, and temporal smoothing (`t` lerp with re-normalized
+`key_dir`). Recommended: 8-32 lights per room, precompute `inv_r2` at load, smooth with
+`t = 0.15f..0.25f` per 30 Hz frame. Alignment: 4 B, 0 KB VRAM.
+
+## `ksma_decal_proj.h` — Tangent-Frame Decal Quad & Ground Shadow Projector
+
+Builds an orthonormal `(tangent, bitangent, normal)` frame from a surface normal and forward hint
+(with safe fallback when parallel), then projects 4 CCW quad corners and UVs offset along `normal`.
+Also provides `ksma_decal_project_shadow()` for height-faded ground contact shadows. Recommended:
+`normal_bias = 0.015f` on ground, `0.02f` on walls. Alignment: 4 B, 0 KB VRAM.
