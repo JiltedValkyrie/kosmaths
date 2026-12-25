@@ -257,9 +257,19 @@ SHZ_INLINE void ksma_mc_block_u8(const ksma_plane_u8_t *dst,
                 d[x] = avg ? (uint8_t)(((uint32_t)d[x] + p + 1u) >> 1) : (uint8_t)p;
             }
         } else if (!hx && hy) {
-            for (x = 0; x < bw; x++) {
-                uint32_t p = ((uint32_t)r0[x] + (uint32_t)r1[x] + 1u) >> 1;
-                d[x] = avg ? (uint8_t)(((uint32_t)d[x] + p + 1u) >> 1) : (uint8_t)p;
+            if ((bw & 3) == 0 && KSMA_IS_ALIGNED(d, 4) && KSMA_IS_ALIGNED(r0, 4) && KSMA_IS_ALIGNED(r1, 4)) {
+                shz_alias_uint32_t *d4 = (shz_alias_uint32_t *)(void *)d;
+                const shz_alias_uint32_t *a4 = (const shz_alias_uint32_t *)(const void *)r0;
+                const shz_alias_uint32_t *b4 = (const shz_alias_uint32_t *)(const void *)r1;
+                for (x = 0; x < (bw >> 2); x++) {
+                    const uint32_t p4 = ksma_swar_avg4_u8(a4[x], b4[x]);
+                    d4[x] = avg ? ksma_swar_avg4_u8(d4[x], p4) : p4;
+                }
+            } else {
+                for (x = 0; x < bw; x++) {
+                    uint32_t p = ((uint32_t)r0[x] + (uint32_t)r1[x] + 1u) >> 1;
+                    d[x] = avg ? (uint8_t)(((uint32_t)d[x] + p + 1u) >> 1) : (uint8_t)p;
+                }
             }
         } else {
             for (x = 0; x < bw; x++) {
