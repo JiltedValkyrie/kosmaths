@@ -281,8 +281,8 @@ SHZ_INLINE void ksma_mc_yuv420_mb(const ksma_yuv420_t *dst,
     const int ly = (int)mb_y * 16;
     const int cx = (int)mb_x * 8;
     const int cy = (int)mb_y * 8;
-    const int cmvx = mv_x / 2;
-    const int cmvy = mv_y / 2;
+    const int cmvx = (mv_x + (mv_x < 0 ? 1 : 0)) >> 1;
+    const int cmvy = (mv_y + (mv_y < 0 ? 1 : 0)) >> 1;
 
     ksma_mc_block_u8(&dst->y,  &src->y,  lx, ly, 16, 16, mv_x, mv_y, avg);
     ksma_mc_block_u8(&dst->cb, &src->cb, cx, cy,  8,  8, cmvx, cmvy, avg);
@@ -368,14 +368,22 @@ SHZ_INLINE void ksma_yuv420_pack_pvr_mb_row(uint8_t *SHZ_RESTRICT dst_mb,
                 u_src += c_stride;
                 v_src += c_stride;
             }
-            for (r = 0u; r < 16u; r++) {
-                uint8_t *dy = out + KSMA_PVR_YUV_Y_OFF + r * 16u;
-                if (KSMA_IS_ALIGNED(dy, 8) && KSMA_IS_ALIGNED(y_src, 8)) {
-                    shz_memcpy8(dy, y_src, 16u);
-                } else {
-                    shz_memcpy(dy, y_src, 16u);
+            {
+                /* Holly PVR_TA_YUV_CONV expects luma as 4x(8x8) sub-blocks: Y0, Y1, Y2, Y3. */
+                uint32_t b;
+                for (b = 0u; b < 4u; b++) {
+                    const uint8_t *ys = y_src + ((b >> 1) * 8u) * y_stride + (b & 1u) * 8u;
+                    uint8_t *dy = out + KSMA_PVR_YUV_Y_OFF + b * 64u;
+                    for (r = 0u; r < 8u; r++) {
+                        if (KSMA_IS_ALIGNED(dy, 8) && KSMA_IS_ALIGNED(ys, 8)) {
+                            shz_memcpy8(dy, ys, 8u);
+                        } else {
+                            shz_memcpy(dy, ys, 8u);
+                        }
+                        dy += 8u;
+                        ys += y_stride;
+                    }
                 }
-                y_src += y_stride;
             }
         }
     }

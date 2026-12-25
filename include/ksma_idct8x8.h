@@ -99,22 +99,35 @@ SHZ_INLINE void ksma_idct8x8(const int16_t in[64], int16_t out[64]) SHZ_NOEXCEPT
         return;
     }
 
-    /* Row pass: split into even/odd 4-vectors and batch-transform through XMTRX. */
-    for (i = 0u; i < 8u; i++) {
-        const int16_t *r = in + i * 8u;
-        ev[i] = shz_vec4_init((float)r[0], (float)r[2], (float)r[4], (float)r[6]);
-        od[i] = shz_vec4_init((float)r[1], (float)r[3], (float)r[5], (float)r[7]);
-    }
-    shz_xmtrx_load_4x4(&ksma_idct8x8_even_mat_);
-    ksma_xmtrx_transform_vec4_batch(ev, sizeof(shz_vec4_t), ev, sizeof(shz_vec4_t), 8u);
-    shz_xmtrx_load_4x4(&ksma_idct8x8_odd_mat_);
-    ksma_xmtrx_transform_vec4_batch(od, sizeof(shz_vec4_t), od, sizeof(shz_vec4_t), 8u);
+    /* Row pass: skip all-zero rows and batch-transform only active rows through XMTRX. */
+    {
+        uint32_t row_map[8];
+        size_t n_rows = 0u;
 
-    for (i = 0u; i < 8u; i++) {
-        const shz_vec4_t hi = shz_vec4_add(ev[i], od[i]);
-        const shz_vec4_t lo = shz_vec4_sub(ev[i], od[i]);
-        tmp[i][0] = hi.x; tmp[i][1] = hi.y; tmp[i][2] = hi.z; tmp[i][3] = hi.w;
-        tmp[i][4] = lo.w; tmp[i][5] = lo.z; tmp[i][6] = lo.y; tmp[i][7] = lo.x;
+        for (i = 0u; i < 8u; i++) {
+            const int16_t *r = in + i * 8u;
+            if ((r[0] | r[1] | r[2] | r[3] | r[4] | r[5] | r[6] | r[7]) == 0) {
+                tmp[i][0] = 0.0f; tmp[i][1] = 0.0f; tmp[i][2] = 0.0f; tmp[i][3] = 0.0f;
+                tmp[i][4] = 0.0f; tmp[i][5] = 0.0f; tmp[i][6] = 0.0f; tmp[i][7] = 0.0f;
+                continue;
+            }
+            ev[n_rows] = shz_vec4_init((float)r[0], (float)r[2], (float)r[4], (float)r[6]);
+            od[n_rows] = shz_vec4_init((float)r[1], (float)r[3], (float)r[5], (float)r[7]);
+            row_map[n_rows] = (uint32_t)i;
+            n_rows++;
+        }
+        shz_xmtrx_load_4x4(&ksma_idct8x8_even_mat_);
+        ksma_xmtrx_transform_vec4_batch(ev, sizeof(shz_vec4_t), ev, sizeof(shz_vec4_t), n_rows);
+        shz_xmtrx_load_4x4(&ksma_idct8x8_odd_mat_);
+        ksma_xmtrx_transform_vec4_batch(od, sizeof(shz_vec4_t), od, sizeof(shz_vec4_t), n_rows);
+
+        for (i = 0u; i < n_rows; i++) {
+            const uint32_t ri = row_map[i];
+            const shz_vec4_t hi = shz_vec4_add(ev[i], od[i]);
+            const shz_vec4_t lo = shz_vec4_sub(ev[i], od[i]);
+            tmp[ri][0] = hi.x; tmp[ri][1] = hi.y; tmp[ri][2] = hi.z; tmp[ri][3] = hi.w;
+            tmp[ri][4] = lo.w; tmp[ri][5] = lo.z; tmp[ri][6] = lo.y; tmp[ri][7] = lo.x;
+        }
     }
 
     /* Column pass: transpose columns into even/odd 4-vectors and batch-transform. */
