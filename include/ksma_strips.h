@@ -1022,6 +1022,15 @@ SHZ_INLINE int ksma_strips_capture_sh4(ksma_strips_t *s, void **dst) SHZ_NOEXCEP
     back. Call inside pvr_list_begin()..pvr_list_end() of a direct list, as KallistiOS's
     pvr_dr_target does. Returns 1 with a triangle in s->clipped (clip and send it, take its
     vertices off s->budget, call again), 0 when the walk has stopped. */
+/* kosmos:node
+   id: ksma.strips.send
+   title: Send triangle strips
+   call: ksma_strips_send
+   stage: step
+   arg: s runtime
+   arg: sq runtime
+   out: return int "Has clipped"
+*/
 SHZ_INLINE int ksma_strips_send(ksma_strips_t *s, uint32_t *sq) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(s->xf, 4);
     KSMA_ASSERT_ALIGNED(s->argb, 4);

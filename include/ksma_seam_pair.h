@@ -182,6 +182,20 @@ SHZ_INLINE void ksma_seam_pair_pass_b_sh4(float *op, float *on, const float *p, 
 
 /** \brief Skin count seam vertices on bones a and b: out = w A p + (1 - w) B p for each
     position, and the same with the 3 x 3 parts for each normal. See the file comment. */
+/* kosmos:node
+   id: ksma.seam.pair
+   title: Seam bone-pair skin
+   call: ksma_seam_pair
+   stage: step
+   arg: out_pos runtime
+   arg: out_nrm runtime
+   arg: pos runtime
+   arg: nrm runtime
+   arg: weight runtime
+   arg: a runtime
+   arg: b runtime
+   arg: count int "Vertex count" default=0
+*/
 SHZ_INLINE void ksma_seam_pair(float (*out_pos)[4], float (*out_nrm)[4],
                                const float (*pos)[4], const float (*nrm)[4],
                                const float *weight, const ksma_skin_bone_t *a,

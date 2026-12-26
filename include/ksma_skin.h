@@ -377,6 +377,20 @@ SHZ_INLINE void ksma_skin_blend2_sh4(float *out, size_t out_stride, const void *
     Bit-identical to ksma_skin_blend2_c: a vertex on one bone YES, a blended vertex NO (FIPR against fmul and fmac).
     Cycles E a vertex, the model of the SH-4 pipeline at -O2 (C form -> SH-4 loop): one bone 36.9 -> 17.0, blended 87.9 -> 66.5,
     every third vertex blended 53.7 -> 33.3, a new first bone every vertex 66.0 -> 39.5. Not timed on a console. */
+/* kosmos:node
+   id: ksma.skin.blend2
+   title: Two-bone skin batch
+   call: ksma_skin_blend2
+   stage: step
+   arg: out runtime
+   arg: out_stride int "Out stride" default=12
+   arg: in runtime
+   arg: in_stride int "In stride" default=16
+   arg: word_at int "Skin word offset" default=12
+   arg: bones runtime
+   arg: bone_count int "Bone count" default=1
+   arg: count int "Vertex count" default=0
+*/
 SHZ_INLINE void ksma_skin_blend2(float *out, size_t out_stride, const void *in, size_t in_stride, size_t word_at,
                                  const ksma_skin_bone_t *SHZ_RESTRICT bones, unsigned bone_count, size_t count) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(out, 4);

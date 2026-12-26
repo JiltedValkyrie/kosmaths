@@ -87,6 +87,15 @@ typedef struct ksma_lz_eval {
 } ksma_lz_eval_t;
 
 /** \brief Test whether point `p` lies inside `box` (inclusive). */
+/* kosmos:node
+   id: ksma.lz.aabb_contains
+   title: Zone AABB contains
+   call: ksma_lz_aabb_contains
+   stage: pure
+   arg: box runtime
+   arg: p vec3 "Point"
+   out: return bool "Inside"
+*/
 SHZ_INLINE int ksma_lz_aabb_contains(const ksma_lz_aabb_t *box, shz_vec3_t p) SHZ_NOEXCEPT {
     if (p.x < box->min_p.x || p.x > box->max_p.x) {
         return 0;
@@ -137,6 +146,17 @@ SHZ_INLINE float ksma_lz_luma_(shz_vec3_t rgb) SHZ_NOEXCEPT {
 }
 
 /** \brief Compute shadow-caster priority score from contribution luma and distance. */
+/* kosmos:node
+   id: ksma.lz.shadow_priority
+   title: Shadow priority
+   call: ksma_lz_shadow_priority
+   stage: pure
+   arg: contrib_luma float "Luma" default=1
+   arg: dist float "Distance" default=0 unit=m
+   arg: inv_radius float "Inv radius" default=0.1
+   arg: shadow_bias float "Bias" default=0
+   out: return float "Priority"
+*/
 SHZ_INLINE float ksma_lz_shadow_priority(float contrib_luma,
                                          float dist,
                                          float inv_radius,
@@ -165,6 +185,17 @@ SHZ_INLINE float ksma_lz_radial_atten_(float dist2, float inv_r2) SHZ_NOEXCEPT {
 }
 
 /** \brief Evaluate all AABB-visible zone lights at `probe_pos`. */
+/* kosmos:node
+   id: ksma.lz.eval_zone
+   title: Evaluate light zone
+   call: ksma_lz_eval_zone
+   stage: step
+   arg: lights runtime
+   arg: light_count int "Light count" default=0
+   arg: probe_pos vec3 "Probe pos"
+   arg: ambient_rgb vec3 "Ambient RGB"
+   arg: out runtime
+*/
 SHZ_INLINE void ksma_lz_eval_zone(const ksma_lz_light_t *lights,
                                   uint32_t light_count,
                                   shz_vec3_t probe_pos,

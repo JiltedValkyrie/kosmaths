@@ -349,6 +349,17 @@ SHZ_INLINE void ksma_light2_pass_sh4(uint32_t *dst, size_t stride, const float (
 
 /** \brief Colour count vertices: word k at (uint8_t *)dst + k stride gets the colour of
     normals[k]. dst on 4, stride a multiple of 4, normals on 8, light on 8. */
+/* kosmos:node
+   id: ksma.light2.pass
+   title: Two-light vertex pass
+   call: ksma_light2_pass
+   stage: step
+   arg: dst runtime
+   arg: stride int "Stride" default=32
+   arg: normals runtime
+   arg: light runtime
+   arg: count int "Vertex count" default=0
+*/
 SHZ_INLINE void ksma_light2_pass(uint32_t *dst, size_t stride, const float (*normals)[4],
                                  const ksma_mesh_light2_t *light, size_t count) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(dst, 4);

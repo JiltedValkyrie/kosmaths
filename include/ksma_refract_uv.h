@@ -71,6 +71,18 @@ SHZ_INLINE void ksma_refract_uv_batch_c(float (*SHZ_RESTRICT out_uv)[2],
 }
 
 /** \brief Fast SH-4 batch computing refracted screen UVs via XMTRX. Leaves `mv` in XMTRX. */
+/* kosmos:node
+   id: ksma.refract.uv_batch
+   title: Refract UV batch
+   call: ksma_refract_uv_batch
+   stage: step
+   arg: out_uv runtime
+   arg: base_uv runtime
+   arg: nrm runtime
+   arg: count int "Vertex count" default=0
+   arg: mv runtime
+   arg: refract_k float "Refract K" min=0 max=0.12 default=0.035
+*/
 SHZ_INLINE void ksma_refract_uv_batch(float (*SHZ_RESTRICT out_uv)[2],
                                       const float (*SHZ_RESTRICT base_uv)[2],
                                       const float (*SHZ_RESTRICT nrm)[3],

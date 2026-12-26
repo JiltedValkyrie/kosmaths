@@ -91,6 +91,19 @@ SHZ_INLINE void ksma_decal_build_frame(shz_vec3_t normal,
 }
 
 /** \brief Compute 4 CCW decal quad corners and UVs aligned to a surface normal. */
+/* kosmos:node
+   id: ksma.decal.project_quad
+   title: Decal project quad
+   call: ksma_decal_project_quad
+   stage: step
+   arg: center vec3 "Center"
+   arg: normal vec3 "Normal"
+   arg: fwd_hint vec3 "Forward hint"
+   arg: half_w float "Half width" min=0 max=50 default=0.5 unit=m
+   arg: half_h float "Half height" min=0 max=50 default=0.5 unit=m
+   arg: normal_bias float "Normal bias" min=0 max=1 default=0.015 unit=m
+   arg: out runtime
+*/
 SHZ_INLINE void ksma_decal_project_quad(shz_vec3_t center,
                                         shz_vec3_t normal,
                                         shz_vec3_t fwd_hint,
@@ -128,6 +141,21 @@ SHZ_INLINE void ksma_decal_project_quad(shz_vec3_t center,
 
 /** \brief Project a contact/blob shadow quad onto a ground plane along `light_dir`.
     \return Fade alpha in `[0, 1]`, or `0.0f` if caster is below `ground_y` or past `max_height`.
+*/
+/* kosmos:node
+   id: ksma.decal.project_shadow
+   title: Decal project shadow
+   call: ksma_decal_project_shadow
+   stage: pure
+   arg: caster_pos vec3 "Caster pos"
+   arg: ground_y float "Ground Y" default=0 unit=m
+   arg: ground_normal vec3 "Ground normal"
+   arg: light_dir_to_light vec3 "Light dir"
+   arg: base_radius float "Base radius" min=0 max=20 default=0.6 unit=m
+   arg: max_height float "Max height" min=0 max=50 default=4 unit=m
+   arg: normal_bias float "Normal bias" min=0 max=1 default=0.015 unit=m
+   arg: out runtime
+   out: return float "Fade alpha"
 */
 SHZ_INLINE float ksma_decal_project_shadow(shz_vec3_t caster_pos,
                                            float ground_y,

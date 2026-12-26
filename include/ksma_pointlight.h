@@ -77,11 +77,30 @@ typedef struct ksma_pointlight_set {
 } ksma_pointlight_set_t;
 
 /** \brief Reset a light set to empty. */
+/* kosmos:node
+   id: ksma.pointlight.set_init
+   title: Pointlight set init
+   call: ksma_pointlight_set_init
+   stage: setup
+   arg: s runtime
+*/
 SHZ_FORCE_INLINE void ksma_pointlight_set_init(ksma_pointlight_set_t *s) SHZ_NOEXCEPT {
     s->count = 0u;
 }
 
 /** \brief Append a point light if room remains. Returns 1 on success, 0 if full or radius <= 0. */
+/* kosmos:node
+   id: ksma.pointlight.set_add
+   title: Pointlight set add
+   call: ksma_pointlight_set_add
+   stage: step
+   arg: s runtime
+   arg: pos runtime
+   arg: radius float "Radius" min=0 max=200 default=10 unit=m
+   arg: rgb runtime
+   arg: omni bool "Omni" default=1
+   out: return bool "Added"
+*/
 SHZ_INLINE int ksma_pointlight_set_add(ksma_pointlight_set_t *s, const float pos[3],
                                        float radius, const float rgb[3], int omni) SHZ_NOEXCEPT {
     ksma_pointlight_t *l;
@@ -188,6 +207,18 @@ SHZ_INLINE void ksma_pointlight_batch_c(float (*SHZ_RESTRICT out_rgb)[3],
 }
 
 /** \brief Fast SH-4 batch evaluating `set` over `count` vertices. Unclamped linear RGB output. */
+/* kosmos:node
+   id: ksma.pointlight.batch
+   title: Pointlight batch
+   call: ksma_pointlight_batch
+   stage: step
+   arg: out_rgb runtime
+   arg: pos runtime
+   arg: nrm runtime
+   arg: count int "Vertex count" default=0
+   arg: set runtime
+   arg: accumulate bool "Accumulate" default=1
+*/
 SHZ_INLINE void ksma_pointlight_batch(float (*SHZ_RESTRICT out_rgb)[3],
                                       const float (*SHZ_RESTRICT pos)[3],
                                       const float (*SHZ_RESTRICT nrm)[3],

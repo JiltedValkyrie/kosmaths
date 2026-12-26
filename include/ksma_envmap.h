@@ -77,6 +77,21 @@ SHZ_INLINE void ksma_envmap_batch_c(float (*SHZ_RESTRICT out_uv)[2],
 }
 
 /** \brief Fast SH-4 batch transforming normals via XMTRX. Leaves `mv` in XMTRX. */
+/* kosmos:node
+   id: ksma.envmap.batch
+   title: Envmap UV batch
+   call: ksma_envmap_batch
+   stage: step
+   arg: out_uv runtime
+   arg: nrm runtime
+   arg: count int "Vertex count" default=0
+   arg: mv runtime
+   arg: mode int "Mode" min=0 max=1 default=0
+   arg: u_scale float "U scale" default=0.5
+   arg: v_scale float "V scale" default=-0.5
+   arg: u_bias float "U bias" default=0.5
+   arg: v_bias float "V bias" default=0.5
+*/
 SHZ_INLINE void ksma_envmap_batch(float (*SHZ_RESTRICT out_uv)[2],
                                   const float (*SHZ_RESTRICT nrm)[3],
                                   size_t count,

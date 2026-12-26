@@ -219,6 +219,22 @@ SHZ_INLINE uint32_t ksma_bsp_descend_single_sh4(
 /** \brief Descend single-sided nodes of a 3D BSP tree for a sphere (center, radius).
     Stops and returns the first split node (-radius < dist < +radius), a leaf (bit 31 set),
     or 0xFFFFFFFF on solid / out-of-bounds / depth limit. */
+/* kosmos:node
+   id: ksma.bsp.descend_single
+   title: BSP descend sphere
+   call: ksma_bsp_descend_single
+   stage: pure
+   arg: nodes runtime
+   arg: node_count int "Node count" default=0
+   arg: planes runtime
+   arg: plane_count int "Plane count" default=0
+   arg: ni int "Start node" default=0
+   arg: center runtime
+   arg: radius float "Radius" min=0 max=100 default=1 unit=m
+   arg: max_depth int "Max depth" default=32
+   out: out_visited int "Visited"
+   out: return int "Node or leaf"
+*/
 SHZ_INLINE uint32_t ksma_bsp_descend_single(
     const uint32_t *SHZ_RESTRICT nodes, uint32_t node_count,
     const float *SHZ_RESTRICT planes, uint32_t plane_count,
@@ -396,6 +412,22 @@ SHZ_INLINE uint32_t ksma_bsp_descend_segment_sh4(
 /** \brief Descend single-sided nodes of a 3D BSP tree for segment [p1, p2] (or point when p2 == p1).
     Stops and returns the first split node (d1 < 0) != (d2 < 0), a leaf (bit 31 set),
     or 0xFFFFFFFF on solid / out-of-bounds / depth limit. */
+/* kosmos:node
+   id: ksma.bsp.descend_segment
+   title: BSP descend segment
+   call: ksma_bsp_descend_segment
+   stage: pure
+   arg: nodes runtime
+   arg: node_count int "Node count" default=0
+   arg: planes runtime
+   arg: plane_count int "Plane count" default=0
+   arg: ni int "Start node" default=0
+   arg: p1 runtime
+   arg: p2 runtime
+   arg: max_depth int "Max depth" default=32
+   out: out_visited int "Visited"
+   out: return int "Node or leaf"
+*/
 SHZ_INLINE uint32_t ksma_bsp_descend_segment(
     const uint32_t *SHZ_RESTRICT nodes, uint32_t node_count,
     const float *SHZ_RESTRICT planes, uint32_t plane_count,

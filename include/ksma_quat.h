@@ -289,6 +289,17 @@ SHZ_INLINE void ksma_quat_nlerp_batch_sh4(shz_quat_t *SHZ_RESTRICT out, const sh
 /** \brief Normalised lerp of two arrays, out[i] = nlerp(a[i], b[i], t): see ksma_quat_nlerp_batch_c() for the contract,
     the bound and the sign rule. On the SH-4 this is the asm loop; elsewhere the plain C form. count 0 returns at once.
     Alignment: out, a, b on multiples of 4. */
+/* kosmos:node
+   id: ksma.quat.nlerp_batch
+   title: Quat nlerp batch
+   call: ksma_quat_nlerp_batch
+   stage: step
+   arg: out runtime
+   arg: a runtime
+   arg: b runtime
+   arg: t float "Blend" min=0 max=1 default=0.5
+   arg: count int "Count" default=0
+*/
 SHZ_INLINE void ksma_quat_nlerp_batch(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT a,
                                          const shz_quat_t *SHZ_RESTRICT b, float t, size_t count) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(out, 4);
@@ -445,6 +456,16 @@ SHZ_INLINE void ksma_quat_mult_batch_sh4(shz_quat_t *SHZ_RESTRICT out, const shz
 /** \brief Hamilton product of two arrays, out[i] = a[i] * b[i]: see ksma_quat_mult_batch_c() for the contract,
     the bound and the convention. On the SH-4 this is the asm loop; elsewhere the plain C form. count 0 returns
     at once. Alignment: out, a, b on multiples of 4. */
+/* kosmos:node
+   id: ksma.quat.mult_batch
+   title: Quat multiply batch
+   call: ksma_quat_mult_batch
+   stage: step
+   arg: out runtime
+   arg: a runtime
+   arg: b runtime
+   arg: count int "Count" default=0
+*/
 SHZ_INLINE void ksma_quat_mult_batch(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT a,
                                         const shz_quat_t *SHZ_RESTRICT b, size_t count) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(out, 4);
@@ -630,6 +651,15 @@ SHZ_INLINE void ksma_quat_normalize_batch_sh4(shz_quat_t *SHZ_RESTRICT out, cons
 
 /** \brief Normalise an array, out[i] = in[i] / |in[i]|: see ksma_quat_normalize_batch_c() for the contract, the bound
     and the input rule. On the SH-4 this is the asm loop; elsewhere the plain C form. count 0 returns at once. */
+/* kosmos:node
+   id: ksma.quat.normalize_batch
+   title: Quat normalize batch
+   call: ksma_quat_normalize_batch
+   stage: step
+   arg: out runtime
+   arg: in runtime
+   arg: count int "Count" default=0
+*/
 SHZ_INLINE void ksma_quat_normalize_batch(shz_quat_t *SHZ_RESTRICT out, const shz_quat_t *SHZ_RESTRICT in,
                                              size_t count) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(out, 4);

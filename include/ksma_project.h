@@ -365,6 +365,22 @@ SHZ_INLINE size_t ksma_project_vertices_inside_sh4(float *SHZ_RESTRICT out, uint
     must not overlap. XMTRX is read, not changed. Returns the number of vertices processed. Bit-identical to the plain loop: YES.
     Cycles E: figures in wiki/methods/sh4zam-rule.md, section 5. The plain C form of this header (out off a multiple of 32) is no faster than the
     plain loop. */
+/* kosmos:node
+   id: ksma.project.vertices
+   title: Project vertex batch
+   call: ksma_project_vertices
+   stage: step
+   arg: out runtime
+   arg: codes runtime
+   arg: words runtime
+   arg: in runtime
+   arg: stride int "Stride" default=32
+   arg: count int "Count" default=0
+   arg: view runtime
+   arg: clip bool "Clip" default=1
+   arg: lazy bool "Lazy" default=0
+   out: return int "Projected count"
+*/
 SHZ_INLINE size_t ksma_project_vertices(float *SHZ_RESTRICT out, uint8_t *SHZ_RESTRICT codes, uint32_t *SHZ_RESTRICT words, const void *SHZ_RESTRICT in,
                                            size_t stride, size_t count, const ksma_view4_t *view, int clip, int lazy) SHZ_NOEXCEPT {
     if (!count)

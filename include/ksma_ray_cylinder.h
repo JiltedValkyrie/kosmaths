@@ -71,6 +71,21 @@ extern "C" {
     \param max_range  Longest distance along the ray that counts.
     \param distance   Out: distance along the ray of the closest approach. Not written on a miss.
     \param hit_height Out: height above base there. Not written on a miss. */
+/* kosmos:node
+   id: ksma.ray.cylinder
+   title: Ray vs cylinder
+   call: ksma_ray_cylinder
+   stage: pure
+   arg: origin vec3 "Origin"
+   arg: dir vec3 "Direction"
+   arg: base vec3 "Cylinder base"
+   arg: radius float "Radius" min=0 max=50 default=0.5 unit=m
+   arg: height float "Height" min=0 max=50 default=2 unit=m
+   arg: max_range float "Max range" min=0 max=1000 default=100 unit=m
+   out: distance float "Hit distance"
+   out: hit_height float "Hit height"
+   out: return bool "Hit"
+*/
 SHZ_INLINE int ksma_ray_cylinder(shz_vec3_t origin, shz_vec3_t dir, shz_vec3_t base,
                                  float radius, float height, float max_range,
                                  float *distance, float *hit_height) SHZ_NOEXCEPT {

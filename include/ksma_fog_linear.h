@@ -77,6 +77,18 @@ SHZ_INLINE void ksma_fog_linear_table_c(float out_tbl[KSMA_FOG_TABLE_LEN],
 }
 
 /** \brief Fast SH-4 builder using SH4ZAM and `ksma_exp2f` (zero `<math.h>`). */
+/* kosmos:node
+   id: ksma.fog.linear_table
+   title: Linear fog table
+   call: ksma_fog_linear_table
+   stage: setup
+   arg: out_tbl runtime
+   arg: near_m float "Near m" default=0 unit=m
+   arg: far_m float "Far m" default=150 unit=m
+   arg: min_opacity float "Min opacity" min=0 max=1 default=0
+   arg: max_opacity float "Max opacity" min=0 max=1 default=1
+   arg: pvr_far_depth float "PVR far depth" default=150
+*/
 SHZ_INLINE void ksma_fog_linear_table(float out_tbl[KSMA_FOG_TABLE_LEN],
                                       float near_m,
                                       float far_m,
