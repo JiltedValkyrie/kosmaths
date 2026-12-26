@@ -152,6 +152,15 @@ typedef char ksma_meshr_chk_blk_size_[sizeof(ksma_meshr_blk_t) == 32u ? 1 : -1];
 typedef char ksma_meshr_chk_blk_align_[__alignof__(ksma_meshr_blk_t) == 32u ? 1 : -1];
 
 /** \brief Blocks a stream of n vertices takes: n + 1. 0 for n = 0. */
+/* kosmos:node
+   id: ksma.meshr.blocks
+   title: Static stream blocks
+   call: ksma_meshr_blocks
+   stage: pure
+   arg: n int "Vertex count" min=0 default=0
+   out: return int "Blocks"
+   see: README.md
+*/
 SHZ_FORCE_INLINE uint32_t ksma_meshr_blocks(uint32_t n) SHZ_NOEXCEPT {
     return n ? n + 1u : 0u;
 }
@@ -209,6 +218,18 @@ SHZ_INLINE void ksma_meshr_put_pad(ksma_meshr_blk_t *s, uint32_t n) SHZ_NOEXCEPT
     `s`: cap blocks on a multiple of 32. Returns the vertices written (mesh->send_count), or 0
     when the mesh's counts are not good or cap < ksma_meshr_blocks(send_count); then nothing
     is written. Load time: one walk of the strip list. */
+/* kosmos:node
+   id: ksma.meshr.bake
+   title: Bake static stream
+   call: ksma_meshr_bake
+   stage: setup
+   arg: s runtime
+   arg: cap runtime
+   arg: mesh runtime
+   arg: oargb int "Offset ARGB" default=0
+   out: return int "Vertices baked"
+   see: README.md
+*/
 SHZ_INLINE uint32_t ksma_meshr_bake(ksma_meshr_blk_t *SHZ_RESTRICT s, uint32_t cap,
                                     const ksma_mesh_t *SHZ_RESTRICT mesh,
                                     uint32_t oargb) SHZ_NOEXCEPT {
@@ -530,6 +551,16 @@ SHZ_INLINE void ksma_meshr_send_ram2_sh4(const ksma_meshr_blk_t *s, uint32_t n,
     store-queue address (pvr_dr_addr's value), read and written back. Only for a mesh
     ksma_mesh_classify called KSMA_MESH_FAST under the matrix before the fold. n 0 sends
     nothing. */
+/* kosmos:node
+   id: ksma.meshr.send_ta
+   title: Send static stream to TA
+   call: ksma_meshr_send_ta
+   stage: frame
+   arg: s runtime
+   arg: n runtime
+   arg: sq runtime
+   see: README.md
+*/
 SHZ_INLINE void ksma_meshr_send_ta(const ksma_meshr_blk_t *s, uint32_t n,
                                    uint32_t *sq) SHZ_NOEXCEPT {
     uintptr_t a = *sq;

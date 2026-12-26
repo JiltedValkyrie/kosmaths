@@ -121,6 +121,16 @@ SHZ_INLINE uint32_t ksma_ta_strips_bytes(const uint16_t *list, uint32_t len,
 }
 
 /** \brief Bytes a strip-ordered mesh stores on ksma_mesh_draw's fast path. Load time. */
+/* kosmos:node
+   id: ksma.ta.mesh_bytes
+   title: TA mesh bytes
+   call: ksma_mesh_ta_bytes
+   stage: pure
+   arg: mesh runtime
+   arg: vtx_bytes int "Vertex bytes" min=16 max=32 default=KSMA_TA_VTX_TEXTURED
+   out: return int "TA bytes"
+   see: README.md
+*/
 SHZ_INLINE uint32_t ksma_mesh_ta_bytes(const ksma_mesh_t *mesh,
                                        uint32_t vtx_bytes) SHZ_NOEXCEPT {
     return ksma_ta_strips_bytes(mesh->strips, mesh->strips_len, vtx_bytes);
@@ -128,6 +138,16 @@ SHZ_INLINE uint32_t ksma_mesh_ta_bytes(const ksma_mesh_t *mesh,
 
 /** \brief The most a mesh can store on ksma_mesh_draw's clipping path: KSMA_MESH_TRI_MOST
     vertices for each triangle of its strip list, as pieces of one triangle. Load time. */
+/* kosmos:node
+   id: ksma.ta.mesh_clip_bytes
+   title: TA mesh clip bytes
+   call: ksma_mesh_ta_clip_bytes
+   stage: pure
+   arg: mesh runtime
+   arg: vtx_bytes int "Vertex bytes" min=16 max=32 default=KSMA_TA_VTX_TEXTURED
+   out: return int "Worst-case TA bytes"
+   see: README.md
+*/
 SHZ_INLINE uint32_t ksma_mesh_ta_clip_bytes(const ksma_mesh_t *mesh,
                                             uint32_t vtx_bytes) SHZ_NOEXCEPT {
     const uint64_t pieces_per_tri = KSMA_MESH_TRI_MOST / KSMA_TA_TRI_VERTS;
@@ -145,6 +165,16 @@ SHZ_INLINE uint32_t ksma_mesh_ta_clip_bytes(const ksma_mesh_t *mesh,
 /** \brief Starts a frame's budget: the vertex buffer's size (pvr_init_params_t's
     vertex_buf_size) less `reserve`. Pass KSMA_TA_SLACK_BYTES, plus the bytes of anything
     else the frame sends outside the budget. */
+/* kosmos:node
+   id: ksma.ta.budget_start
+   title: TA budget start
+   call: ksma_ta_budget_start
+   stage: frame
+   arg: b runtime
+   arg: vertex_buf_bytes int "Vertex buffer bytes" min=0 default=1048576
+   arg: reserve int "Reserve bytes" min=0 default=KSMA_TA_SLACK_BYTES
+   see: README.md
+*/
 SHZ_INLINE void ksma_ta_budget_start(ksma_ta_budget_t *b, uint32_t vertex_buf_bytes,
                                      uint32_t reserve) SHZ_NOEXCEPT {
     b->left = vertex_buf_bytes > reserve ? vertex_buf_bytes - reserve : 0u;
@@ -152,6 +182,16 @@ SHZ_INLINE void ksma_ta_budget_start(ksma_ta_budget_t *b, uint32_t vertex_buf_by
 
 /** \brief Charges `bytes` and returns 1 when they fit; returns 0 and charges nothing when they
     do not, and the mesh is left out of the frame. */
+/* kosmos:node
+   id: ksma.ta.budget_take
+   title: TA budget take
+   call: ksma_ta_budget_take
+   stage: step
+   arg: b runtime
+   arg: bytes int "Bytes" min=0 default=0
+   out: return bool "Fits"
+   see: README.md
+*/
 SHZ_INLINE int ksma_ta_budget_take(ksma_ta_budget_t *b, uint32_t bytes) SHZ_NOEXCEPT {
     if (bytes > b->left) {
         return 0;

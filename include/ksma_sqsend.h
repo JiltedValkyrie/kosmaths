@@ -771,6 +771,14 @@ typedef char ksma_sqsend_chk_hdr_[sizeof(pvr_poly_hdr_t) == 32u ? 1 : -1];
     queues still name whatever the last store-queue user set (a texture upload: video memory), and
     the senders' vertices go there. A debug build checks both registers here (define
     KSMA_SQSEND_NO_QACR_CHECK where they cannot be read: the interpreter tests). */
+/* kosmos:node
+   id: ksma.sqsend.begin
+   title: SQ send begin
+   call: ksma_sqsend_begin
+   stage: step
+   out: return int "SQ address"
+   see: README.md
+*/
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_begin(void) SHZ_NOEXCEPT {
     ksma_sq_check_ta();
     return (uint32_t)pvr_dr_addr;
@@ -778,12 +786,35 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_begin(void) SHZ_NOEXCEPT {
 
 /** \brief Hand the updated SQ0/SQ1 ping-pong address back to KallistiOS before pvr_prim
     or pvr_list_end(). */
+/* kosmos:node
+   id: ksma.sqsend.end
+   title: SQ send end
+   call: ksma_sqsend_end
+   stage: frame
+   arg: sq runtime
+   see: README.md
+*/
 SHZ_FORCE_INLINE void ksma_sqsend_end(uint32_t sq) SHZ_NOEXCEPT {
     pvr_dr_addr = sq;
 }
 
 /** \brief Emit one 32-byte textured vertex directly into the alternating store queue
     (sq ^= 32u) and burst it to the Tile Accelerator via sq_flush (PREF @sq). */
+/* kosmos:node
+   id: ksma.sqsend.vtx
+   title: SQ send vertex
+   call: ksma_sqsend_vtx
+   stage: frame
+   arg: sq runtime
+   arg: flags int "Flags" default=KSMA_SQSEND_CMD_VTX
+   arg: x float "X" unit=px
+   arg: y float "Y" unit=px
+   arg: iw float "Inverse W"
+   arg: u float "U"
+   arg: v float "V"
+   arg: argb int "Colour ARGB"
+   see: README.md
+*/
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx(uint32_t sq,
                                              uint32_t flags,
                                              float x, float y, float iw,
@@ -847,6 +878,19 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx_oargb(uint32_t sq,
 }
 
 /** \brief Emit one 32-byte untextured vertex (u=0, v=0) via SQ0/SQ1 ping-pong. */
+/* kosmos:node
+   id: ksma.sqsend.vtx_col
+   title: SQ send coloured vertex
+   call: ksma_sqsend_vtx_col
+   stage: frame
+   arg: sq runtime
+   arg: flags int "Flags" default=KSMA_SQSEND_CMD_VTX
+   arg: x float "X" unit=px
+   arg: y float "Y" unit=px
+   arg: iw float "Inverse W"
+   arg: argb int "Colour ARGB"
+   see: README.md
+*/
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_vtx_col(uint32_t sq,
                                                  uint32_t flags,
                                                  float x, float y, float iw,
@@ -1875,6 +1919,16 @@ SHZ_FORCE_INLINE uint32_t ksma_sqsend_hdr32(uint32_t sq, const void *SHZ_RESTRIC
     the alternating store queue: ksma_sqsend_hdr32 with KallistiOS's header type. In KallistiOS
     pvr_sprite_hdr_t, pvr_mod_hdr_t and pvr_poly_ic_hdr_t are the same type as pvr_poly_hdr_t
     (dc/pvr.h), so this call takes all four. Rules, alignment and error bound: ksma_sqsend_hdr32. */
+/* kosmos:node
+   id: ksma.sqsend.hdr
+   title: SQ send header
+   call: ksma_sqsend_hdr
+   stage: step
+   arg: sq runtime
+   arg: hdr runtime
+   out: return int "SQ address"
+   see: README.md
+*/
 SHZ_FORCE_INLINE uint32_t ksma_sqsend_hdr(uint32_t sq, const pvr_poly_hdr_t *SHZ_RESTRICT hdr) SHZ_NOEXCEPT {
     return ksma_sqsend_hdr32(sq, hdr);
 }

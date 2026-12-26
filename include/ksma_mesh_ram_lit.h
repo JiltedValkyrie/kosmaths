@@ -81,6 +81,15 @@ extern "C" {
 #define KSMA_MESHR_LIT_VTX_BYTES   40u
 
 /** \brief Words a stream of n vertices takes: 10 (n + 1). 0 for n = 0. */
+/* kosmos:node
+   id: ksma.meshr_lit.words
+   title: Lit stream words
+   call: ksma_meshr_lit_words
+   stage: pure
+   arg: n int "Vertex count" min=0 default=0
+   out: return int "Words"
+   see: README.md
+*/
 SHZ_FORCE_INLINE uint32_t ksma_meshr_lit_words(uint32_t n) SHZ_NOEXCEPT {
     return n ? KSMA_MESHR_LIT_VTX_WORDS * (n + 1u) : 0u;
 }
@@ -140,6 +149,18 @@ SHZ_INLINE void ksma_meshr_lit_put_pad(uint32_t *s, uint32_t n) SHZ_NOEXCEPT {
     record of the mesh, into a stream of cap words on 32 bytes. Either form. Returns the
     vertices written, or 0 (nothing written) when the mesh's counts are not good or cap is
     below ksma_meshr_lit_words(send_count). Load time. */
+/* kosmos:node
+   id: ksma.meshr_lit.bake
+   title: Bake lit stream
+   call: ksma_meshr_lit_bake
+   stage: setup
+   arg: s runtime
+   arg: cap runtime
+   arg: mesh runtime
+   arg: normals runtime
+   out: return int "Vertices baked"
+   see: README.md
+*/
 SHZ_INLINE uint32_t ksma_meshr_lit_bake(uint32_t *SHZ_RESTRICT s, uint32_t cap,
                                         const ksma_mesh_t *SHZ_RESTRICT mesh,
                                         const float (*normals)[4]) SHZ_NOEXCEPT {
@@ -372,6 +393,17 @@ SHZ_INLINE void ksma_meshr_lit_send_ram_sh4(const uint32_t *s, uint32_t n,
 /** \brief Sends n lit vertices to the tile accelerator, through XMTRX (folded with
     ksma_meshr_xmtrx_apply). Inside a direct list after an intensity-format header; `sq`: the
     store-queue address (pvr_dr_addr's value), read and written back. n 0 sends nothing. */
+/* kosmos:node
+   id: ksma.meshr_lit.send_ta
+   title: Send lit stream to TA
+   call: ksma_meshr_lit_send_ta
+   stage: frame
+   arg: s runtime
+   arg: n runtime
+   arg: light runtime
+   arg: sq runtime
+   see: README.md
+*/
 SHZ_INLINE void ksma_meshr_lit_send_ta(const uint32_t *s, uint32_t n,
                                        const ksma_mesh_light_t *light,
                                        uint32_t *sq) SHZ_NOEXCEPT {

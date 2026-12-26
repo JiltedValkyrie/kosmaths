@@ -234,6 +234,20 @@ SHZ_INLINE void ksma_planes6_set(ksma_planes6_t *planes, const shz_vec4_t p[6]) 
     about 2^-20 of (1 + far + 200), a few float steps of the largest number the build holds (the
     far distance and the view's translation). Called once a frame: six plane builds, not one per
     point. */
+/* kosmos:node
+   id: ksma.planes6.from_view
+   title: Frustum 6 planes from view
+   call: ksma_planes6_from_view
+   stage: frame
+   arg: out runtime
+   arg: view runtime
+   arg: focal_px float "Focal length" min=1 default=320 unit=px
+   arg: half_w float "Half width" min=1 default=320 unit=px
+   arg: half_h float "Half height" min=1 default=240 unit=px
+   arg: near float "Near" min=0.01 default=1 unit=m
+   arg: far float "Far" min=1 default=700 unit=m
+   see: README.md
+*/
 SHZ_INLINE void ksma_planes6_from_view(ksma_planes6_t *out, const shz_mat4x4_t *view,
                                        float focal_px, float half_w, float half_h, float near,
                                        float far) SHZ_NOEXCEPT {
@@ -366,6 +380,18 @@ SHZ_INLINE void ksma_planes6_cull_batch_sh4(uint8_t *SHZ_RESTRICT out, const ksm
     Needs ksma_planes6_load(). spheres: floats on a multiple of 4, x y z radius at the start of every record; stride: bytes from one
     record to the next, a multiple of 4, at least 16. radius >= 0; unit plane normals.
     Same bits as KSMA_SPHERE_OUT(ksma_planes6_sphere()) per sphere. Error bound and "not bit-identical": see the file comment. */
+/* kosmos:node
+   id: ksma.planes6.cull_batch
+   title: Cull sphere batch
+   call: ksma_planes6_cull_batch
+   stage: frame
+   arg: out runtime
+   arg: planes runtime
+   arg: spheres runtime
+   arg: stride runtime
+   arg: count runtime
+   see: README.md
+*/
 SHZ_INLINE void ksma_planes6_cull_batch(uint8_t *SHZ_RESTRICT out, const ksma_planes6_t *planes, const float *SHZ_RESTRICT spheres, size_t stride, size_t count) SHZ_NOEXCEPT {
     KSMA_ASSERT_ALIGNED(spheres, 4);
     assert(stride >= 16u && !(stride & 3u));
